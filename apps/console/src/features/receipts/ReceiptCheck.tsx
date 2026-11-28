@@ -50,24 +50,27 @@ type Props = {
 export function ReceiptCheck({ payment, onDecide, deciding, onOpenBooking }: Props) {
   const reading = payment.receiptReading;
   return (
-    <article aria-label={m.receipt} className="grid animate-tt-from-next gap-4">
-      {payment.membershipId === null ? (
-        <BookingSummary bookingId={payment.bookingId} />
-      ) : (
-        <MembershipSummary membershipId={payment.membershipId} />
-      )}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
-        <ReceiptFile url={payment.receiptUrl} />
-        <div className="grid content-start gap-4">
-          <Amounts payment={payment} reading={reading} />
-          <Reading reading={reading} />
-          {reading?.duplicateOf && (
-            <Reused bookingId={reading.duplicateOf.bookingId} onOpenBooking={onOpenBooking} />
-          )}
-          {onDecide && <Decide onDecide={onDecide} deciding={deciding} />}
+    <div className="@container">
+      <article aria-label={m.receipt} className="grid animate-tt-from-next gap-4">
+        {payment.membershipId === null ? (
+          <BookingSummary bookingId={payment.bookingId} />
+        ) : (
+          <MembershipSummary membershipId={payment.membershipId} />
+        )}
+        {/* When narrow, both columns melt into one: the AI's reading first, the decision pinned low. */}
+        <div className="grid gap-4 @max-2xl:contents @2xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+          <ReceiptFile url={payment.receiptUrl} />
+          <div className="grid content-start gap-4 @max-2xl:contents">
+            <Amounts payment={payment} reading={reading} />
+            <Reading reading={reading} />
+            {reading?.duplicateOf && (
+              <Reused bookingId={reading.duplicateOf.bookingId} onOpenBooking={onOpenBooking} />
+            )}
+            {onDecide && <Decide onDecide={onDecide} deciding={deciding} />}
+          </div>
         </div>
-      </div>
-    </article>
+      </article>
+    </div>
   );
 }
 
@@ -155,10 +158,12 @@ const isPdf = (url: string) => new URL(url).pathname.toLowerCase().endsWith(".pd
 function ReceiptFile({ url }: { url: string | null }) {
   if (!url)
     return (
-      <div className="grid min-h-80 place-items-center tt-panel p-6 text-muted">{m.noReceipt}</div>
+      <div className="grid min-h-80 place-items-center tt-panel p-6 text-muted @max-2xl:order-1">
+        {m.noReceipt}
+      </div>
     );
   return (
-    <figure className="grid gap-2">
+    <figure className="grid gap-2 @max-2xl:order-1">
       <div className="grid min-h-80 place-items-center overflow-hidden tt-panel bg-[var(--tt-field)]">
         {isPdf(url) ? (
           <object
@@ -314,7 +319,7 @@ function Decide({ onDecide, deciding }: DecideProps) {
   };
 
   return (
-    <div className="grid tt-panel p-4">
+    <div className="grid tt-panel p-4 @max-2xl:sticky @max-2xl:bottom-3 @max-2xl:z-10 @max-2xl:order-2 @max-2xl:shadow-lg">
       <div role="group" aria-label={m.decisions} className="flex flex-wrap gap-2">
         <LoadingButton
           icon={CircleCheck}
