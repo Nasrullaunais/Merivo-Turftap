@@ -24,6 +24,20 @@ const longDate = (localDate: string) =>
 export default {
   title: "Receipt checks",
   waiting: "Waiting for a check",
+  today: "Today",
+  earlier: "Earlier",
+  backToList: "Back to the list",
+  /** The AI's reading in two words, so a row says which receipts need a closer look. */
+  hints: {
+    reading: "AI still reading",
+    unreadable: "Couldn't read",
+    usedBefore: "Used before",
+    amountDiffers: "Amount differs",
+    oldDate: "Date isn't recent",
+    partlyRead: "Partly read",
+    checksPass: "Checks pass",
+  },
+  decided: { ACCEPTED: "Accepted", REJECTED: "Rejected" },
   loading: "Loading receipts",
   empty: "No receipts waiting.",
   waited: (since: string, now: Date) => `Waiting ${waited(since, now)}`,

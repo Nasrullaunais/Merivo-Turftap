@@ -208,7 +208,23 @@ async function openQueue() {
 }
 
 const waitingRows = () =>
-  within(screen.getByRole("list", { name: "Waiting for a check" })).getAllByRole("listitem");
+  within(screen.getByRole("region", { name: "Waiting for a check" })).getAllByRole("listitem");
+
+const rowsIn = (group: "Earlier" | "Today") =>
+  within(screen.getByRole("list", { name: group }))
+    .getAllByRole("listitem")
+    .map((row) => row.textContent);
+
+const YESTERDAY = "2026-12-24T10:00:00.000Z";
+
+/** A phone or an upright tablet: too narrow for the list and a receipt side by side. */
+const onNarrowScreen = () =>
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -217,6 +233,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe("PAY-03 to PAY-07 receipt checks", () => {
@@ -366,6 +383,79 @@ describe("PAY-03 to PAY-07 receipt checks", () => {
     expect(
       await screen.findByRole("heading", { name: "Kamal Silva", level: 2 }),
     ).toBeInTheDocument();
+  });
+
+  it("queue_splitsEarlierDaysFromToday_earlierFirst", async () => {
+    mockReceiptApi([transfer(31, 21, OLDEST), transfer(32, 22, YESTERDAY)]);
+    const check = await openQueue();
+
+    expect(await check.findByRole("heading", { name: "Kamal Silva" })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(rowsIn("Earlier")).toEqual([expect.stringContaining("Kamal Silva")]),
+    );
+    expect(rowsIn("Today")).toEqual([expect.stringContaining("Nimal Perera")]);
+    expect(waitingRows()[0]).toHaveTextContent("Waiting 17 h");
+  });
+
+  it("queueRow_namesWhatItPaysFor_andWhatTheAiFound", async () => {
+    const reused: ReceiptReading = { ...readWell, referenceNew: false };
+    mockReceiptApi([transfer(31, 21, OLDEST), transfer(32, 22, NEWEST, reused)]);
+    await openQueue();
+
+    await waitFor(() =>
+      expect(waitingRows()[0]).toHaveTextContent("Court 2 · Fri 25 Dec, 19:00–20:00"),
+    );
+    expect(waitingRows()[0]).toHaveTextContent("LKR 2,250");
+    expect(waitingRows()[0]).toHaveTextContent("Checks pass");
+    expect(waitingRows()[1]).toHaveTextContent("Used before");
+  });
+
+  it("narrowScreen_showsOnlyTheList_thenOneReceipt_andBackReturns", async () => {
+    onNarrowScreen();
+    mockReceiptApi([transfer(31, 21, OLDEST), transfer(32, 22, NEWEST)]);
+    renderApp("/receipt-checks");
+
+    await waitFor(() => expect(waitingRows()).toHaveLength(2));
+    expect(screen.queryByRole("article", { name: "Transfer Receipt" })).toBeNull();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Kamal Silva" }));
+    const check = within(await screen.findByRole("article", { name: "Transfer Receipt" }));
+    expect(await check.findByRole("heading", { name: "Kamal Silva" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Waiting for a check" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("link", { name: "Back to the list" }));
+    await waitFor(() => expect(waitingRows()).toHaveLength(2));
+    expect(screen.queryByRole("article", { name: "Transfer Receipt" })).toBeNull();
+  });
+
+  it("narrowScreen_phonesBackGesture_returnsToTheList", async () => {
+    onNarrowScreen();
+    mockReceiptApi([transfer(31, 21, OLDEST)]);
+    const { router } = renderApp("/receipt-checks");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Nimal Perera" }));
+    await screen.findByRole("article", { name: "Transfer Receipt" });
+
+    router.history.back();
+    await waitFor(() => expect(waitingRows()).toHaveLength(1));
+    expect(screen.queryByRole("article", { name: "Transfer Receipt" })).toBeNull();
+  });
+
+  it("narrowScreen_accept_returnsToTheList_andSaysWhatWasDecided", async () => {
+    onNarrowScreen();
+    const fake = mockReceiptApi([transfer(31, 21, OLDEST), transfer(32, 22, NEWEST)]);
+    renderApp("/receipt-checks");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Nimal Perera" }));
+    const check = within(await screen.findByRole("article", { name: "Transfer Receipt" }));
+    fireEvent.click(check.getByRole("button", { name: "Accept" }));
+
+    await waitFor(() => expect(fake.patches).toEqual([{ id: 31, body: { status: "ACCEPTED" } }]));
+    expect(await screen.findByText("Accepted")).toBeInTheDocument();
+    await waitFor(() => expect(waitingRows()).toHaveLength(1));
+    expect(waitingRows()[0]).toHaveTextContent("Kamal Silva");
+    expect(screen.queryByRole("article", { name: "Transfer Receipt" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Back to the list" })).toBeNull();
   });
 
   it("queue_empty_saysNothingWaits", async () => {

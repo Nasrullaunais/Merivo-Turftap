@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MAX_PAGE_SIZE } from "@turftap/contract";
 import {
   getBookingOptions,
@@ -82,5 +82,17 @@ export function useCheckReceipt() {
       void queryClient.invalidateQueries({ queryKey: listMembershipsQueryKey() });
       void queryClient.invalidateQueries({ queryKey: [{ _id: "getMembership" }] });
     },
+  });
+}
+
+/** Each venue's time zone, for telling today's receipts from earlier ones on the venue's clock. */
+export function useVenueTimeZones(venueIds: number[]) {
+  const unique = [...new Set(venueIds)];
+  return useQueries({
+    queries: unique.map((id) => ({
+      ...getVenueOptions({ path: { id } }),
+      select: (reply: { data: { timeZone: string } }) => reply.data.timeZone,
+    })),
+    combine: (results) => new Map(unique.map((id, index) => [id, results[index]?.data] as const)),
   });
 }
