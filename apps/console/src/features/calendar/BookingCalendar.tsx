@@ -1,10 +1,10 @@
-import type { Venue } from "@turftap/contract/client";
-import { CalendarDays, LayoutGrid, MapPin } from "lucide-react";
+import { Button, Kbd, Tooltip } from "@heroui/react";
+import type { Booking, Venue } from "@turftap/contract/client";
+import { CalendarDays, CalendarPlus, LayoutGrid, MapPin } from "lucide-react";
 import { useState } from "react";
 
 import { EmptyState } from "../../components/EmptyState";
 import { HUE_COLOUR, TONE_COLOUR } from "../../components/look";
-import { type SummaryTile, SummaryTiles } from "../../components/SummaryTiles";
 import m from "../../i18n/en/calendar";
 import {
   addDays,
@@ -18,13 +18,13 @@ import {
 import { type BookingPress, CalendarGrid, type SlotPress } from "./CalendarGrid";
 import { CalendarSkeleton } from "./CalendarSkeleton";
 import { type CalendarState, STATE_ICONS, STATE_TONES } from "./calendarStates";
+import { type StateChip, StateChips } from "./StateChips";
 import { CalendarToolbar } from "./CalendarToolbar";
 import { DateHeader, type DayLoad } from "./DateHeader";
 import { useCalendar, useCalendarVenues } from "./useCalendar";
 import { useCalendarKeys } from "./useCalendarKeys";
 
 const DAYS_PER_WEEK = 7;
-const PERCENT = 100;
 const BOOKING_STATES = ["AWAITING_PAYMENT", "AWAITING_CHECK", "CONFIRMED"] as const;
 
 /** How the grid arrives: sliding in from the side it was moved to, or fading in place. */
@@ -36,7 +36,14 @@ const ARRIVAL: Record<Motion, string> = {
 };
 
 /** T18 and T19 open the walk-in form and the booking details from these. */
-type Props = { onSlotPress?: SlotPress; onBookingPress?: BookingPress };
+type Props = {
+  onSlotPress?: SlotPress;
+  onBookingPress?: BookingPress;
+  /** Starts a booking asked one thing at a time, from the day shown or today if that has gone. */
+  onNewBooking?: (venue: Venue, date: string) => void;
+  /** A booking just made elsewhere on the page; the calendar moves to its day to show it land. */
+  landed?: Booking;
+};
 
 /** BKG-05: a day or week of one venue's bookings, kept fresh by live updates. */
 export function BookingCalendar({ startVenueId, ...props }: Props & { startVenueId?: number }) {
@@ -66,6 +73,8 @@ function VenueCalendar({
   venues,
   venue,
   onVenueChange,
+  onNewBooking,
+  landed,
   ...handlers
 }: Props & { venues: Venue[]; venue: Venue; onVenueChange: (id: number) => void }) {
   const today = () => onVenueClock(new Date(), venue.timeZone).date;
@@ -101,7 +110,15 @@ function VenueCalendar({
     setMotion("swap");
     setResourceIdNow(next);
   };
-  useCalendarKeys({ move, today: () => toDate(today()), setView });
+  const newBooking =
+    onNewBooking && (() => onNewBooking(venue, dates.find((day) => day >= today()) ?? today()));
+  useCalendarKeys({ move, today: () => toDate(today()), setView, newBooking });
+
+  const [seenLanded, setSeenLanded] = useState(landed);
+  if (landed !== seenLanded) {
+    setSeenLanded(landed);
+    if (landed) toDate(onVenueClock(landed.startsAt, venue.timeZone).date);
+  }
 
   const weekLoad: DayLoad[] = week.map((day) => {
     const ofDay = layOut({ venue, dates: [day], resources, ...shown });
@@ -116,33 +133,59 @@ function VenueCalendar({
   });
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-5">
-      <CalendarToolbar
-        venues={venues}
-        venue={venue}
-        onVenueChange={onVenueChange}
-        view={view}
-        onViewChange={setView}
-        resources={resources}
-        resourceId={weekResource?.id}
-        onResourceChange={setResourceId}
-      />
-      <DateHeader
-        view={view}
-        date={date}
-        dates={dates}
-        today={today()}
-        timeZone={venue.timeZone}
-        week={weekLoad}
-        motion={motion}
-        onPick={(picked) => {
-          toDate(picked);
-          if (view === "week" && week.includes(picked)) setView("day");
-        }}
-        onMove={move}
-        onToday={() => toDate(today())}
-      />
-      <StateTiles isPending={isPending} layout={layout} filter={filter} onFilter={setFilter} />
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
+      <section
+        aria-label={m.title}
+        className="grid grid-cols-1 gap-5 tt-surface tt-glow tt-hue-booking p-4 sm:p-6 [&>*]:min-w-0"
+      >
+        <CalendarToolbar
+          venues={venues}
+          venue={venue}
+          onVenueChange={onVenueChange}
+          view={view}
+          onViewChange={setView}
+          resources={resources}
+          resourceId={weekResource?.id}
+          onResourceChange={setResourceId}
+        />
+        <DateHeader
+          view={view}
+          date={date}
+          dates={dates}
+          today={today()}
+          timeZone={venue.timeZone}
+          week={weekLoad}
+          motion={motion}
+          onPick={(picked) => {
+            toDate(picked);
+            if (view === "week" && week.includes(picked)) setView("day");
+          }}
+          onMove={move}
+          onToday={() => toDate(today())}
+        />
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--tt-line)] pt-4">
+          <StateFilter isPending={isPending} layout={layout} filter={filter} onFilter={setFilter} />
+          {newBooking && (
+            <Tooltip delay={500}>
+              <Button
+                size="lg"
+                onPress={newBooking}
+                className="group rounded-full shadow-[0_10px_22px_-10px_var(--accent)] max-sm:w-full"
+              >
+                <CalendarPlus
+                  aria-hidden
+                  size={18}
+                  className="transition-transform duration-(--tt-dur-2) ease-(--tt-ease-pop) group-hover:scale-110 group-hover:-rotate-6"
+                />
+                {m.newBooking}
+              </Button>
+              <Tooltip.Content placement="bottom">
+                <Kbd>{m.keys.newBooking}</Kbd>
+              </Tooltip.Content>
+            </Tooltip>
+          )}
+        </div>
+      </section>
       {isPending && <CalendarSkeleton label={m.loading} />}
       {!isPending && resources.length === 0 && (
         <EmptyState hue="place" icon={LayoutGrid}>
@@ -168,7 +211,7 @@ function VenueCalendar({
 }
 
 /** How many bookings are in each state on what is shown; pressing one makes it stand out. */
-function StateTiles({
+function StateFilter({
   isPending,
   layout,
   filter,
@@ -182,11 +225,10 @@ function StateTiles({
   const counts = countByState(layout.entries);
   const { open, taken } = fullness(layout);
   const count = (value: number) => (isPending ? undefined : value);
-  const tiles: SummaryTile<CalendarState>[] = [
+  const chips: StateChip<CalendarState>[] = [
     {
       show: undefined,
       label: m.allBookings,
-      hint: isPending ? undefined : m.booked(open === 0 ? 0 : Math.round((taken / open) * PERCENT)),
       icon: CalendarDays,
       colour: HUE_COLOUR.booking,
       count: count(BOOKING_STATES.reduce((sum, state) => sum + (counts[state] ?? 0), 0)),
@@ -199,5 +241,12 @@ function StateTiles({
       count: count(counts[state] ?? 0),
     })),
   ];
-  return <SummaryTiles label={m.byState} tiles={tiles} show={filter} onShow={onFilter} />;
+  return (
+    <StateChips
+      chips={chips}
+      share={isPending ? undefined : open === 0 ? 0 : taken / open}
+      show={filter}
+      onShow={onFilter}
+    />
+  );
 }

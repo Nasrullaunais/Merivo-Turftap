@@ -52,6 +52,13 @@ const court = {
   ...times,
 };
 const nimal = { id: 7, phone: "+94770001111", name: "Nimal Perera", ...times };
+/** Ruwan booked last, so he leads the recent customers. */
+const recentBooking = {
+  id: 90,
+  customerId: 8,
+  customerName: "Ruwan Fernando",
+  customerPhone: "+94770002222",
+};
 const slot = (startsAt: string, hours: number, rupees: number, free: boolean) => ({
   startsAt,
   endsAt: new Date(Date.parse(startsAt) + hours * 3_600_000).toISOString(),
@@ -76,7 +83,8 @@ function mockWalkInApi(book: (request: Request) => Response, role: StaffRole = "
     },
     "GET /v1/venues": page([arena]),
     "GET /v1/resources": page([court]),
-    "GET /v1/bookings": page([]),
+    "GET /v1/bookings": (request: Request) =>
+      ok(page(new URL(request.url).searchParams.get("sort") ? [recentBooking] : [])),
     "GET /v1/blocked-times": page([]),
     "GET /v1/closed-dates": page([]),
     "GET /v1/events": () => new Response(new ReadableStream(), { status: 200 }),
@@ -93,8 +101,11 @@ function mockWalkInApi(book: (request: Request) => Response, role: StaffRole = "
       return ok(page([slot(AT_SEVEN_PM, slots, slots === 2 ? 9_500 : 0, slots === 2)]));
     },
     "GET /v1/customers": (request: Request) => {
-      const phone = new URL(request.url).searchParams.get("phone");
-      return ok(page(phone === nimal.phone ? [nimal] : []));
+      const query = new URL(request.url).searchParams;
+      const search = query.get("search")?.toLowerCase();
+      const matches =
+        query.get("phone") === nimal.phone || (search && "nimal perera".includes(search));
+      return ok(page(matches ? [nimal] : []));
     },
     "POST /v1/bookings": async (request: Request) => {
       created.push(await request.json());
@@ -108,6 +119,9 @@ function mockWalkInApi(book: (request: Request) => Response, role: StaffRole = "
 }
 
 const booked = () => Response.json({ status: 201, message: "success", data: {} }, { status: 201 });
+
+const who = (form: ReturnType<typeof within>) =>
+  form.getByRole("textbox", { name: "Phone or name" });
 
 async function openSevenPm() {
   renderApp("/calendar");
@@ -131,14 +145,10 @@ describe("BKG-04 walk-in booking", () => {
     const created = mockWalkInApi(booked);
     const form = await openSevenPm();
 
-    fireEvent.change(form.getByRole("textbox", { name: "Phone number" }), {
-      target: { value: "077 000 1111" },
-    });
+    fireEvent.change(who(form), { target: { value: "077 000 1111" } });
 
-    const name = () => form.getByRole("textbox", { name: "Name" });
-    await waitFor(() => expect(name()).toHaveValue("Nimal Perera"));
-    expect(name()).toHaveAttribute("readonly");
-    expect(form.getByText("Already a customer")).toBeInTheDocument();
+    expect(await form.findByText("Nimal Perera")).toBeInTheDocument();
+    expect(form.queryByRole("textbox", { name: "Phone or name" })).toBeNull();
     expect(form.getByRole("radio", { name: "Pay later" })).toBeChecked();
     expect(form.getByText("Balance").nextElementSibling).toHaveTextContent("LKR 4,500");
 
@@ -152,7 +162,7 @@ describe("BKG-04 walk-in booking", () => {
         slots: 1,
         walkIn: {
           customerName: "Nimal Perera",
-          customerPhone: "077 000 1111",
+          customerPhone: "+94770001111",
           payment: "PAY_LATER",
         },
       },
@@ -163,19 +173,18 @@ describe("BKG-04 walk-in booking", () => {
     const created = mockWalkInApi(booked);
     const form = await openSevenPm();
 
-    fireEvent.change(form.getByRole("textbox", { name: "Phone number" }), {
-      target: { value: "077 555 1234" },
-    });
+    fireEvent.change(who(form), { target: { value: "077 555 1234" } });
+    expect(await form.findByText("New customer: 077 555 1234")).toBeInTheDocument();
     fireEvent.change(form.getByRole("textbox", { name: "Name" }), {
       target: { value: "Sunil Silva" },
     });
-    const more = form.getByRole("button", { name: /increase/i });
-    fireEvent.click(more);
+    fireEvent.click(form.getByRole("radio", { name: "2 hours" }));
     fireEvent.click(form.getByRole("radio", { name: "Paid in cash" }));
 
     expect(await form.findByText("LKR 9,500")).toBeInTheDocument();
     expect(form.getByText("Fri 25 Dec, 19:00–21:00")).toBeInTheDocument();
-    expect(more).toBeDisabled();
+    // 21:00 is taken, so nothing longer than two hours is offered.
+    expect(form.queryByRole("radio", { name: "3 hours" })).toBeNull();
     expect(form.getByText("Balance").nextElementSibling).toHaveTextContent("LKR 0");
 
     fireEvent.click(form.getByRole("button", { name: "Book" }));
@@ -195,10 +204,8 @@ describe("BKG-04 walk-in booking", () => {
     );
     const form = await openSevenPm();
 
-    fireEvent.change(form.getByRole("textbox", { name: "Phone number" }), {
-      target: { value: "077 555 1234" },
-    });
-    fireEvent.change(form.getByRole("textbox", { name: "Name" }), {
+    fireEvent.change(who(form), { target: { value: "077 555 1234" } });
+    fireEvent.change(await form.findByRole("textbox", { name: "Name" }), {
       target: { value: "Sunil Silva" },
     });
     fireEvent.click(form.getByRole("button", { name: "Book" }));
@@ -207,6 +214,34 @@ describe("BKG-04 walk-in booking", () => {
       "That slot was just taken. Please pick another time",
     );
     expect(screen.getByRole("dialog", { name: "Walk-in booking" })).toBeInTheDocument();
+  });
+
+  it("recentCustomer_isPickedWithOnePress_andBookIsOffOnlyUntilSomeoneIsPicked", async () => {
+    const created = mockWalkInApi(booked);
+    const form = await openSevenPm();
+
+    expect(form.getByRole("button", { name: "Book" })).toBeDisabled();
+    const recent = within(await form.findByRole("group", { name: "Recent customers" }));
+    fireEvent.click(recent.getByRole("button", { name: "Ruwan Fernando" }));
+    fireEvent.click(form.getByRole("button", { name: "Book" }));
+
+    await waitFor(() => expect(created).toHaveLength(1));
+    expect(created[0]).toMatchObject({
+      walkIn: { customerName: "Ruwan Fernando", customerPhone: "+94770002222" },
+    });
+  });
+
+  it("partOfAName_findsTheCustomer_andSomeoneElseStartsAgain", async () => {
+    mockWalkInApi(booked);
+    const form = await openSevenPm();
+
+    fireEvent.change(who(form), { target: { value: "nim" } });
+    const found = within(await form.findByRole("list", { name: "Customers found" }));
+    fireEvent.click(found.getByRole("button", { name: /Nimal Perera/ }));
+    expect(form.getByText("077 000 1111")).toBeInTheDocument();
+
+    fireEvent.click(form.getByRole("button", { name: "Someone else" }));
+    expect(who(form)).toHaveValue("");
   });
 });
 
@@ -241,15 +276,10 @@ function mockSeriesApi() {
 }
 
 async function askForFiveWeeks(form: ReturnType<typeof within>) {
-  fireEvent.change(form.getByRole("textbox", { name: "Phone number" }), {
-    target: { value: "077 000 1111" },
-  });
-  await waitFor(() =>
-    expect(form.getByRole("textbox", { name: "Name" })).toHaveValue("Nimal Perera"),
-  );
+  fireEvent.change(who(form), { target: { value: "077 000 1111" } });
+  await form.findByText("Nimal Perera");
   fireEvent.click(form.getByRole("switch", { name: "Repeat every week" }));
-  // The second Increase belongs to Weeks; the first to Slots.
-  fireEvent.click(form.getAllByRole("button", { name: /increase/i }).at(-1)!);
+  fireEvent.click(form.getByRole("button", { name: /increase/i }));
   expect(form.getByText("Fri 25 Dec – Fri 22 Jan")).toBeInTheDocument();
   fireEvent.click(form.getByRole("button", { name: "Book 5 weeks" }));
 }
@@ -277,7 +307,7 @@ describe("BKG-09 repeat series from the walk-in form", () => {
       slots: 1,
       weeks: 5,
       customerName: "Nimal Perera",
-      customerPhone: "077 000 1111",
+      customerPhone: "+94770001111",
     };
     expect(sent).toEqual([
       { ...asked, skipDates: [] },
@@ -297,7 +327,7 @@ describe("BKG-09 repeat series from the walk-in form", () => {
       expect(form.queryByRole("list", { name: "Weeks that aren't free" })).toBeNull(),
     );
     expect(form.getByRole("button", { name: "Book 5 weeks" })).toBeInTheDocument();
-    expect(form.getByRole("textbox", { name: "Name" })).toHaveValue("Nimal Perera");
+    expect(form.getByText("Nimal Perera")).toBeInTheDocument();
     expect(sent).toHaveLength(1);
   });
 
@@ -305,7 +335,7 @@ describe("BKG-09 repeat series from the walk-in form", () => {
     mockWalkInApi(booked);
     const form = await openSevenPm();
 
-    expect(form.getByRole("textbox", { name: "Phone number" })).toBeInTheDocument();
+    expect(who(form)).toBeInTheDocument();
     expect(form.queryByRole("switch", { name: "Repeat every week" })).toBeNull();
   });
 });

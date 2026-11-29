@@ -29,11 +29,11 @@ As **Front Desk**, I want the counter's common jobs one press away, so that I se
 - **Walk-in booking** opens a window that asks one thing at a time:
   1. The type of resource, skipped when the venues on show have only one type.
   2. How long, as choices ("1 hour", "1½ hours", "2 hours") built from the slot lengths.
-  3. When: the soonest free start times today as choices, each naming the resource it gets.
-  4. Who: phone first; an existing customer's name fills in.
+  3. When: the soonest free start times today as choices, each naming the resource it gets. **Another day** asks which day (the next 14) and shows that day's times.
+  4. Who: a recent customer with one press, or part of a name or phone number to find them; a new phone number asks for a name (`BKG-04`).
   5. Payment: Paid in cash or Pay later, with the price and the Balance. Then **Book**.
 - Each answered step folds into one line at the top ("Futsal · 1 hour · 18:30 Court 2"), and pressing it goes back to change it.
-- Given nothing is free today for that type and length, then it says so and offers a shorter length.
+- Given nothing is free that day for that type and length, then it says so and offers a shorter length or another day.
 - The booking is a Walk-in Booking with the same rules as `BKG-04`.
 
 ## TOD-03 Now and next

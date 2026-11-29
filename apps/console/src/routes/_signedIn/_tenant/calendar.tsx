@@ -1,4 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import type { Booking, Venue } from "@turftap/contract/client";
+import { onVenueClock } from "@turftap/ui";
 import { CalendarDays, CalendarPlus, ReceiptText } from "lucide-react";
 import { useState } from "react";
 
@@ -9,6 +11,7 @@ import { BookingDetails } from "../../../features/bookings/BookingDetails";
 import { BookingCalendar } from "../../../features/calendar/BookingCalendar";
 import type { BookingPress, SlotPress } from "../../../features/calendar/CalendarGrid";
 import { ReceiptReview } from "../../../features/receipts/ReceiptReview";
+import { QuickWalkIn } from "../../../features/walk-ins/QuickWalkIn";
 import { WalkInForm } from "../../../features/walk-ins/WalkInForm";
 import m from "../../../i18n/en/calendar";
 import receipts from "../../../i18n/en/receipts";
@@ -47,6 +50,9 @@ function CalendarPage() {
   const { tenant } = Route.useRouteContext();
   const { venue: startVenueId } = Route.useSearch();
   const walkIn = useWindow<Slot>();
+  const newBooking = useWindow<{ venue: Venue; date: string; today: string; opening: number }>();
+  const [landed, setLanded] = useState<Booking>();
+  const canBook = can(tenant, "bookings:create");
   const details = useWindow<PressedBooking>();
   const slot = walkIn.shown;
   const pressed = details.shown;
@@ -67,9 +73,41 @@ function CalendarPage() {
     <PageLayout title={m.title} width="fill">
       <BookingCalendar
         startVenueId={startVenueId}
-        onSlotPress={can(tenant, "bookings:create") ? walkIn.open : undefined}
+        onSlotPress={canBook ? walkIn.open : undefined}
         onBookingPress={openBooking}
+        onNewBooking={
+          canBook
+            ? (venue, date) =>
+                newBooking.open({
+                  venue,
+                  date,
+                  today: onVenueClock(new Date(), venue.timeZone).date,
+                  opening: Date.now(),
+                })
+            : undefined
+        }
+        landed={landed}
       />
+      <FormModal
+        isOpen={newBooking.isOpen}
+        onOpenChange={newBooking.setOpen}
+        hue="booking"
+        icon={CalendarPlus}
+        title={m.newBooking}
+      >
+        {newBooking.shown && (
+          <QuickWalkIn
+            key={newBooking.shown.opening}
+            venues={[newBooking.shown.venue]}
+            today={newBooking.shown.today}
+            date={newBooking.shown.date}
+            onBooked={(booking) => {
+              newBooking.setOpen(false);
+              setLanded(booking);
+            }}
+          />
+        )}
+      </FormModal>
       <FormModal
         isOpen={walkIn.isOpen}
         onOpenChange={walkIn.setOpen}

@@ -11,7 +11,7 @@ import {
 import { useState } from "react";
 
 import m from "../../i18n/en/calendar";
-import type { CalendarView } from "./calendarGrid";
+import { addDays, type CalendarView, weekdayOf } from "./calendarGrid";
 
 /** One day in the week strip: how full it is, and whether the venue is shut. */
 export type DayLoad = { date: string; bookings: number; share: number; isClosed: boolean };
@@ -38,7 +38,7 @@ export function DateHeader(props: Props) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
       <div className="grid gap-1">
-        <h2 className="text-3xl font-semibold tracking-tight tabular-nums">
+        <h2 className="text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">
           <Popover isOpen={isPicking} onOpenChange={setPicking}>
             <Popover.Trigger className="group -ms-2 inline-flex cursor-pointer items-center gap-2 rounded-xl px-2 py-0.5 outline-none tt-t1 hover:bg-[var(--tt-hover)] focus-visible:ring-2 focus-visible:ring-focus">
               <span key={dates[0]} className="animate-tt-fade">
@@ -77,13 +77,16 @@ export function DateHeader(props: Props) {
             </Popover.Content>
           </Popover>
         </h2>
-        <p className="inline-flex items-center gap-1.5 text-sm text-muted">
-          <Globe aria-hidden size={14} />
-          {m.timeZone(props.timeZone)}
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+          <FromToday {...props} />
+          <span className="inline-flex items-center gap-1.5">
+            <Globe aria-hidden size={14} />
+            {m.timeZone(props.timeZone)}
+          </span>
         </p>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-1 rounded-2xl border border-[var(--tt-line)] bg-[var(--tt-panel)] p-1 shadow-[var(--tt-shadow-card)]">
+      <div className="flex items-center gap-2 max-sm:w-full">
+        <div className="flex min-w-0 items-center gap-1 max-sm:flex-1 rounded-2xl border border-[var(--tt-line)] bg-[var(--tt-panel)]/85 p-1 shadow-[var(--tt-shadow-card)] backdrop-blur-sm">
           <StepButton
             label={m.previous[view]}
             shortcut={m.keys.previous}
@@ -93,10 +96,10 @@ export function DateHeader(props: Props) {
           <ul
             key={props.week[0]?.date}
             aria-label={m.weekStrip}
-            className={`flex gap-0.5 ${props.motion === "next" ? "animate-tt-from-next" : props.motion === "previous" ? "animate-tt-from-previous" : ""}`}
+            className={`flex min-w-0 flex-1 gap-0.5 ${props.motion === "next" ? "animate-tt-from-next" : props.motion === "previous" ? "animate-tt-from-previous" : ""}`}
           >
             {props.week.map((day) => (
-              <li key={day.date}>
+              <li key={day.date} className="min-w-0 flex-1">
                 <StripDay
                   day={day}
                   isShown={dates.includes(day.date)}
@@ -119,10 +122,11 @@ export function DateHeader(props: Props) {
             variant="secondary"
             isDisabled={dates.includes(today)}
             onPress={props.onToday}
-            className="h-[3.75rem] rounded-2xl"
+            aria-label={m.today}
+            className="h-[3.75rem] shrink-0 rounded-2xl max-sm:w-12 max-sm:min-w-12 max-sm:px-0"
           >
             <CalendarSearch aria-hidden size={16} />
-            {m.today}
+            <span className="max-sm:sr-only">{m.today}</span>
           </Button>
           <Tooltip.Content placement="bottom">
             <Kbd>{m.keys.today}</Kbd>
@@ -130,6 +134,29 @@ export function DateHeader(props: Props) {
         </Tooltip>
       </div>
     </div>
+  );
+}
+
+/** Where the shown day or week sits from today, so a glance says whether it is today. */
+function FromToday({ view, dates, today }: Props) {
+  const label =
+    view === "day"
+      ? m.fromToday(dates[0]!, today)
+      : m.weekFromToday(dates[0]!, addDays(today, 1 - weekdayOf(today)));
+  const isNow = dates.includes(today);
+  return (
+    <span
+      key={label}
+      className={`inline-flex h-6 animate-tt-pop items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold whitespace-nowrap ${isNow ? "bg-accent text-accent-foreground shadow-[0_4px_10px_-4px_var(--accent)]" : "bg-[var(--tt-field)] text-foreground"}`}
+    >
+      {isNow && (
+        <span aria-hidden className="relative grid size-1.5 place-items-center">
+          <span className="absolute inset-0 animate-tt-breathe rounded-full bg-current" />
+          <span className="size-1.5 rounded-full bg-current" />
+        </span>
+      )}
+      {label}
+    </span>
   );
 }
 
@@ -155,7 +182,7 @@ function StripDay({
       aria-current={isToday ? "date" : undefined}
       aria-pressed={isShown}
       onClick={onPick}
-      className={`relative grid w-9 cursor-pointer sm:w-12 justify-items-center gap-1 rounded-xl pt-1.5 pb-2 outline-none transition-[background-color,color,scale] duration-(--tt-dur-2) ease-(--tt-ease) focus-visible:ring-2 focus-visible:ring-focus active:scale-95 ${isFilled ? "bg-accent text-accent-foreground shadow-sm" : isShown ? "bg-accent-soft text-accent-soft-foreground hover:bg-accent-soft-hover" : "hover:bg-[var(--tt-hover)]"} ${day.isClosed && !isFilled ? "tt-striped tt-tone-off text-muted" : ""}`}
+      className={`relative grid w-full cursor-pointer sm:w-12 justify-items-center gap-1 rounded-xl pt-1.5 pb-2 outline-none transition-[background-color,color,scale] duration-(--tt-dur-2) ease-(--tt-ease) focus-visible:ring-2 focus-visible:ring-focus active:scale-95 ${isFilled ? "bg-accent text-accent-foreground shadow-sm" : isShown ? "bg-accent-soft text-accent-soft-foreground hover:bg-accent-soft-hover" : "hover:bg-[var(--tt-hover)]"} ${day.isClosed && !isFilled ? "tt-striped tt-tone-off text-muted" : ""}`}
     >
       <span aria-hidden className={`text-xs ${isFilled ? "" : "text-muted"}`}>
         {m.weekday(day.date)}
@@ -203,7 +230,7 @@ function StepButton({
         variant="ghost"
         aria-label={label}
         onPress={onPress}
-        className="h-12 w-8 min-w-8 sm:w-10"
+        className="h-12 w-7 min-w-7 shrink-0 sm:w-10"
       >
         <Icon aria-hidden size={18} />
       </Button>

@@ -157,3 +157,38 @@ export function countByState(entries: Entry[]) {
   for (const state of seen.values()) counts[state] = (counts[state] ?? 0) + 1;
   return counts;
 }
+
+/** The venue's date and minute now. */
+export type VenueNow = { date: string; minute: number };
+
+/**
+ * BKG-01: the rows a one-slot booking can start in, by the API's own rule: on the resource's
+ * Start Interval, a whole slot before closing, nothing in the way, and not begun yet.
+ */
+export function startRows(
+  column: Column,
+  index: number,
+  rows: number[],
+  entries: Entry[],
+  now: VenueNow,
+) {
+  if (!isOpen(column) || column.date < now.date) return new Set<number>();
+  const [opens, closes] = [minuteOfDay(column.hours!.opens), minuteOfDay(column.hours!.closes)];
+  const { slotMinutes, startIntervalMinutes } = column.resource;
+  const taken = new Set(
+    entries
+      .filter((entry) => entry.column === index)
+      .flatMap((entry) => rows.slice(entry.first, entry.last + 1)),
+  );
+  const isAhead = (minute: number) => column.date > now.date || minute > now.minute;
+  return new Set(
+    rows.filter(
+      (minute) =>
+        minute >= opens &&
+        minute % startIntervalMinutes === 0 &&
+        minute + slotMinutes <= closes &&
+        isAhead(minute) &&
+        !rows.some((row) => row >= minute && row < minute + slotMinutes && taken.has(row)),
+    ),
+  );
+}

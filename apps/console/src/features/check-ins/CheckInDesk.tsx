@@ -13,7 +13,8 @@ import { SmoothHeight } from "../../components/SmoothHeight";
 import { TopicTile } from "../../components/TopicTile";
 import m from "../../i18n/en/checkIns";
 import { MembershipCheckIn } from "./MembershipCheckIn";
-import { useCustomerMemberships, useCustomerSearch } from "./useCheckIns";
+import { useCustomerSearch } from "../../lib/customers/useCustomerSearch";
+import { useCustomerMemberships } from "./useCheckIns";
 
 export type Picked = Pick<Customer, "id" | "name" | "phone">;
 

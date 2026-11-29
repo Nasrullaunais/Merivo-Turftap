@@ -249,10 +249,43 @@ describe("BKG-05 booking calendar", () => {
       expect(screen.getByText(day)).toBeInTheDocument();
     }
     expect(screen.getByText("Christmas")).toBeInTheDocument();
-    expect(screen.getAllByText("Closed")).toHaveLength(2);
-    expect(screen.getByRole("button", { name: "Free: Court 1, Thu 24 Dec, 19:00" })).toBeVisible();
+    // Friday (Christmas) and Sunday say so in their column and its head.
+    expect(screen.getAllByText("Closed")).toHaveLength(4);
+    expect(screen.getByRole("button", { name: "Free: Court 1, Sat 26 Dec, 19:00" })).toBeVisible();
     expect(screen.queryByText("Nimal Perera")).toBeNull();
     expect(screen.queryByText("Sunil Silva")).toBeNull();
+  });
+
+  it("freeTimes_offerOnlyWholeSlotsThatHaventStarted", async () => {
+    mockVenueApi({ bookings: [], blocks: [repainting] });
+    renderApp("/calendar");
+    await screen.findByText("Repainting");
+
+    const free = (name: string) => screen.queryByRole("button", { name: `Free: ${name}` });
+    // It is 08:30: earlier starts have gone.
+    expect(free("Court 1, Fri 25 Dec, 08:00")).toBeNull();
+    expect(free("Court 1, Fri 25 Dec, 08:30")).toBeNull();
+    expect(free("Court 1, Fri 25 Dec, 09:00")).toBeInTheDocument();
+    // Court 2 is blocked from 10:00, so an hour fits from 09:00 but not from 09:30.
+    expect(free("Court 2, Fri 25 Dec, 09:00")).toBeInTheDocument();
+    expect(free("Court 2, Fri 25 Dec, 09:30")).toBeNull();
+    // The venue closes at 23:00, so the last hour starts at 22:00.
+    expect(free("Court 1, Fri 25 Dec, 22:00")).toBeInTheDocument();
+    expect(free("Court 1, Fri 25 Dec, 22:30")).toBeNull();
+  });
+
+  it("columnHeads_sayWhatIsOnNowAndHowLongEachStaysFree", async () => {
+    mockVenueApi({
+      bookings: [
+        booking(1, { startsAt: "2026-12-25T02:30:00.000Z", endsAt: "2026-12-25T03:30:00.000Z" }),
+      ],
+      blocks: [repainting],
+    });
+    renderApp("/calendar");
+
+    expect(await screen.findByText("On now · until 09:00")).toBeInTheDocument();
+    expect(screen.getByText("Free until 10:00")).toBeInTheDocument();
+    expect(screen.getByText("On now")).toBeInTheDocument();
   });
 
   it("slotPress_givesTheResourceAndTheVenuesInstant", async () => {

@@ -19,8 +19,8 @@ test.describe("BKG-04 Front Desk books a walk-in", () => {
       .click();
     const dialog = page.getByRole("dialog", { name: "Walk-in booking" });
     await expect(dialog).toContainText("18:00–18:30");
-    await dialog.getByRole("textbox", { name: "Phone number" }).fill(walkIn.phone);
-    await dialog.getByRole("textbox", { name: "Name" }).fill(walkIn.name);
+    await dialog.getByRole("textbox", { name: "Phone or name" }).fill(walkIn.phone);
+    await dialog.getByRole("textbox", { name: /^Name/ }).fill(walkIn.name);
     await dialog.getByText("Paid in cash", { exact: true }).click();
     await expect(dialog.getByRole("radio", { name: "Paid in cash" })).toBeChecked();
     await expectAccessible(page);

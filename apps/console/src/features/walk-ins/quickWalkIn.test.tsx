@@ -121,6 +121,8 @@ function mockQuickWalkInApi({ venue = arena(), resources = [court1, court2, tabl
   const availability = (request: Request) => {
     const query = new URL(request.url).searchParams;
     const number = (name: string) => (query.has(name) ? Number(query.get(name)) : undefined);
+    // Only today has bookings; another day is the same opening hours with nothing taken.
+    const midnight = Date.parse(`${query.get("date") ?? "2026-12-02"}T00:00:00+05:30`);
     const [opens, closes] = [venue.openingHours[0]!.opens, venue.openingHours[0]!.closes].map(
       (time) => (Date.parse(at(time)) - MIDNIGHT_IN_COLOMBO) / MINUTE_MS,
     );
@@ -137,7 +139,7 @@ function mockQuickWalkInApi({ venue = arena(), resources = [court1, court2, tabl
         for (let start = opens!; start + length <= closes!; start += each.startIntervalMinutes)
           starts.push(start);
         return starts.map((start) => {
-          const startsAt = MIDNIGHT_IN_COLOMBO + start * MINUTE_MS;
+          const startsAt = midnight + start * MINUTE_MS;
           const endsAt = startsAt + length * MINUTE_MS;
           const taken = bookings.some(
             (held) =>
@@ -246,12 +248,10 @@ describe("TOD-02 quick walk-in", () => {
       "Change 1 hour",
       "Change 11:00 Futsal Court 1",
     ]);
-    fireEvent.change(window.getByRole("textbox", { name: "Phone number" }), {
+    fireEvent.change(window.getByRole("textbox", { name: "Phone or name" }), {
       target: { value: "077 000 1111" },
     });
-    await waitFor(() =>
-      expect(window.getByRole("textbox", { name: "Name" })).toHaveValue("Nimal Perera"),
-    );
+    expect(await window.findByText("Nimal Perera")).toBeInTheDocument();
     fireEvent.click(window.getByRole("button", { name: "Next" }));
 
     await question(window, "Payment");
@@ -267,7 +267,7 @@ describe("TOD-02 quick walk-in", () => {
         resourceId: 11,
         startsAt: at("11:00"),
         slots: 1,
-        walkIn: { customerName: "Nimal Perera", customerPhone: "077 000 1111", payment: "CASH" },
+        walkIn: { customerName: "Nimal Perera", customerPhone: "+94770001111", payment: "CASH" },
       },
     ]);
     const card = within(await screen.findByRole("article", { name: "Futsal Court 1" }));
@@ -283,7 +283,7 @@ describe("TOD-02 quick walk-in", () => {
     const window = within(await screen.findByRole("dialog", { name: "Walk-in booking" }));
 
     await question(window, "Who");
-    expect(window.getByRole("textbox", { name: "Phone number" })).toBeInTheDocument();
+    expect(window.getByRole("textbox", { name: "Phone or name" })).toBeInTheDocument();
     // An hour from 10:30 would run into Kasun at 11:00, so Court 2's soonest is 12:00.
     expect(answers(window)).toEqual([
       "Change Futsal court",
@@ -323,6 +323,42 @@ describe("TOD-02 quick walk-in", () => {
 
     expect(await window.findByRole("button", { name: "11:00 Futsal Court 1" })).toBeInTheDocument();
     expect(answers(window)).toEqual(["Change 1 hour"]);
+  });
+
+  it("anotherDay_isPickedFromTheTimes_andItsMorningIsFree", async () => {
+    mockQuickWalkInApi({ resources: [court1, court2] });
+    const window = await openWalkIn();
+
+    fireEvent.click(await window.findByRole("button", { name: "1 hour" }));
+    await window.findByRole("button", { name: "11:00 Futsal Court 1" });
+    // Today it is 10:20, so 06:00 has gone.
+    expect(window.queryByRole("button", { name: "06:00 Futsal Court 1" })).toBeNull();
+    fireEvent.click(window.getByRole("button", { name: "Another day" }));
+
+    await question(window, "Which day");
+    expect(window.getByRole("button", { name: "Today, Wed 2 Dec" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    fireEvent.click(window.getByRole("button", { name: "Fri 4 Dec" }));
+
+    await question(window, "When");
+    expect(await window.findByRole("button", { name: "06:00 Futsal Court 1" })).toBeInTheDocument();
+    expect(answers(window)).toEqual(["Change 1 hour", "Change Fri 4 Dec"]);
+  });
+
+  it("recentCustomer_answersWhoWithOnePress", async () => {
+    mockQuickWalkInApi({ resources: [court1, court2] });
+    const window = await openWalkIn();
+
+    fireEvent.click(await window.findByRole("button", { name: "1 hour" }));
+    fireEvent.click(await window.findByRole("button", { name: "11:00 Futsal Court 1" }));
+    await question(window, "Who");
+    const recent = within(await window.findByRole("group", { name: "Recent customers" }));
+    fireEvent.click(recent.getByRole("button", { name: "Kasun Jayawardena" }));
+
+    await question(window, "Payment");
+    expect(answers(window).at(-1)).toBe("Change Kasun Jayawardena");
   });
 
   it("oneTypeOnShow_skipsTheTypeQuestion", async () => {
