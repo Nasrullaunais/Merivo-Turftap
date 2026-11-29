@@ -78,6 +78,11 @@ Status: `todo`, `doing`, `done`, `blocked` (waiting on a decision or an outside 
 | [T43](T43-production-deployment.md) | Production deployment | | | doing (pipeline done; go-live waits on the domain and T40–T42) |
 | [T44](T44-backups.md) | Backups and restore drill | | T43 | todo |
 | [T45](T45-end-to-end-tests.md) | End-to-end journeys (Playwright + axe) | POR-05 | T30, T20 | done |
+| **J. History and summaries** |||||
+| [T51](T51-history-recorded.md) | Record every change in History | HIS-01 | | todo |
+| [T52](T52-history-api-and-console.md) | History in the API and the console | HIS-02, HIS-03 | T51 | todo |
+| [T53](T53-summaries-api.md) | Summaries API | SUM-01 to SUM-04 | T51 | todo |
+| [T54](T54-summaries-console.md) | Summaries screen | SUM-01 to SUM-04 | T53 | todo |
 
 ## Open decisions
 
@@ -142,6 +147,21 @@ Settled in a grilling session with the user. Each answer is written here, then i
 | D-55 | At what widths do the console journeys run? | Phone and desktop | Yes: 390px and 1280px. The portal journey runs at 360px |
 | D-56 | How strict is the accessibility check? | Any WCAG AA problem fails; fix what it finds now | Yes. Design changes go to the user first (D-57) |
 | D-57 | Teal text on light teal (4.3:1) and grey text on a selected row (4.4:1) were under 4.5:1 | Darken the teal and the grey by 2% | Yes: `--accent` and `--muted` go from `oklch` lightness 0.52 to 0.50 |
+| D-58 | What does History record? | Every change by anyone, including jobs and the Assistant | Yes, every change (2026-11-29) |
+| D-59 | How is History stored? | One shared table like GenexoAI's, plus an action name and venue | Yes ([ADR 0013](../docs/adr/0013-history-in-one-locked-table.md)) |
+| D-60 | How is History written? | One `record()` replacing `publish()`, in the change's transaction | Yes |
+| D-61 | Who sees History? | Staff see records they can open; Owners and Managers also the whole tenant's; not customers | Yes |
+| D-62 | How detailed is "who did it"? | Caller type, user or customer id, request id | Yes |
+| D-63 | How long is History kept, and can it change? | Forever; the database refuses edits and deletes | Yes |
+| D-64 | Personal fields in History | Recorded as "changed", without values | Yes |
+| D-65 | What is it called? | History | Yes |
+| D-66 | Which summaries first? | Money taken, bookings and fill | All four: money, bookings and fill, memberships, receipt checks |
+| D-67 | How are summaries worked out? | On request, from a menu of measures declared in code | Yes |
+| D-68 | Who sees summaries? | Owners and Managers | Yes |
+| D-69 | Which day does a payment count on? | The day it was accepted; new `decidedAt`/`decidedBy` on payments | Yes |
+| D-70 | What does "how full" mean? | Held time ÷ opening hours minus Closed Dates and Blocked Times | Yes |
+| D-71 | How much to prepare for OpenTelemetry now? | Keep it separate; only the request id on History | Yes |
+| D-72 | How is the work split? | Four tickets, API first (T51 to T54) | Yes |
 
 ## Open questions for venue owners
 

@@ -16,3 +16,4 @@ One file per decision that is hard to undo, would surprise a newcomer, and had r
 | [0010](0010-login-codes-fall-back-to-sms.md) | Login codes go by WhatsApp first, then SMS | accepted |
 | [0011](0011-staff-limited-to-venues.md) | Staff can be limited to some venues; roles stay fixed in code | accepted |
 | [0012](0012-files-in-cloudflare-r2.md) | Files are kept in Cloudflare R2 | accepted |
+| [0013](0013-history-in-one-locked-table.md) | History lives in one locked table, written in the same transaction as the change | accepted |
