@@ -37,6 +37,12 @@ export async function isClosed(auth: AuthContext, venueId: number, date: string)
   return closedDatesRepository.exists(auth.tenantId, venueId, date);
 }
 
+/** The venue's Closed Dates from `from` to `to`, both included. */
+export async function datesBetween(auth: AuthContext, venueId: number, from: string, to: string) {
+  await venuesService.get(auth, venueId);
+  return closedDatesRepository.datesBetween(auth.tenantId, venueId, from, to);
+}
+
 export function create(auth: AuthContext, input: CreateClosedDate) {
   return transaction(async () => {
     await checkNotPast(auth, input.venueId, input.date);

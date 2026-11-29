@@ -76,4 +76,4 @@ export async function transaction<T>(fn: () => Promise<T>): Promise<T> {
 export const closeDb = () => pool.end();
 
 export { translateDbError } from "./translate";
-export { pageOf, sortBy, type PageRequest } from "./paging";
+export { everyPage, pageOf, pageOfList, sortBy, type PageRequest } from "./paging";

@@ -13,7 +13,7 @@ import type { AuthContext } from "../../lib/auth/context";
 import { transaction } from "../../lib/db";
 import { httpErrors } from "../../lib/errors";
 import { type ListQuery, statusChangedMeanwhile } from "../../lib/resource";
-import { describeInstant, wallClockAt } from "../../lib/time";
+import { daysWindow, describeInstant, wallClockAt } from "../../lib/time";
 import { WHATSAPP_TEMPLATES, type WhatsAppTemplate } from "../../ports/messaging-channel";
 import * as customersService from "../customers/customers.service";
 import * as historyService from "../history/history.service";
@@ -378,4 +378,21 @@ export async function update(auth: AuthContext, id: number, input: UpdateBooking
 /** PLA-04: how many real bookings each tenant has starting in [from, to). */
 export function countStartingBetweenAcrossTenants(from: Date, to: Date) {
   return bookingsRepository.countStartingBetweenAcrossTenants(from, to);
+}
+
+/** SUM-02: bookings per resource, status and day on the venue's clock they start on (D-77). */
+export async function countPerDay(auth: AuthContext, venueId: number, from: string, to: string) {
+  const { timeZone } = await venuesService.get(auth, venueId);
+  const window = daysWindow(from, to, timeZone);
+  return bookingsRepository.countPerDay(auth.tenantId, venueId, timeZone, window);
+}
+
+/** SUM-02: the venue's bookings holding time from `from` to `to`, by start. */
+export async function holdingAtVenue(auth: AuthContext, venueId: number, from: string, to: string) {
+  const { timeZone } = await venuesService.get(auth, venueId);
+  return bookingsRepository.listHoldingAtVenue(
+    auth.tenantId,
+    venueId,
+    daysWindow(from, to, timeZone),
+  );
 }

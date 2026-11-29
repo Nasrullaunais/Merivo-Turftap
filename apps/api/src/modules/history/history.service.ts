@@ -22,12 +22,17 @@ type Entry = {
   reason?: string | null;
 };
 
-/** Ids and timestamps History keeps itself, and the columns `price` is stored in. */
+/**
+ * Ids and timestamps History keeps itself (a payment's decision is the entry's own who and when),
+ * and the columns `price` is stored in.
+ */
 const NOT_RECORDED = new Set([
   "id",
   "tenantId",
   "createdAt",
   "updatedAt",
+  "decidedAt",
+  "decidedBy",
   "priceAmount",
   "priceCurrency",
 ]);

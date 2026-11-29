@@ -28,6 +28,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, ReadonlySet<Permission>> = {
     ...all("memberships"),
     ...all("check-ins"),
     ...readOnly("history"),
+    ...readOnly("summaries"),
   ]),
   FRONT_DESK: new Set([
     ...readOnly("venues"),

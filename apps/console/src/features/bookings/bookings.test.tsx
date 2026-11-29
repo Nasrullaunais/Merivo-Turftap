@@ -117,6 +117,8 @@ const transfer: Payment = {
   receiptUrl: null,
   receiptReading: null,
   createdBy: null,
+  decidedAt: times.updatedAt,
+  decidedBy: 5,
   ...times,
 };
 

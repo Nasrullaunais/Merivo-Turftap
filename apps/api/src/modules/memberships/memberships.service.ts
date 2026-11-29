@@ -340,3 +340,9 @@ export async function update(auth: AuthContext, id: number, input: UpdateMembers
     return replyOf(cancelled, await detailsOfOne(auth, cancelled));
   });
 }
+
+/** SUM-03: the venue's memberships that kept their days and overlap `from` to `to`. */
+export async function overlapping(auth: AuthContext, venueId: number, from: string, to: string) {
+  const { timeZone } = await venuesService.get(auth, venueId);
+  return membershipsRepository.listOverlapping(auth.tenantId, venueId, timeZone, { from, to });
+}

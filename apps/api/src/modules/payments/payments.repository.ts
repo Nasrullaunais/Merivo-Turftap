@@ -1,5 +1,5 @@
 import type { PaymentFilters, PaymentStatus, ReceiptReading } from "@turftap/contract";
-import { aliasedTable, and, asc, eq, inArray, lt, type SQL, sql } from "drizzle-orm";
+import { aliasedTable, and, asc, eq, gte, inArray, lt, or, type SQL, sql } from "drizzle-orm";
 
 import { db, pageOf, type PageRequest, sortBy } from "../../lib/db";
 import {
@@ -76,7 +76,7 @@ export async function setStatus(
   id: number,
   from: PaymentStatus,
   to: PaymentStatus,
-  changes: Pick<NewPayment, "rejectReason"> = {},
+  changes: Pick<NewPayment, "rejectReason" | "decidedAt" | "decidedBy"> = {},
 ) {
   const [payment] = await db()
     .update(payments)
@@ -211,4 +211,61 @@ export async function readingsOf(
       },
     ]),
   );
+}
+
+type Window = { startsAt: Date; endsAt: Date };
+const localDay = (instant: typeof payments.decidedAt, timeZone: string) =>
+  sql<string>`to_char(${instant} at time zone ${timeZone}, 'YYYY-MM-DD')`;
+
+/** SUM-01: accepted money per venue-local day it was decided, kind and currency. */
+export function takenPerDay(tenantId: number, venueId: number, timeZone: string, window: Window) {
+  const day = localDay(payments.decidedAt, timeZone);
+  return (
+    db()
+      .select({
+        date: day,
+        kind: payments.kind,
+        currency: payments.currency,
+        cents: sql<string>`sum(${payments.amount})`.mapWith(Number),
+      })
+      .from(payments)
+      .where(
+        and(
+          eq(payments.tenantId, tenantId),
+          eq(payments.venueId, venueId),
+          eq(payments.status, "ACCEPTED"),
+          gte(payments.decidedAt, window.startsAt),
+          lt(payments.decidedAt, window.endsAt),
+        ),
+      )
+      // By position: the time zone goes in again as a new parameter, so Postgres can't match the day.
+      .groupBy(sql`1`, payments.kind, payments.currency)
+  );
+}
+
+/** SUM-04: transfers sent before the window ends and still waiting, or decided during it. */
+export function transfersDuring(
+  tenantId: number,
+  venueId: number,
+  timeZone: string,
+  window: Window,
+) {
+  return db()
+    .select({
+      status: payments.status,
+      createdAt: payments.createdAt,
+      decidedAt: payments.decidedAt,
+      decidedOn: localDay(payments.decidedAt, timeZone),
+      decidedBy: payments.decidedBy,
+    })
+    .from(payments)
+    .where(
+      and(
+        eq(payments.tenantId, tenantId),
+        eq(payments.venueId, venueId),
+        eq(payments.kind, "TRANSFER"),
+        lt(payments.createdAt, window.endsAt),
+        or(eq(payments.status, "PENDING_CHECK"), gte(payments.decidedAt, window.startsAt)),
+      ),
+    );
 }

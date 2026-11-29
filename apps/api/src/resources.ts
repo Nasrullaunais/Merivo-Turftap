@@ -20,6 +20,7 @@ import {
   whatsappNumbersResource,
 } from "./modules/platform/platform.routes";
 import { staffResource } from "./modules/staff/staff.routes";
+import { summariesResource } from "./modules/summaries/summaries.routes";
 import {
   blockedTimesResource,
   closedDatesResource,
@@ -51,4 +52,5 @@ export const RESOURCES: Resource[] = [
   checkInsResource,
   eventsResource,
   historyResource,
+  summariesResource,
 ];

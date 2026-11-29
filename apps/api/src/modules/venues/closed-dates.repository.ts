@@ -64,6 +64,21 @@ export async function exists(tenantId: number, venueId: number, date: string) {
   return count > 0;
 }
 
+export async function datesBetween(tenantId: number, venueId: number, from: string, to: string) {
+  const rows = await db()
+    .select({ date: closedDates.date })
+    .from(closedDates)
+    .where(
+      and(
+        eq(closedDates.tenantId, tenantId),
+        eq(closedDates.venueId, venueId),
+        gte(closedDates.date, from),
+        lte(closedDates.date, to),
+      ),
+    );
+  return rows.map((row) => row.date);
+}
+
 export async function insert(tenantId: number, values: CreateClosedDate) {
   const [closedDate] = await db()
     .insert(closedDates)

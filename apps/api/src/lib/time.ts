@@ -50,6 +50,12 @@ export function instantAt(date: string, minute: number, timeZone: string): Date 
   return new Date(wallClock - offsetMs(guess, timeZone));
 }
 
+/** From the start of `from` to the end of `to`, on the time zone's clock. */
+export const daysWindow = (from: string, to: string, timeZone: string) => ({
+  startsAt: instantAt(from, 0, timeZone),
+  endsAt: instantAt(addDays(to, 1), 0, timeZone),
+});
+
 /** "Fri 25 Dec, 10:00", in the venue's own time zone. */
 export const describeInstant = (instant: Date, timeZone: string) =>
   new Intl.DateTimeFormat("en-GB", {
