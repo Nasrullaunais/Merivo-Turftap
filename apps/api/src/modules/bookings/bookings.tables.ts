@@ -1,4 +1,4 @@
-import { BOOKING_SOURCES, BOOKING_STATUSES, REPEAT_SERIES_STATUSES } from "@turftap/contract";
+import { BOOKING_STATUSES, CHANNELS, REPEAT_SERIES_STATUSES } from "@turftap/contract";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -18,7 +18,8 @@ import { tenantIdColumn, users } from "../platform/platform.tables";
 import { resources, venues } from "../venues/venues.tables";
 
 export const bookingStatus = pgEnum("booking_status", BOOKING_STATUSES);
-export const bookingSource = pgEnum("booking_source", BOOKING_SOURCES);
+/** SUM-05: shared with memberships. */
+export const channel = pgEnum("channel", CHANNELS);
 export const repeatSeriesStatus = pgEnum("repeat_series_status", REPEAT_SERIES_STATUSES);
 
 export const repeatSeries = pgTable(
@@ -76,7 +77,7 @@ export const bookings = pgTable(
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
     endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
     status: bookingStatus("status").notNull(),
-    source: bookingSource("source").notNull(),
+    channel: channel("channel").notNull(),
     ...priceColumns(),
     /** Cents to pay online when booking, in the price's currency. */
     amountDue: bigint("amount_due", { mode: "number" }).notNull(),

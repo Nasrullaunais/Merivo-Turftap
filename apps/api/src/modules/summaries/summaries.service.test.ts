@@ -4,6 +4,7 @@ import type { SummaryFilters } from "@turftap/contract";
 
 import { addDays, instantAt, todayIn } from "../../lib/time";
 import {
+  asAssistant,
   asCustomer,
   asStaff,
   call,
@@ -432,6 +433,64 @@ describe("SUM-04 receipt checks", () => {
         averageWaitMinutes: 13 * MINUTES_PER_HOUR,
         waiting: 0,
       },
+    ]);
+  });
+});
+
+describe("SUM-05 where bookings come from", () => {
+  async function newCustomer() {
+    const phone = uniquePhone();
+    await call("POST", "/v1/customers", asCustomer(tenant, phone), { name: "Nimal", phone });
+    return phone;
+  }
+
+  it("bookings_byChannel_countEachChannel", async () => {
+    const { venueId, resourceId } = await newVenue();
+    const day = addDays(today(), 2);
+    const book = async (as: ReturnType<typeof asStaff>, hour: number) =>
+      expect(
+        (await call("POST", "/v1/bookings", as, { resourceId, startsAt: at(day, hour) })).status,
+      ).toBe(201);
+    await book(asCustomer(tenant, await newCustomer()), 8);
+    await book(asAssistant(tenant, await newCustomer()), 10);
+    await walkIn(resourceId, at(day, 12), "CASH");
+    await walkIn(resourceId, at(day, 14), "PAY_LATER");
+
+    const rows = await summaries({
+      measures: ["bookings"],
+      groupBy: ["channel"],
+      venueId,
+      from: day,
+      to: day,
+    });
+
+    expect(rows).toEqual([
+      { measure: "bookings", channel: "ASSISTANT", count: 1 },
+      { measure: "bookings", channel: "CONSOLE", count: 2 },
+      { measure: "bookings", channel: "PORTAL", count: 1 },
+    ]);
+  });
+
+  it("memberships_byChannel_countEachChannel", async () => {
+    const as = asStaff(tenant);
+    const venueId = (await call("POST", "/v1/venues", as, gymInput({ openingHours: openAllWeek })))
+      .body.data.id as number;
+    const planId = (await call("POST", "/v1/membership-plans", as, planInput(venueId))).body.data
+      .id as number;
+    const bought = await call("POST", "/v1/memberships", asCustomer(tenant, await newCustomer()), {
+      planId,
+    });
+    const sold = await call("POST", "/v1/memberships", asStaff(tenant, tenant.frontDesk), {
+      planId,
+      walkIn: { customerName: "Nimal", customerPhone: uniquePhone(), payment: "CASH" },
+    });
+    expect([bought.status, sold.status]).toEqual([201, 201]);
+
+    const rows = await summaries({ measures: ["memberships"], groupBy: ["channel"], venueId });
+
+    expect(rows).toMatchObject([
+      { measure: "memberships", channel: "CONSOLE", started: 1, active: 1 },
+      { measure: "memberships", channel: "PORTAL", started: 1, active: 0 },
     ]);
   });
 });

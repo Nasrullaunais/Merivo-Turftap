@@ -125,7 +125,7 @@ async function memberships({ auth, venue, from, to, groups, today }: Scope): Pro
     .filter((row) => from <= row.startsOn && row.startsOn <= to)
     .map((row) => ({
       date: row.startsOn,
-      keys: { planId: row.planId },
+      keys: { planId: row.planId, channel: row.channel },
       values: { started: 1, renewed: row.renewed ? 1 : 0 },
     }));
   for (const group of groups) {
@@ -136,7 +136,7 @@ async function memberships({ auth, venue, from, to, groups, today }: Scope): Pro
       if (row.paid && row.startsOn <= day && day <= row.endsOn)
         parts.push({
           date: group.first,
-          keys: { planId: row.planId },
+          keys: { planId: row.planId, channel: row.channel },
           values: { active: 1, endingSoon: row.endsOn <= soon ? 1 : 0 },
         });
   }
@@ -194,7 +194,7 @@ export const MEASURES: Record<SummaryMeasure, Measure> = {
     collect: async ({ auth, venue, from, to }) =>
       (await bookingsService.countPerDay(auth, venue.id, from, to)).map((row) => ({
         date: row.date,
-        keys: { status: row.status, resourceId: row.resourceId },
+        keys: { status: row.status, resourceId: row.resourceId, channel: row.channel },
         values: { count: row.count },
       })),
     toRow: ({ count = 0 }) => ({ count }),

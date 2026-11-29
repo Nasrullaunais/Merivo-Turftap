@@ -34,7 +34,6 @@ export default {
     EXPIRED: "Expired",
     CANCELLED: "Cancelled",
   },
-  sources: { ONLINE: "Online", WALK_IN: "Walk-in" },
   weekly: "Every week",
   /** "Every week, 8 weeks from Fri 25 Dec": a booking's Repeat Series. */
   seriesLine: (weeks: number, firstDate: string) =>

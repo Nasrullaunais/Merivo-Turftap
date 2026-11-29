@@ -69,6 +69,7 @@ const membership = (fields: Partial<Membership> & Pick<Membership, "id">): Membe
   startsOn: "2027-01-15",
   endsOn: "2027-02-14",
   status: "ACTIVE",
+  channel: "CONSOLE",
   price: lkr(5_000),
   amountDue: lkr(0),
   paid: lkr(0),

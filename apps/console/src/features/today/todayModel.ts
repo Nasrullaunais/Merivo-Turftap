@@ -1,4 +1,10 @@
-import { HOLDING_STATUSES, minuteOfDay, type OpeningHours } from "@turftap/contract";
+import {
+  type Channel,
+  CHANNELS,
+  HOLDING_STATUSES,
+  minuteOfDay,
+  type OpeningHours,
+} from "@turftap/contract";
 import type {
   BlockedTime,
   Booking,
@@ -18,8 +24,10 @@ const MINUTE_MS = 60_000;
 const PERCENT = 100;
 
 type HoldingStatus = (typeof HOLDING_STATUSES)[number];
+const holdsStatus = (status: string): status is HoldingStatus =>
+  (HOLDING_STATUSES as readonly string[]).includes(status);
 export const holds = (booking: Booking): booking is Booking & { status: HoldingStatus } =>
-  (HOLDING_STATUSES as readonly string[]).includes(booking.status);
+  holdsStatus(booking.status);
 
 const at = (instant: string) => Date.parse(instant);
 
@@ -302,4 +310,22 @@ export function weekFrom(rows: Summary[], today: string): Week {
     },
     fillToday: fill.has(today) ? fillOf([today]) : undefined,
   };
+}
+
+export type ChannelCount = { channel: Channel; count: number; percent: number };
+
+/**
+ * SUM-05: this week's held bookings per Channel, from `/v1/summaries` grouped by channel and
+ * status. Every Channel the contract lists gets a row, in its order, even at zero.
+ */
+export function channelsFrom(rows: Summary[]): ChannelCount[] {
+  const counts = new Map<Channel, number>();
+  for (const row of rows)
+    if (row.measure === "bookings" && row.channel && row.status && holdsStatus(row.status))
+      counts.set(row.channel, (counts.get(row.channel) ?? 0) + row.count);
+  const total = [...counts.values()].reduce((sum, count) => sum + count, 0);
+  return CHANNELS.map((channel) => {
+    const count = counts.get(channel) ?? 0;
+    return { channel, count, percent: total === 0 ? 0 : Math.round((count / total) * PERCENT) };
+  });
 }

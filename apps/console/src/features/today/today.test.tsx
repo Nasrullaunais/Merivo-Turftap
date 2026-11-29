@@ -79,7 +79,7 @@ const booking = (fields: Partial<Booking> & Pick<Booking, "id" | "startsAt" | "e
     customerPhone: "+94770001111",
     repeatSeriesId: null,
     status: "CONFIRMED",
-    source: "WALK_IN",
+    channel: "CONSOLE",
     price: lkr(4_500),
     amountDue: lkr(0),
     paid: lkr(4_500),
@@ -175,6 +175,7 @@ const membership = (fields: Partial<Membership> & Pick<Membership, "id">): Membe
   startsOn: "2026-11-25",
   endsOn: "2026-12-24",
   status: "ACTIVE",
+  channel: "CONSOLE",
   price: lkr(6_000),
   amountDue: lkr(0),
   paid: lkr(0),
@@ -222,12 +223,23 @@ const week = [
   },
 ];
 
+// This week so far: 6 held from the Customer Portal (the expired ones don't count), 4 from the desk.
+const byChannel = [
+  { measure: "bookings", channel: "PORTAL", status: "CONFIRMED", count: 4 },
+  { measure: "bookings", channel: "PORTAL", status: "AWAITING_PAYMENT", count: 2 },
+  { measure: "bookings", channel: "PORTAL", status: "EXPIRED", count: 3 },
+  { measure: "bookings", channel: "CONSOLE", status: "CONFIRMED", count: 3 },
+  { measure: "bookings", channel: "CONSOLE", status: "AWAITING_CHECK", count: 1 },
+  { measure: "bookings", channel: "CONSOLE", status: "CANCELLED", count: 5 },
+];
+
 type Setup = {
   role?: StaffRole;
   venues?: Venue[];
   bookings?: Booking[];
   receipts?: Payment[];
   memberships?: Membership[];
+  channelRows?: object[];
 };
 
 /** The API as Today asks it: lists filtered the way the real endpoints filter them. */
@@ -237,6 +249,7 @@ function mockTodayApi({
   bookings = [saman, nimali, kasun, ruwan, tharindu, dilani],
   receipts = [receipt],
   memberships = [amaya, paidUp],
+  channelRows = byChannel,
 }: Setup = {}) {
   // Copies, so the cash one test takes doesn't carry over to the next.
   bookings = structuredClone(bookings);
@@ -297,9 +310,14 @@ function mockTodayApi({
       return ok(page(memberships.filter((each) => !status || each.status === status)));
     },
     "GET /v1/memberships/61": () => ok(memberships.find((each) => each.id === 61)),
-    "GET /v1/summaries": () => {
+    "GET /v1/summaries": (request: Request) => {
       fake.summaries++;
-      return ok(page(week));
+      const query = new URL(request.url).searchParams;
+      if (query.get("measures") !== "bookings") return ok(page(week));
+      // Any other period or grouping would count something else, so it gets nothing here.
+      const thisWeekSoFar = query.get("from") === "2026-11-30" && query.get("to") === "2026-12-02";
+      const grouped = query.get("groupBy")?.split(",").sort().join(",") === "channel,status";
+      return ok(page(thisWeekSoFar && grouped ? channelRows : []));
     },
   });
   signInForTesting(PHONE);
@@ -470,8 +488,55 @@ describe("TOD-04 numbers by role", () => {
     expect(today.queryByText("Full")).toBeNull();
     expect(screen.queryByRole("region", { name: "This week" })).toBeNull();
     expect(screen.queryByText("Money taken")).toBeNull();
+    expect(screen.queryByText("Where bookings came from")).toBeNull();
     await card("Futsal Court 1");
     expect(fake.summaries).toBe(0);
+  });
+});
+
+describe("SUM-05 where bookings came from", () => {
+  /** Each Channel's row as its name, count and share of the bar. */
+  const rowsOf = (tile: HTMLElement) =>
+    within(tile)
+      .getAllByRole("listitem")
+      .map((row) => ({
+        text: row.textContent,
+        share: within(row).getByRole("meter").getAttribute("aria-valuenow"),
+      }));
+
+  it("owner_seesEachChannelsHeldBookingsThisWeekAndItsShare", async () => {
+    mockTodayApi();
+    renderApp("/");
+
+    const tile = await card("Where bookings came from");
+    await waitFor(() =>
+      expect(rowsOf(tile)).toEqual([
+        { text: "Customer Portal6", share: "60" },
+        { text: "Assistant0", share: "0" },
+        { text: "Staff Console4", share: "40" },
+      ]),
+    );
+  });
+
+  it("noBookingsYet_listsEveryChannelAtZero", async () => {
+    mockTodayApi({ channelRows: [] });
+    renderApp("/");
+
+    const tile = await card("Where bookings came from");
+    await waitFor(() =>
+      expect(rowsOf(tile)).toEqual([
+        { text: "Customer Portal0", share: "0" },
+        { text: "Assistant0", share: "0" },
+        { text: "Staff Console0", share: "0" },
+      ]),
+    );
+  });
+
+  it("manager_seesItToo", async () => {
+    mockTodayApi({ role: "MANAGER" });
+    renderApp("/");
+
+    expect(await card("Where bookings came from")).toBeInTheDocument();
   });
 });
 

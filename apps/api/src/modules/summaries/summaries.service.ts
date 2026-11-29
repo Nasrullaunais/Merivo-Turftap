@@ -24,6 +24,7 @@ const GROUPING_FIELDS: Partial<Record<SummaryGrouping, string>> = {
   resource: "resourceId",
   plan: "planId",
   staff: "userId",
+  channel: "channel",
 };
 const GROUPED_FIELDS = new Set(Object.values(GROUPING_FIELDS));
 const MEASURE_ORDER = Object.keys(SUMMARY_MEASURES);
@@ -79,7 +80,7 @@ function compareRows(a: Row, b: Row) {
 }
 
 /**
- * SUM-01 to SUM-04: the asked-for measures over the period, worked out now, one row per measure
+ * SUM-01 to SUM-05: the asked-for measures over the period, worked out now, one row per measure
  * and group. Days are each venue's own; rows with nothing to count are left out.
  */
 export async function list(

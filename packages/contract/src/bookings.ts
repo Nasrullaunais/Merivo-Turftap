@@ -11,6 +11,7 @@ import {
   QueryBoolean,
   Timestamp,
 } from "./common";
+import { CHANNELS } from "./channels";
 import { CustomerName } from "./customers";
 import { RESOURCE_TYPES } from "./resources";
 import { BankAccount, FULL_AMOUNT_PERCENT } from "./venues";
@@ -24,7 +25,6 @@ export const BOOKING_STATUSES = [
 ] as const;
 /** Bookings in these states hold their slots; nobody else can book the same time. */
 export const HOLDING_STATUSES = ["AWAITING_PAYMENT", "AWAITING_CHECK", "CONFIRMED"] as const;
-export const BOOKING_SOURCES = ["ONLINE", "WALK_IN"] as const;
 export const WALK_IN_PAYMENTS = ["CASH", "PAY_LATER"] as const;
 
 /** D-06: customers can book up to this many days ahead of the venue's today. */
@@ -56,7 +56,8 @@ export const Booking = z
     startsAt: Timestamp,
     endsAt: Timestamp,
     status: z.enum(BOOKING_STATUSES),
-    source: z.enum(BOOKING_SOURCES),
+    /** SUM-05: set by TurfTap from who booked. A Walk-in Booking is one made on the console. */
+    channel: z.enum(CHANNELS),
     price: Money,
     /** What to pay online now: the full price or the Advance. Zero at a Pay at Venue venue. */
     amountDue: Money,
@@ -151,7 +152,6 @@ export const AvailabilityFilters = z.object({
 export const AVAILABILITY_SORT_FIELDS = ["startsAt"] as const;
 
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
-export type BookingSource = (typeof BOOKING_SOURCES)[number];
 export type WalkInPayment = (typeof WALK_IN_PAYMENTS)[number];
 export type WalkIn = z.output<typeof WalkIn>;
 export type Booking = z.output<typeof Booking>;

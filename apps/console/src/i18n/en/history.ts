@@ -1,5 +1,7 @@
 import type { HistoryAction, HistoryActorType, HistorySubjectType } from "@turftap/contract";
 
+import channels from "./channels";
+
 const clock = (instant: string, timeZone: string) =>
   new Intl.DateTimeFormat("en-GB", {
     timeZone,
@@ -111,6 +113,8 @@ const FIELDS: Record<string, string> = {
   startsOn: "Starts",
   endsOn: "Ends",
   date: "Date",
+  channel: "Made on",
+  /** Entries from before Channels (SUM-05) stay as they were written. */
   source: "Booked",
   kind: "Kind",
   planName: "Plan",
@@ -143,6 +147,7 @@ const FIELDS: Record<string, string> = {
 
 /** Stored values that are codes, in words. Codes not listed show as they are. */
 const VALUES: Record<string, string> = {
+  ...channels,
   ONLINE: "Online",
   WALK_IN: "Walk-in",
   TRANSFER: "Bank transfer",

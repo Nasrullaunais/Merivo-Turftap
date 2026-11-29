@@ -84,6 +84,24 @@ describe("BKG-02 book online", () => {
   const book = async (resourceId: number, startsAt: Date, slots = 1, auth?: AuthContext) =>
     bookingsService.create(auth ?? (await newCustomer()), { resourceId, startsAt, slots });
 
+  describe("SUM-05 Channel", () => {
+    it("create_byACustomer_isMadeOnTheCustomerPortal", async () => {
+      const { resourceId } = await setUp();
+      const customer = await newCustomer();
+      const booking = await book(resourceId, at(inDays(2), "08:00"), 1, customer);
+      expect(booking.channel).toBe("PORTAL");
+      expect((await bookingsService.get(customer, booking.id)).channel).toBe("PORTAL");
+    });
+
+    it("create_byTheAssistant_isMadeOnTheAssistant", async () => {
+      const { resourceId } = await setUp();
+      const assistant = { ...(await newCustomer()), actor: "assistant" as const };
+      const booking = await book(resourceId, at(inDays(2), "08:00"), 1, assistant);
+      expect(booking.channel).toBe("ASSISTANT");
+      expect((await bookingsService.get(owner(), booking.id)).channel).toBe("ASSISTANT");
+    });
+  });
+
   describe("price and amount due", () => {
     it("create_waitsForPaymentAndHoldsTheSlotsForThePaymentTimeLimit", async () => {
       const { venueId, resourceId } = await setUp({
@@ -96,7 +114,6 @@ describe("BKG-02 book online", () => {
         venueId,
         resourceId,
         status: "AWAITING_PAYMENT",
-        source: "ONLINE",
         startsAt: at(inDays(2), "18:00"),
         endsAt: at(inDays(2), "20:00"),
         price: rupees(4_000),
@@ -344,7 +361,7 @@ describe("BKG-04 walk-in booking", () => {
     const expected = {
       venueId,
       status: "CONFIRMED",
-      source: "WALK_IN",
+      channel: "CONSOLE",
       price: rupees(4_000),
       amountDue: rupees(0),
       paid: rupees(4_000),
