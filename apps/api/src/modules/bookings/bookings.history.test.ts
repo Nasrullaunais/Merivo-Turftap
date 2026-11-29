@@ -68,7 +68,7 @@ describe("HIS-01 booking changes are recorded", () => {
       action: "booking.created",
       actorType: "customer",
       customerId: customer.customerId,
-      changes: { status: [null, "AWAITING_PAYMENT"], source: [null, "ONLINE"] },
+      changes: { status: [null, "AWAITING_PAYMENT"], channel: [null, "PORTAL"] },
     });
     expect(cancelled).toMatchObject({ action: "booking.cancelled", actorType: "customer" });
     expect(cancelled!.changes).toEqual({ status: ["AWAITING_PAYMENT", "CANCELLED"] });

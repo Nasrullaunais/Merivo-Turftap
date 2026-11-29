@@ -49,6 +49,7 @@ const membership: Membership = {
   startsOn: "2026-11-15",
   endsOn: "2026-12-14",
   status: "ACTIVE",
+  channel: "PORTAL",
   price: { amount: 500_000, currency: "LKR" },
   amountDue: { amount: 500_000, currency: "LKR" },
   paid: { amount: 500_000, currency: "LKR" },

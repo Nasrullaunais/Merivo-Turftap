@@ -1,6 +1,6 @@
 # T59 Channels
 
-Status: todo · Stories: `SUM-05` · Depends on: T53, T56
+Status: done (the Today tile **Where bookings came from** is still to come, after T56) · Stories: `SUM-05` · Depends on: T53, T56
 
 ## Goal
 Every booking and membership records its Channel, and Owners see where their bookings come from.

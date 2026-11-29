@@ -56,7 +56,6 @@ export default {
   stripDay: (date: string, bookings: number, isClosed: boolean) =>
     `${shortDate(date)}, ${isClosed ? "closed" : bookings === 1 ? "1 booking" : `${bookings} bookings`}`,
   keys: { previous: "←", next: "→", today: "T", day: "D", week: "W" },
-  sources: { ONLINE: "Online", WALK_IN: "Walk-in" },
   price: "Price",
   paid: "Paid",
   balance: "Balance",

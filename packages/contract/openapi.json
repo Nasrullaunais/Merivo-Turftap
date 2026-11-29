@@ -850,11 +850,12 @@
               "CANCELLED"
             ]
           },
-          "source": {
+          "channel": {
             "type": "string",
             "enum": [
-              "ONLINE",
-              "WALK_IN"
+              "PORTAL",
+              "ASSISTANT",
+              "CONSOLE"
             ]
           },
           "price": {
@@ -924,7 +925,7 @@
           "startsAt",
           "endsAt",
           "status",
-          "source",
+          "channel",
           "price",
           "amountDue",
           "paid",
@@ -1910,6 +1911,14 @@
               "ENDED"
             ]
           },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "PORTAL",
+              "ASSISTANT",
+              "CONSOLE"
+            ]
+          },
           "price": {
             "$ref": "#/components/schemas/Money"
           },
@@ -1972,6 +1981,7 @@
           "startsOn",
           "endsOn",
           "status",
+          "channel",
           "price",
           "amountDue",
           "paid",
@@ -2865,6 +2875,14 @@
             "exclusiveMinimum": 0,
             "maximum": 9007199254740991
           },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "PORTAL",
+              "ASSISTANT",
+              "CONSOLE"
+            ]
+          },
           "count": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -2936,6 +2954,14 @@
             "type": "integer",
             "exclusiveMinimum": 0,
             "maximum": 9007199254740991
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "PORTAL",
+              "ASSISTANT",
+              "CONSOLE"
+            ]
           },
           "active": {
             "type": "integer",

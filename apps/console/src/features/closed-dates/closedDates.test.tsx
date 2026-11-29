@@ -65,7 +65,7 @@ const bookingOnChristmas = (overrides: object) => ({
   startsAt: "2026-12-25T13:30:00.000Z",
   endsAt: "2026-12-25T14:30:00.000Z",
   status: "CONFIRMED",
-  source: "ONLINE",
+  channel: "PORTAL",
   price: { amount: 450_000, currency: "LKR" },
   amountDue: { amount: 450_000, currency: "LKR" },
   expiresAt: null,

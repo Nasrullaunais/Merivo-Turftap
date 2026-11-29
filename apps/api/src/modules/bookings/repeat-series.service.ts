@@ -5,6 +5,7 @@ import type {
   UpdateRepeatSeries,
 } from "@turftap/contract";
 
+import { channelOf } from "../../lib/auth/channel";
 import type { AuthContext } from "../../lib/auth/context";
 import { transaction } from "../../lib/db";
 import { type ListQuery, statusChangedMeanwhile } from "../../lib/resource";
@@ -130,7 +131,7 @@ export function create(auth: AuthContext, input: CreateRepeatSeries) {
         startsAt: slot.startsAt,
         endsAt: slot.endsAt,
         status: "CONFIRMED",
-        source: "WALK_IN",
+        channel: channelOf(auth),
         priceAmount: slot.price.amount,
         priceCurrency: slot.price.currency,
         amountDue: 0,

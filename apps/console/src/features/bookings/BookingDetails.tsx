@@ -23,6 +23,7 @@ import {
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
 
 import { BOOKING_ICONS, BOOKING_TONES } from "../../components/bookingLook";
+import { ChannelLabel } from "../../components/ChannelLabel";
 import { Collapse } from "../../components/Collapse";
 import type { Tone } from "../../components/look";
 import { LoadingButton } from "../../components/LoadingButton";
@@ -139,7 +140,7 @@ export function BookingDetails({
             <Phone aria-hidden size={14} />
             {booking.customerPhone}
           </span>
-          <span>{m.sources[booking.source]}</span>
+          <ChannelLabel channel={booking.channel} />
           {booking.repeatSeriesId !== null && (
             <span className="inline-flex items-center gap-1.5 tabular-nums">
               <Repeat aria-hidden size={14} />

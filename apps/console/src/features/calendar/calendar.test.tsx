@@ -67,7 +67,7 @@ const booking = (id: number, fields: object) => ({
   startsAt: "2026-12-25T13:30:00.000Z",
   endsAt: "2026-12-25T14:30:00.000Z",
   status: "CONFIRMED",
-  source: "ONLINE",
+  channel: "PORTAL",
   price: lkr(450_000),
   amountDue: lkr(450_000),
   paid: lkr(450_000),

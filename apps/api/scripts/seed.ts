@@ -299,6 +299,7 @@ for (const member of demoMembers) {
       startsOn,
       endsOn: membershipLastDay(startsOn, plan.lengthCount, plan.lengthUnit),
       status: "ACTIVE",
+      channel: "CONSOLE",
       priceAmount: plan.priceAmount,
       priceCurrency: plan.priceCurrency,
       amountDue: 0,

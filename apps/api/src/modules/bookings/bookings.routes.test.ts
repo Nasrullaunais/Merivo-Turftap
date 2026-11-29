@@ -207,7 +207,7 @@ describe("BKG-02 bookings routes", () => {
       body: {
         data: {
           status: "CONFIRMED",
-          source: "WALK_IN",
+          channel: "CONSOLE",
           customerName: "Kasun Silva",
           customerPhone,
           paid: { amount: 300_000, currency: "LKR" },
@@ -233,6 +233,39 @@ describe("BKG-02 bookings routes", () => {
       "walkIn.customerName",
       "walkIn.customerPhone",
       "walkIn.payment",
+    ]);
+  });
+
+  it("create_channelSentInTheRequest_isIgnoredForTheCallersOwn", async () => {
+    const asCustomerHere = asCustomer(tenant, await newCustomer());
+    const asAssistantHere = asAssistant(tenant, await newCustomer());
+    const asFrontDesk = asStaff(tenant, tenant.frontDesk);
+    const walkIn = { customerName: "Kasun", customerPhone: uniquePhone(), payment: "PAY_LATER" };
+    const { venueId } = (await call("GET", `/v1/resources/${resourceId}`, asFrontDesk)).body.data;
+    const court = (await call("POST", "/v1/resources", asStaff(tenant), resourceInput(venueId)))
+      .body.data.id;
+    const made = [
+      await call("POST", "/v1/bookings", asCustomerHere, {
+        resourceId: court,
+        startsAt: startAt(13),
+        channel: "CONSOLE",
+      }),
+      await call("POST", "/v1/bookings", asAssistantHere, {
+        resourceId: court,
+        startsAt: startAt(14),
+        channel: "PORTAL",
+      }),
+      await call("POST", "/v1/bookings", asFrontDesk, {
+        resourceId: court,
+        startsAt: startAt(15),
+        walkIn,
+        channel: "ASSISTANT",
+      }),
+    ];
+    expect(made.map((reply) => [reply.status, reply.body.data.channel])).toEqual([
+      [201, "PORTAL"],
+      [201, "ASSISTANT"],
+      [201, "CONSOLE"],
     ]);
   });
 

@@ -93,7 +93,7 @@ const nimalsBooking: Booking = {
   startsAt: "2026-12-25T13:30:00.000Z",
   endsAt: "2026-12-25T14:30:00.000Z",
   status: "CONFIRMED",
-  source: "ONLINE",
+  channel: "PORTAL",
   price: lkr(4_500),
   amountDue: lkr(2_250),
   paid: lkr(2_250),
@@ -329,7 +329,7 @@ afterEach(() => {
 });
 
 describe("BKG-07, PAY-08, BKG-08 booking details", () => {
-  it("details_showWhoWhenMoneyAndPayments", async () => {
+  it("details_showWhoWhenWhereFromMoneyAndPayments", async () => {
     mockBookingApi("FRONT_DESK");
     const details = await openNimalsBooking();
 
@@ -337,6 +337,7 @@ describe("BKG-07, PAY-08, BKG-08 booking details", () => {
     expect(details.getByText("Fri 25 Dec, 19:00–20:00")).toBeInTheDocument();
     expect(details.getByText("Confirmed")).toBeInTheDocument();
     expect(details.getByText("+94770001111")).toBeInTheDocument();
+    expect(details.getByText("Customer Portal")).toBeInTheDocument();
     expect(amountOf(details, "Price")).toHaveTextContent("LKR 4,500");
     expect(amountOf(details, "Paid")).toHaveTextContent("LKR 2,250");
     expect(amountOf(details, "Balance")).toHaveTextContent("LKR 2,250");

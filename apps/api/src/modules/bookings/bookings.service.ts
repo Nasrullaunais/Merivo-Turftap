@@ -9,6 +9,7 @@ import {
   type WalkIn,
 } from "@turftap/contract";
 
+import { channelOf } from "../../lib/auth/channel";
 import type { AuthContext } from "../../lib/auth/context";
 import { transaction } from "../../lib/db";
 import { httpErrors } from "../../lib/errors";
@@ -179,7 +180,7 @@ export async function create(auth: AuthContext, input: CreateBooking) {
       startsAt: slot.startsAt,
       endsAt: slot.endsAt,
       status: venue.payAtVenue ? "CONFIRMED" : "AWAITING_PAYMENT",
-      source: "ONLINE",
+      channel: channelOf(auth),
       priceAmount: slot.price.amount,
       priceCurrency: slot.price.currency,
       amountDue: amountDueOnline(slot.price.amount, venue),
@@ -217,7 +218,7 @@ async function createWalkIn(auth: AuthContext, input: CreateBooking, walkIn: Wal
       startsAt: slot.startsAt,
       endsAt: slot.endsAt,
       status: "CONFIRMED",
-      source: "WALK_IN",
+      channel: channelOf(auth),
       priceAmount: slot.price.amount,
       priceCurrency: slot.price.currency,
       amountDue: 0,
@@ -380,7 +381,7 @@ export function countStartingBetweenAcrossTenants(from: Date, to: Date) {
   return bookingsRepository.countStartingBetweenAcrossTenants(from, to);
 }
 
-/** SUM-02: bookings per resource, status and day on the venue's clock they start on (D-77). */
+/** SUM-02, SUM-05: bookings per resource, status, Channel and venue-clock start day (D-77). */
 export async function countPerDay(auth: AuthContext, venueId: number, from: string, to: string) {
   const { timeZone } = await venuesService.get(auth, venueId);
   const window = daysWindow(from, to, timeZone);
