@@ -7,7 +7,13 @@ const RECONNECT_DELAY_MS = 5_000;
 
 /** The generated query names whose data each event makes stale. Every change adds to History. */
 const STALE_AFTER: Record<LiveEventType, readonly string[]> = {
-  "booking.changed": ["listBookings", "getBooking", "listAvailability", "listHistory"],
+  "booking.changed": [
+    "listBookings",
+    "getBooking",
+    "listAvailability",
+    "listHistory",
+    "listSummaries",
+  ],
   "payment.changed": [
     "listPayments",
     "getPayment",
@@ -16,8 +22,9 @@ const STALE_AFTER: Record<LiveEventType, readonly string[]> = {
     "listMemberships",
     "getMembership",
     "listHistory",
+    "listSummaries",
   ],
-  "membership.changed": ["listMemberships", "getMembership", "listHistory"],
+  "membership.changed": ["listMemberships", "getMembership", "listHistory", "listSummaries"],
   "check-in.changed": ["listCheckIns", "getCheckIn", "listHistory"],
 };
 const EVERY_LIVE_QUERY = [...new Set(Object.values(STALE_AFTER).flat())];

@@ -27,6 +27,15 @@ const openConsole = async (path = "/") => {
 };
 
 describe("Staff Console shell (console-design.md §5)", () => {
+  it("today_isTheSidebarsFirstRowAndTheFirstPage", async () => {
+    screenIsWide(true);
+    await openConsole();
+    const links = within(sidebars()[0]!).getAllByRole("link");
+    expect(links[0]).toHaveAccessibleName("Today");
+    expect(links[0]).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("heading", { name: "Today", level: 1 })).toBeInTheDocument();
+  });
+
   it("wideScreen_menuButtonFoldsTheSidebarToIconsAndRemembersIt", async () => {
     screenIsWide(true);
     await openConsole();

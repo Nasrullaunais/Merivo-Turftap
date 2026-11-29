@@ -1,6 +1,6 @@
 # T56 Today page
 
-Status: todo · Stories: `TOD-01`, `TOD-02` (the shortcuts), `TOD-03`, `TOD-04` · Depends on: T53
+Status: done · Stories: `TOD-01`, `TOD-02` (the shortcuts), `TOD-03`, `TOD-04` · Depends on: T53
 
 ## Goal
 Staff land on a Today page that shows what needs them, who is playing now and next, and the day's and week's numbers.

@@ -28,7 +28,8 @@ import { StatePill } from "../../components/StatePill";
 import { TopicTile } from "../../components/TopicTile";
 import m from "../../i18n/en/checkIns";
 import memberships from "../../i18n/en/memberships";
-import { useCheckIn, useTakeCash } from "./useCheckIns";
+import { useTakeCash } from "../../lib/payments/useTakeCash";
+import { useCheckIn } from "./useCheckIns";
 
 /** Amber asks for something to be done; blue is "not yet"; red is a firm no; grey is over. */
 const REFUSAL_LOOK: Record<CheckInRefusal, { tone: Tone; icon: LucideIcon }> = {

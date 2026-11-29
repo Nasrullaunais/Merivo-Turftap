@@ -232,6 +232,7 @@ function MembershipsPage() {
             venueName={venueMap.size > 1 ? openedVenue.name : undefined}
             timeZone={openedVenue.timeZone}
             today={todayAt(openedNow.venueId)}
+            canTakeCash={can(tenant, "payments:create")}
           />
         </FormModal>
       )}

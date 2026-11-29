@@ -26,3 +26,22 @@
     background: color-mix(in oklab, var(--tt-tone-good) 72%, black);
   }
 }
+
+@theme {
+  --animate-tt-move-up: tt-move-up var(--tt-dur-3) var(--tt-ease) both;
+  --animate-tt-bar-up: tt-bar-up 600ms var(--tt-ease) both;
+
+  /* Today: the next booking moves up into "Now" when the one before it ends. */
+  @keyframes tt-move-up {
+    from {
+      opacity: 0;
+      transform: translateY(24px);
+    }
+  }
+  /* Today: a day's bar grows up from the bottom. */
+  @keyframes tt-bar-up {
+    from {
+      transform: scaleY(0);
+    }
+  }
+}

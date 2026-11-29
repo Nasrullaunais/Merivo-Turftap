@@ -85,7 +85,7 @@ Status: `todo`, `doing`, `done`, `blocked` (waiting on a decision or an outside 
 | [T54](T54-summaries-console.md) | Summaries screen | SUM-01 to SUM-04 | T53 | todo |
 | [T55](T55-history-names-the-record.md) | Each History entry names its record and opens it | HIS-03 | T52 | todo |
 | **K. Today** |||||
-| [T56](T56-console-today.md) | Today page | TOD-01 to TOD-04 | T53 | todo |
+| [T56](T56-console-today.md) | Today page | TOD-01 to TOD-04 | T53 | done |
 | [T57](T57-console-quick-walk-in.md) | Quick walk-in from Today | TOD-02, TOD-03 | T56, T49 | todo |
 | [T58](T58-console-get-set-up.md) | Get set up | TOD-05 | T56 | todo |
 | [T59](T59-channels.md) | Channels | SUM-05 | T53, T56 | todo |

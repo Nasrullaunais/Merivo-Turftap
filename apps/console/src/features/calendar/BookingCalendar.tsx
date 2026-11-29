@@ -39,9 +39,9 @@ const ARRIVAL: Record<Motion, string> = {
 type Props = { onSlotPress?: SlotPress; onBookingPress?: BookingPress };
 
 /** BKG-05: a day or week of one venue's bookings, kept fresh by live updates. */
-export function BookingCalendar(props: Props) {
+export function BookingCalendar({ startVenueId, ...props }: Props & { startVenueId?: number }) {
   const { data: venues, isPending } = useCalendarVenues();
-  const [venueId, setVenueId] = useState<number>();
+  const [venueId, setVenueId] = useState(startVenueId);
   const venue = venues?.find((each) => each.id === venueId) ?? venues?.[0];
 
   if (isPending) return <CalendarSkeleton label={m.loading} withToolbar />;

@@ -11,6 +11,7 @@ export default {
   closeMenu: "Close menu",
   back: "Back",
   nav: {
+    today: "Today",
     calendar: "Calendar",
     receiptChecks: "Receipt checks",
     checkIns: "Check-ins",

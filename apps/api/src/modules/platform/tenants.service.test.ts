@@ -21,6 +21,7 @@ import * as tenantsService from "./tenants.service";
 const TIME_ZONE = "Asia/Colombo";
 const ALL_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
 const MINUTES_PER_HOUR = 60;
+const FIRST_CREATED_HOUR = 12;
 const MS_PER_HOUR = 60 * 60 * 1000;
 
 const newSlug = () => `kick-${crypto.randomUUID().slice(0, 8)}`;
@@ -131,7 +132,10 @@ describe("PLA-04 list tenants", () => {
     status?: "EXPIRED" | "CANCELLED",
   ) {
     const tomorrow = addDays(todayIn(TIME_ZONE), 1);
-    const hour = (await db().$count(bookings, eq(bookings.tenantId, tenant.id))) + 1;
+    // From noon on, so it never lands where an earlier one was moved: on a month's last day,
+    // tomorrow is the next month's first, and the test moves one there at 06:00.
+    const hour =
+      (await db().$count(bookings, eq(bookings.tenantId, tenant.id))) + FIRST_CREATED_HOUR;
     const booking = await bookingsService.create(tenant.manager.auth, {
       resourceId,
       startsAt: instantAt(tomorrow, hour * MINUTES_PER_HOUR, TIME_ZONE),
