@@ -16,3 +16,8 @@ playwright-report/
 .tanstack/
 n8n/.credentials.json
 n8n/export.tmp.json
+
+# bun run demo
+tools/demo/receipts/
+tools/demo/logs/
+tools/demo/.work/

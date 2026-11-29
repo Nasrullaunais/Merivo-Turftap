@@ -119,6 +119,12 @@ body {
   box-shadow: 0 0 0 1px rgba(242, 166, 90, 0.4) inset;
 }
 
+.head__mark--contact {
+  border-radius: 50%;
+  font-family: var(--font-display);
+  font-size: 17px;
+}
+
 .head__title h1 {
   margin: 0;
   font-family: var(--font-display);
