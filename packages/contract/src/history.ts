@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { Id, Timestamp } from "./common";
+
 /** HIS-01: what can happen to each kind of record. An action is written `<subject>.<what>`. */
 export const HISTORY_ACTIONS = {
   booking: ["created", "receipt-sent", "confirmed", "reopened", "cancelled", "expired"],
@@ -67,3 +69,51 @@ export const HistoryChanges = z.record(
 );
 
 export type HistoryChanges = z.output<typeof HistoryChanges>;
+
+export const HISTORY_SUBJECT_TYPES = Object.keys(HISTORY_ACTIONS) as [
+  HistorySubjectType,
+  ...HistorySubjectType[],
+];
+
+const ALL_HISTORY_ACTIONS = Object.entries(HISTORY_ACTIONS).flatMap(([subject, actions]) =>
+  actions.map((what) => `${subject}.${what}` as HistoryAction),
+) as [HistoryAction, ...HistoryAction[]];
+
+/** HIS-02: the records whose own page shows their History; others are in the tenant's list only. */
+export const SUBJECTS_WITH_HISTORY = ["booking", "payment", "membership"] as const;
+
+export const HistoryEntry = z
+  .object({
+    id: Id,
+    subjectType: z.enum(HISTORY_SUBJECT_TYPES),
+    subjectId: Id,
+    /** Null for records that belong to the whole tenant, such as staff. */
+    venueId: Id.nullable(),
+    action: z.enum(ALL_HISTORY_ACTIONS),
+    changes: HistoryChanges,
+    reason: z.string().nullable(),
+    actorType: z.enum(HISTORY_ACTOR_TYPES),
+    /** The staff member's or customer's name when known; null for the Assistant and TurfTap. */
+    actorName: z.string().nullable(),
+    createdAt: Timestamp,
+  })
+  .meta({ id: "HistoryEntry" });
+
+/** `subjectId` needs `subjectType`; together they ask for one record's History (HIS-02). */
+export const HistoryFilters = z.object({
+  subjectType: z.enum(HISTORY_SUBJECT_TYPES).optional(),
+  subjectId: z.coerce.number().pipe(Id).optional(),
+  venueId: z.coerce.number().pipe(Id).optional(),
+  /** The staff member or portal customer who made the change. */
+  userId: z.coerce.number().pipe(Id).optional(),
+  action: z.enum(ALL_HISTORY_ACTIONS).optional(),
+  /** Only changes made at or after this instant. */
+  from: Timestamp.optional(),
+  /** Only changes made before this instant. */
+  to: Timestamp.optional(),
+});
+
+export const HISTORY_SORT_FIELDS = ["createdAt"] as const;
+
+export type HistoryEntry = z.output<typeof HistoryEntry>;
+export type HistoryFilters = z.output<typeof HistoryFilters>;

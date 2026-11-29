@@ -10,6 +10,7 @@ const ROUTE_PERMISSIONS = {
   "/memberships": "memberships:read",
   "/membership-plans": "membership-plans:read",
   "/staff": "staff:read",
+  "/history": "history:read",
   "/venues": "venues:read",
   "/venues/$venueId": "resources:read",
   "/resources/$resourceId": "resources:read",

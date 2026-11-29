@@ -14,6 +14,13 @@ const NOW = "2026-12-25T03:00:00.000Z";
 const ok = (data: unknown, status = 200) =>
   Response.json({ status, message: "success", data }, { status });
 const lkr = (rupees: number) => ({ amount: rupees * 100, currency: "LKR" as const });
+const page = (content: object[]) => ({
+  content,
+  page: 0,
+  size: 100,
+  totalElements: content.length,
+  totalPages: 1,
+});
 const times = { createdAt: "2026-11-22T04:00:00.000Z", updatedAt: "2026-11-22T04:00:00.000Z" };
 const arena = {
   id: 3,
@@ -149,6 +156,13 @@ function mockReceiptApi(payments: Payment[], { checkedMeanwhile = [] as number[]
       tenants: [myTenant({ id: 1, slug: "demo", name: "Demo Sports", role: "FRONT_DESK" })],
     },
     "GET /v1/events": () => new Response(new ReadableStream(), { status: 200 }),
+    "GET /v1/history": (request: Request) => {
+      const query = new URL(request.url).searchParams;
+      const id = Number(query.get("subjectId"));
+      const sent = payments.find((payment) => payment.id === id);
+      if (query.get("subjectType") !== "payment" || !sent) return ok(page([]));
+      return ok(page([receiptSent(sent)]));
+    },
     "GET /v1/venues/3": arena,
     "GET /v1/resources/12": court,
     "GET /v1/payments": (request: Request) => {
@@ -200,6 +214,19 @@ function mockReceiptApi(payments: Payment[], { checkedMeanwhile = [] as number[]
 const OLDEST = "2026-12-25T02:00:00.000Z";
 const MIDDLE = "2026-12-25T02:30:00.000Z";
 const NEWEST = "2026-12-25T02:50:00.000Z";
+
+const receiptSent = (payment: Payment) => ({
+  id: payment.id * 10,
+  subjectType: "payment",
+  subjectId: payment.id,
+  venueId: payment.venueId,
+  action: "payment.receipt-sent",
+  changes: { kind: [null, "TRANSFER"], amount: [null, payment.amount] },
+  reason: null,
+  actorType: "assistant",
+  actorName: null,
+  createdAt: payment.createdAt,
+});
 
 async function openQueue() {
   renderApp("/receipt-checks");
@@ -303,6 +330,19 @@ describe("PAY-03 to PAY-07 receipt checks", () => {
     expect(
       await screen.findByRole("heading", { name: "Nimal Perera", level: 2 }),
     ).toBeInTheDocument();
+  });
+
+  it("check_foldsOpenTheReceiptsHistory", async () => {
+    mockReceiptApi([transfer(31, 21, OLDEST)]);
+    const check = await openQueue();
+
+    fireEvent.click(await check.findByRole("button", { name: /^History/ }));
+
+    const history = within(await check.findByRole("group", { name: "History" }));
+    const sent = within(history.getByRole("listitem"));
+    expect(sent.getByText("Receipt sent")).toBeInTheDocument();
+    expect(sent.getByText("by Assistant")).toBeInTheDocument();
+    expect(sent.getByText("Bank transfer")).toBeInTheDocument();
   });
 
   it("check_unreadable_saysSo", async () => {

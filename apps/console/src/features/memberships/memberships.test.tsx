@@ -105,6 +105,28 @@ const ruwan = membership({
   balance: lkr(0),
 });
 
+const samansHistory = [
+  {
+    id: 1,
+    subjectType: "membership",
+    subjectId: 51,
+    venueId: 4,
+    action: "membership.created",
+    changes: {
+      status: [null, "ACTIVE"],
+      planId: [null, 21],
+      planName: [null, "Gym monthly"],
+      price: [null, lkr(5_000)],
+      startsOn: [null, "2027-01-15"],
+      endsOn: [null, "2027-02-14"],
+    },
+    reason: null,
+    actorType: "assistant",
+    actorName: null,
+    createdAt: "2027-01-15T04:00:00.000Z",
+  },
+];
+
 type Fake = { sold: unknown[] };
 
 /** Lists memberships as the API does: by customer, plan and status when asked. */
@@ -124,6 +146,11 @@ function mockMembershipApi(
     },
     "GET /v1/events": () => new Response(new ReadableStream(), { status: 200 }),
     "GET /v1/payments": page([]),
+    "GET /v1/history": (request: Request) => {
+      const query = new URL(request.url).searchParams;
+      const isSamans = query.get("subjectType") === "membership" && query.get("subjectId") === "51";
+      return ok(page(isSamans ? samansHistory : []));
+    },
     "GET /v1/venues": page([gym]),
     "GET /v1/membership-plans": page([monthly, tenDays]),
     "GET /v1/customers": (request: Request) => {
@@ -337,5 +364,26 @@ describe("MEM-03 memberships in the console", () => {
 
     expect(await screen.findByText("No memberships yet.")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Sell a membership" })).toHaveLength(2);
+  });
+});
+
+describe("HIS-02 a membership's History", () => {
+  it("card_opensTheMembershipWithWhatHappenedToIt", async () => {
+    mockMembershipApi([saman, nimali]);
+    renderApp("/memberships");
+    const card = within(await screen.findByRole("article", { name: "Saman Perera" }));
+
+    fireEvent.click(card.getByRole("button", { name: "Saman Perera" }));
+
+    const details = within(await screen.findByRole("dialog", { name: "Saman Perera" }));
+    expect(details.getByText("15 Jan – 14 Feb 2027")).toBeInTheDocument();
+    const balance = within(details.getByText("Balance").closest("div")!);
+    expect(balance.getByText("LKR 5,000")).toBeInTheDocument();
+    const sold = within(await details.findByRole("listitem"));
+    expect(sold.getByText("Membership sold")).toBeInTheDocument();
+    expect(sold.getByText("by Assistant")).toBeInTheDocument();
+    expect(sold.getByText("Gym monthly")).toBeInTheDocument();
+    expect(sold.getByText("Fri 15 Jan")).toBeInTheDocument();
+    expect(sold.queryByText("21")).toBeNull();
   });
 });

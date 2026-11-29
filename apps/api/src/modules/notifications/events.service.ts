@@ -1,7 +1,7 @@
 import type { LiveEvent, LiveEventType, Permission } from "@turftap/contract";
 
 import type { AuthContext } from "../../lib/auth/context";
-import { ROLE_PERMISSIONS } from "../../lib/auth/permissions";
+import { hasPermission } from "../../lib/auth/permissions";
 import { afterCommit } from "../../lib/db";
 
 type Change = LiveEvent & { tenantId: number; venueId: number };
@@ -31,8 +31,7 @@ export function publish(
 function sees(auth: AuthContext, change: Change): boolean {
   if (change.tenantId !== auth.tenantId) return false;
   if (auth.venueIds && !auth.venueIds.includes(change.venueId)) return false;
-  if (auth.actor === "platform_admin") return true;
-  return !!auth.role && ROLE_PERMISSIONS[auth.role].has(READ_PERMISSION[change.type]);
+  return hasPermission(auth, READ_PERMISSION[change.type]);
 }
 
 /** BKG-05, PAY-07: the changes this staff member may see, in their tenant and venues. */

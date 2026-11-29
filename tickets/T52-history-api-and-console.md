@@ -1,6 +1,6 @@
 # T52 History in the API and the console
 
-Status: todo · Stories: `HIS-02`, `HIS-03` · Depends on: T51
+Status: done · Stories: `HIS-02`, `HIS-03` · Depends on: T51
 
 ## Goal
 Staff see a record's History on its page; Owners and Managers see the whole tenant's History.
