@@ -233,6 +233,7 @@ export function countPerDay(
         date: day,
         resourceId: bookings.resourceId,
         status: bookings.status,
+        channel: bookings.channel,
         count: sql<string>`count(*)`.mapWith(Number),
       })
       .from(bookings)
@@ -245,7 +246,7 @@ export function countPerDay(
         ),
       )
       // By position: the time zone goes in again as a new parameter, so Postgres can't match the day.
-      .groupBy(sql`1`, bookings.resourceId, bookings.status)
+      .groupBy(sql`1`, bookings.resourceId, bookings.status, bookings.channel)
   );
 }
 

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { BOOKING_STATUSES } from "./bookings";
+import { CHANNELS } from "./channels";
 import { Id, LocalDate, Money } from "./common";
 import { PAYMENT_KINDS } from "./payments";
 
@@ -19,6 +20,7 @@ export const SUMMARY_GROUPINGS = [
   "resource",
   "plan",
   "staff",
+  "channel",
 ] as const;
 export type SummaryGrouping = (typeof SUMMARY_GROUPINGS)[number];
 export const SUMMARY_TIME_GROUPINGS = ["day", "week", "month"] as const satisfies SummaryGrouping[];
@@ -26,9 +28,9 @@ export const SUMMARY_TIME_GROUPINGS = ["day", "week", "month"] as const satisfie
 /** Each measure and the groupings it allows besides time and venue. */
 export const SUMMARY_MEASURES = {
   moneyTaken: ["kind"],
-  bookings: ["status", "resource"],
+  bookings: ["status", "resource", "channel"],
   fill: ["resource"],
-  memberships: ["plan"],
+  memberships: ["plan", "channel"],
   receiptChecks: ["staff"],
 } as const satisfies Record<string, readonly SummaryGrouping[]>;
 
@@ -76,6 +78,7 @@ const Bookings = z
     ...groupKeys,
     status: z.enum(BOOKING_STATUSES).optional(),
     resourceId: Id.optional(),
+    channel: z.enum(CHANNELS).optional(),
     /** Bookings whose start falls in the group (D-77). */
     count: z.number().int(),
   })
@@ -98,6 +101,7 @@ const Memberships = z
     measure: z.literal("memberships"),
     ...groupKeys,
     planId: Id.optional(),
+    channel: z.enum(CHANNELS).optional(),
     /** Active on the group's last day, or today if the group is still running (D-78). */
     active: z.number().int(),
     /** Of the active ones, those ending within `ENDING_SOON_DAYS` days of that day. */

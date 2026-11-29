@@ -281,6 +281,7 @@ export function listOverlapping(
   return db()
     .select({
       planId: memberships.planId,
+      channel: memberships.channel,
       startsOn: memberships.startsOn,
       endsOn: memberships.endsOn,
       paid: sql<boolean>`${inArray(memberships.status, PAID)}`,

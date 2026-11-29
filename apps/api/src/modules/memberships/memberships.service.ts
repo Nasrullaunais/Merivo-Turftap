@@ -9,6 +9,7 @@ import {
   type WalkIn,
 } from "@turftap/contract";
 
+import { channelOf } from "../../lib/auth/channel";
 import type { AuthContext } from "../../lib/auth/context";
 import { transaction } from "../../lib/db";
 import { httpErrors } from "../../lib/errors";
@@ -191,6 +192,7 @@ export async function create(auth: AuthContext, input: CreateMembership) {
       planId: plan.id,
       customerId,
       status: "AWAITING_PAYMENT",
+      channel: channelOf(auth),
       priceAmount: plan.price.amount,
       priceCurrency: plan.price.currency,
       amountDue: plan.price.amount,
@@ -223,6 +225,7 @@ async function sell(auth: AuthContext, input: CreateMembership, walkIn: WalkIn) 
       planId: plan.id,
       customerId: customer.id,
       status: "ACTIVE",
+      channel: channelOf(auth),
       priceAmount: plan.price.amount,
       priceCurrency: plan.price.currency,
       amountDue: 0,

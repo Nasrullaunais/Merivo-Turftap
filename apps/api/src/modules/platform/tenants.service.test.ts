@@ -22,6 +22,8 @@ const TIME_ZONE = "Asia/Colombo";
 const ALL_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
 const MINUTES_PER_HOUR = 60;
 const MS_PER_HOUR = 60 * 60 * 1000;
+/** Later than the first of next month, the furthest date a test below moves a booking to. */
+const DAYS_AHEAD_OF_MOVED_BOOKINGS = 45;
 
 const newSlug = () => `kick-${crypto.randomUUID().slice(0, 8)}`;
 
@@ -123,18 +125,21 @@ describe("PLA-04 list tenants", () => {
     return court.id;
   }
 
-  /** A confirmed walk-in, then moved to `startsAt` and given `status` straight in the table. */
+  /**
+   * A confirmed walk-in, then moved to `startsAt` and given `status` straight in the table. It is
+   * made on a day no moved booking reaches, so the two never clash.
+   */
   async function bookingAt(
     tenant: TestTenant,
     resourceId: number,
     startsAt: Date,
     status?: "EXPIRED" | "CANCELLED",
   ) {
-    const tomorrow = addDays(todayIn(TIME_ZONE), 1);
+    const clearDay = addDays(todayIn(TIME_ZONE), DAYS_AHEAD_OF_MOVED_BOOKINGS);
     const hour = (await db().$count(bookings, eq(bookings.tenantId, tenant.id))) + 1;
     const booking = await bookingsService.create(tenant.manager.auth, {
       resourceId,
-      startsAt: instantAt(tomorrow, hour * MINUTES_PER_HOUR, TIME_ZONE),
+      startsAt: instantAt(clearDay, hour * MINUTES_PER_HOUR, TIME_ZONE),
       slots: 1,
       walkIn: { customerName: "Kasun Silva", customerPhone: uniquePhone(), payment: "PAY_LATER" },
     });

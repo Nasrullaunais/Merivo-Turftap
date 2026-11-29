@@ -51,3 +51,10 @@ As an **Owner**, I want to see how memberships are going, per venue and plan, so
 ## SUM-04 Receipt checks
 As an **Owner**, I want to see how receipt checks are going, so that customers aren't left waiting.
 - How many are waiting now, the average time from receipt sent to decision, the share rejected, and how many each staff member checked.
+
+## SUM-05 Where bookings come from
+As an **Owner**, I want to see which Channel my bookings and memberships come from, so that I know whether the Assistant and the Customer Portal are bringing customers.
+- Every booking and membership records its **Channel**: Customer Portal, Assistant or Staff Console. TurfTap sets it from who made it; nobody can choose or change it.
+- Bookings and memberships can be counted by Channel, as in `SUM-02` and `SUM-03`.
+- Bookings and memberships made before Channels were recorded count as Customer Portal when they were online, and Staff Console otherwise.
+- A new Channel can be added later without changing how these numbers work.

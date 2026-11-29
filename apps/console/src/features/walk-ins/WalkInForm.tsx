@@ -1,41 +1,22 @@
-import {
-  Alert,
-  Description,
-  FieldError,
-  Form,
-  Input,
-  Label,
-  NumberField,
-  Switch,
-  TextField,
-} from "@heroui/react";
-import {
-  MAX_SERIES_WEEKS,
-  MIN_SERIES_WEEKS,
-  PhoneInput,
-  WALK_IN_PAYMENTS,
-  type WalkInPayment,
-} from "@turftap/contract";
+import { Alert, Form, Label, NumberField, Switch } from "@heroui/react";
+import { MAX_SERIES_WEEKS, MIN_SERIES_WEEKS, type WalkInPayment } from "@turftap/contract";
 import type { Resource } from "@turftap/contract/client";
-import { addDays, ApiError, formatMoney, onVenueClock } from "@turftap/ui";
-import { Banknote, CalendarCheck, Clock, UserCheck } from "lucide-react";
+import { addDays, ApiError, onVenueClock } from "@turftap/ui";
+import { CalendarCheck } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
 import { Collapse } from "../../components/Collapse";
 import { LoadingButton } from "../../components/LoadingButton";
-import { ChoicePills } from "../../components/Pills";
-import { TYPE_ICONS } from "../../components/resourceLook";
-import { SkeletonLine } from "../../components/SkeletonRows";
-import { TopicTile } from "../../components/TopicTile";
 import m from "../../i18n/en/walkIns";
 import { useCustomerByPhone } from "../../lib/customers/useCustomerByPhone";
+import { CustomerFields } from "./CustomerFields";
+import { PaymentChoice } from "./PaymentChoice";
 import { SeriesClashes } from "./SeriesClashes";
+import { SlotCard } from "./SlotCard";
 import { useBookSeries, useBookWalkIn, useSlotsFrom } from "./useWalkIn";
+import { DEFAULT_PAYMENT } from "./walkInChoices";
 
 const MS_PER_MINUTE = 60_000;
-// A wrong "paid in cash" records money nobody took; a wrong "pay later" only leaves a Balance.
-const DEFAULT_PAYMENT: WalkInPayment = "PAY_LATER";
-const PAYMENT_ICONS = { CASH: Banknote, PAY_LATER: Clock };
 const DEFAULT_SERIES_WEEKS = 4;
 const DAYS_PER_WEEK = 7;
 
@@ -59,28 +40,13 @@ export function WalkInForm({ resource, startsAt, timeZone, canRepeat, onBooked }
 
   return (
     <div className="grid gap-5">
-      <div className="flex items-center gap-3 rounded-2xl border border-[var(--tt-line)] p-3">
-        <TopicTile hue="place" icon={TYPE_ICONS[resource.type]} size={40} className="rounded-xl" />
-        <div className="grid min-w-0 flex-1">
-          <span className="truncate font-semibold">{resource.name}</span>
-          <span className="text-sm text-muted tabular-nums">
-            {m.when(startsAt, endsAt, timeZone)}
-          </span>
-        </div>
-        <div className="grid justify-items-end">
-          <span className="text-xs text-muted">{m.price}</span>
-          {quote ? (
-            <span
-              key={quote.price.amount}
-              className="animate-tt-pop text-lg font-semibold tabular-nums"
-            >
-              {formatMoney(quote.price)}
-            </span>
-          ) : (
-            <SkeletonLine label={m.loading} className="h-6 w-24" />
-          )}
-        </div>
-      </div>
+      <SlotCard
+        resource={resource}
+        startsAt={startsAt}
+        endsAt={endsAt}
+        timeZone={timeZone}
+        price={quote?.price}
+      />
       {!isPending && freeInARow === 0 && (
         <Alert status="danger" role="alert">
           <Alert.Indicator />
@@ -167,38 +133,13 @@ function WalkInFields(props: FieldsProps) {
 
   return (
     <Form className="grid gap-5" onSubmit={submit}>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <TextField
-          name="phone"
-          type="tel"
-          isRequired
-          autoFocus
-          value={phone}
-          onChange={setPhone}
-          validate={(value) => (PhoneInput.safeParse(value).success ? null : m.phoneInvalid)}
-        >
-          <Label>{m.phoneLabel}</Label>
-          <Input placeholder="077 123 4567" />
-          <FieldError />
-        </TextField>
-        <TextField
-          name="name"
-          isRequired
-          isReadOnly={customer !== undefined}
-          value={customer?.name ?? typedName}
-          onChange={setTypedName}
-        >
-          <Label>{m.nameLabel}</Label>
-          <Input key={customer?.id} className={customer ? "tt-hue-people tt-flash" : ""} />
-          {customer && (
-            <Description className="inline-flex animate-tt-pop items-center gap-1">
-              <UserCheck aria-hidden size={14} />
-              {m.existingCustomer}
-            </Description>
-          )}
-          <FieldError />
-        </TextField>
-      </div>
+      <CustomerFields
+        phone={phone}
+        onPhoneChange={setPhone}
+        typedName={typedName}
+        onTypedNameChange={setTypedName}
+        customer={customer}
+      />
       <NumberField
         name="slots"
         className="w-40"
@@ -250,32 +191,12 @@ function WalkInFields(props: FieldsProps) {
           </div>
         </Collapse>
         <Collapse isOpen={!repeat}>
-          <div
-            className={`flex flex-wrap items-end justify-between gap-3 ${canRepeat ? "pt-5" : ""}`}
-          >
-            <ChoicePills
-              name="payment"
-              label={m.paymentLabel}
-              value={payment}
-              onChange={setPayment}
-              choices={WALK_IN_PAYMENTS.map((value) => ({
-                value,
-                label: m.payments[value],
-                icon: PAYMENT_ICONS[value],
-              }))}
-            />
-            {price && (
-              <p className="grid sm:justify-items-end">
-                <span className="text-xs text-muted">{m.balance}</span>
-                <span
-                  key={`${payment}-${price.amount}`}
-                  className="animate-tt-pop font-semibold tabular-nums"
-                >
-                  {formatMoney(payment === "CASH" ? { ...price, amount: 0 } : price)}
-                </span>
-              </p>
-            )}
-          </div>
+          <PaymentChoice
+            payment={payment}
+            onChange={setPayment}
+            price={price}
+            className={canRepeat ? "pt-5" : ""}
+          />
         </Collapse>
       </div>
       {clashes.length > 0 ? (

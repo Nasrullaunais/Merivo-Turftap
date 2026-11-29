@@ -197,7 +197,7 @@ export type Booking = {
     startsAt: string;
     endsAt: string;
     status: 'AWAITING_PAYMENT' | 'AWAITING_CHECK' | 'CONFIRMED' | 'EXPIRED' | 'CANCELLED';
-    source: 'ONLINE' | 'WALK_IN';
+    channel: 'PORTAL' | 'ASSISTANT' | 'CONSOLE';
     price: Money;
     amountDue: Money;
     paid: Money;
@@ -479,6 +479,7 @@ export type Membership = {
     startsOn: string;
     endsOn: string;
     status: 'AWAITING_PAYMENT' | 'AWAITING_CHECK' | 'ACTIVE' | 'EXPIRED' | 'CANCELLED' | 'ENDED';
+    channel: 'PORTAL' | 'ASSISTANT' | 'CONSOLE';
     price: Money;
     amountDue: Money;
     paid: Money;
@@ -655,6 +656,7 @@ export type BookingsSummary = {
     venueId?: number;
     status?: 'AWAITING_PAYMENT' | 'AWAITING_CHECK' | 'CONFIRMED' | 'EXPIRED' | 'CANCELLED';
     resourceId?: number;
+    channel?: 'PORTAL' | 'ASSISTANT' | 'CONSOLE';
     count: number;
 };
 
@@ -672,6 +674,7 @@ export type MembershipsSummary = {
     period?: string;
     venueId?: number;
     planId?: number;
+    channel?: 'PORTAL' | 'ASSISTANT' | 'CONSOLE';
     active: number;
     endingSoon: number;
     started: number;

@@ -218,6 +218,13 @@
       "when": 1795949630706,
       "tag": "0030_payments_decided",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1795983292650,
+      "tag": "0031_channels",
+      "breakpoints": true
     }
   ]
 }

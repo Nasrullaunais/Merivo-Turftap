@@ -84,6 +84,11 @@ Status: `todo`, `doing`, `done`, `blocked` (waiting on a decision or an outside 
 | [T53](T53-summaries-api.md) | Summaries API | SUM-01 to SUM-04 | T51 | done |
 | [T54](T54-summaries-console.md) | Summaries screen | SUM-01 to SUM-04 | T53 | todo |
 | [T55](T55-history-names-the-record.md) | Each History entry names its record and opens it | HIS-03 | T52 | todo |
+| **K. Today** |||||
+| [T56](T56-console-today.md) | Today page | TOD-01 to TOD-04 | T53 | done |
+| [T57](T57-console-quick-walk-in.md) | Quick walk-in from Today | TOD-02, TOD-03 | T56, T49 | done |
+| [T58](T58-console-get-set-up.md) | Get set up | TOD-05 | T56 | done |
+| [T59](T59-channels.md) | Channels | SUM-05 | T53, T56 | done |
 
 ## Open decisions
 
@@ -169,6 +174,22 @@ Settled in a grilling session with the user. Each answer is written here, then i
 | D-76 | The tenant's History list doesn't say which booking, payment or membership an entry is about. How? | Each entry shows a short label (customer, resource, time) and opens its record when pressed | Yes, as a follow-up ticket (T55), 2026-11-29 |
 | D-77 | Which day does a booking count on in Summaries? | The day it's played (its start, on the venue's clock), so it lines up with how full | Yes (2026-11-29, T53) |
 | D-78 | What do numbers about one moment (active and ending-soon memberships, receipts waiting) show when grouped by day, week or month? | Their value on the group's last day, or now for a group still running; groups that haven't started show 0 | Yes |
+| D-79 | What is the Staff Console's first page? | "Today": what needs you, what's next, then how it's going | Yes (2026-11-30). First page after sign-in, first row of the sidebar, slate tile with a sun |
+| D-80 | One page for every role, or one per role? | One page; parts hidden for roles that can't use them | Yes |
+| D-81 | Which venues does Today cover? | All the person works at, with venue pills to narrow it, remembered | Yes |
+| D-82 | Desk or phone? | Both from the start; on a phone Needs you comes first | Yes |
+| D-83 | Does Today update live? | Yes, through `events` | Yes |
+| D-84 | What is in Needs you? | Receipts to check, Balances to collect today, memberships with money owed; not unpaid bookings, which expire on their own | Yes, up to 3 items each, dealt with in place where an action exists |
+| D-85 | Which shortcuts? | Walk-in booking, Check in, Sell a membership | Yes. Check in opens its page; selling opens over Today |
+| D-86 | How does a walk-in start from Today, with no slot picked? | A window, one step at a time: type, length, soonest free time, customer, payment | Yes (T57) |
+| D-87 | How does Now and next look? | A card per resource with now and next, grouped by venue | Yes. Free cards start a walk-in; closed venues show when they open and the next day's bookings |
+| D-88 | Which week numbers? | Money taken, How full, Active memberships; this week against last, a bar per day, no chart library | Yes. Pressing one opens Summaries (T54) |
+| D-89 | Where are Today's numbers worked out? | `/v1/summaries` (T53) for Owners and Managers; Front Desk gets counts from bookings and check-ins | Yes. Front Desk sees no "how full", so Summaries stays Owners and Managers only |
+| D-90 | Bookings only know "online" or "walk-in". How do we tell the Portal from the Assistant? | Replace `source` with a Channel set from the caller, from a list in the contract that can grow | Yes, for memberships too. Old online bookings become Customer Portal (only demo data exists) (T59) |
+| D-91 | How does "Where bookings came from" look? | A row per Channel: icon, count, teal share bar; no new colours | Yes |
+| D-92 | What does a brand-new Owner see? | A Get set up card at the top | Yes. Opening hours and prices are required when adding a venue and a resource, so they aren't steps (T58) |
+| D-93 | How does Today arrive? | Sections rise in order of importance; numbers count up once | Yes |
+| D-94 | In what order is it built? | T53 merges, then T56, T57, T58, T59 | Yes |
 
 ## Open questions for venue owners
 

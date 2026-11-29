@@ -6,6 +6,7 @@ import { Phone } from "lucide-react";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Focusable } from "react-aria-components";
 
+import { ChannelLabel } from "../../components/ChannelLabel";
 import { TONE_CLASS } from "../../components/look";
 import { TYPE_ICONS } from "../../components/resourceLook";
 import { StatePill } from "../../components/StatePill";
@@ -302,11 +303,14 @@ function BookingDetails({
           <Phone aria-hidden size={12} />
           {booking.customerPhone}
         </span>
+        <span className="text-xs text-muted">
+          <ChannelLabel channel={booking.channel} size={12} />
+        </span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <StatePill tone={STATE_TONES[state]} icon={STATE_ICONS[state]} label={m.states[state]} />
         <span className="text-xs text-muted tabular-nums">
-          {m.window(booking.startsAt, booking.endsAt, timeZone)} · {m.sources[booking.source]}
+          {m.window(booking.startsAt, booking.endsAt, timeZone)}
         </span>
       </div>
       <dl className="grid grid-cols-3 gap-2 border-t border-[var(--tt-line)] pt-2.5 text-xs">

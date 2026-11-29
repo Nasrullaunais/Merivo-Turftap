@@ -116,6 +116,10 @@ _Avoid_: Visit, attendance
 
 ## Channels
 
+**Channel**:
+Where a booking or membership was made: the Customer Portal, the Assistant or the Staff Console. More can be added later. A Walk-in Booking is a booking made on the Staff Console.
+_Avoid_: Source, origin
+
 **Customer Portal**:
 The website where customers book and pay.
 _Avoid_: Customer app, booking site

@@ -20,9 +20,10 @@ import {
   type LucideIcon,
   ScanSearch,
 } from "lucide-react";
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type FormEvent, type ReactNode, useRef, useState } from "react";
 
 import { BOOKING_ICONS, BOOKING_TONES } from "../../components/bookingLook";
+import { ChannelLabel } from "../../components/ChannelLabel";
 import { Collapse } from "../../components/Collapse";
 import type { Tone } from "../../components/look";
 import { LoadingButton } from "../../components/LoadingButton";
@@ -67,6 +68,8 @@ type Props = {
   tenant: MyTenant | undefined;
   /** Opens a bank transfer's receipt; without it the transfers can't be opened. */
   onOpenReceipt?: (paymentId: number) => void;
+  /** An action already unfolded when the window opens, such as Record cash from Today. */
+  ready?: "cash";
 };
 
 /** BKG-07, PAY-08, BKG-08, BKG-09: one booking's state and money, and what staff can do with it. */
@@ -76,12 +79,13 @@ export function BookingDetails({
   timeZone,
   tenant,
   onOpenReceipt,
+  ready,
 }: Props) {
   const { data: booking = pressed } = useBooking(pressed);
   const { data: series } = useSeries(booking.repeatSeriesId);
   const { data: payments } = usePayments(booking.id);
   const waitingReceipt = onOpenReceipt && payments?.find((p) => p.status === "PENDING_CHECK");
-  const [action, setAction] = useState<Action>();
+  const [action, setAction] = useState<Action | undefined>(ready);
   const actions: Record<Action, boolean> = {
     cash:
       can(tenant, "payments:create") &&
@@ -100,10 +104,15 @@ export function BookingDetails({
   const shownAction = action && actions[action] ? action : undefined;
   const toggle = (pressedAction: Action) =>
     setAction((open) => (open === pressedAction ? undefined : pressedAction));
-  const done = () => setAction(undefined);
+  const root = useRef<HTMLDivElement>(null);
+  // The folded form held the focus; keep it in the window so Escape still closes it.
+  const done = () => {
+    setAction(undefined);
+    root.current?.focus();
+  };
 
   return (
-    <div className="grid gap-5">
+    <div ref={root} tabIndex={-1} className="grid gap-5 outline-none">
       <div className="grid gap-3 rounded-2xl border border-[var(--tt-line)] p-3">
         <div className="flex items-center gap-3">
           <TopicTile
@@ -131,7 +140,7 @@ export function BookingDetails({
             <Phone aria-hidden size={14} />
             {booking.customerPhone}
           </span>
-          <span>{m.sources[booking.source]}</span>
+          <ChannelLabel channel={booking.channel} />
           {booking.repeatSeriesId !== null && (
             <span className="inline-flex items-center gap-1.5 tabular-nums">
               <Repeat aria-hidden size={14} />
