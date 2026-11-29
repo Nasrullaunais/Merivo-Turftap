@@ -25,7 +25,7 @@ As an **Owner**, I want unpaid bookings to free their slots, so that slots aren'
 
 ## BKG-04 Walk-in booking
 As **Front Desk**, I want to book for someone at the desk or on the phone, so that every booking lives in one calendar.
-- I pick who it's for with as little typing as possible: one of the people booked most recently with one press, or a few letters of their name or phone number. A phone number nobody has yet asks for a name and makes a new customer. An existing customer is reused, and their name on record stays as it is.
+- I pick who it's for with as little typing as possible: one of the people booked most recently with one press, or a few letters of their name or phone number. Someone who has never booked can always be added: **New customer** is always in view, and a search that finds no one offers to add them, keeping what I typed. A new customer gives a phone number and a name. An existing customer is reused, and their name on record stays as it is.
 - I pick how long from the lengths that are free from that start ("1 hour", "2 hours"), not a number to type.
 - The booking is confirmed straight away, marked "paid in cash" or "pay later". Paid in cash records a cash payment for the full price, so nothing is left to pay; pay later leaves the full price as the balance.
 - I can book any free slot, including later today and more than 30 days ahead. If someone else just took it, I'm told so, the same as a customer.

@@ -13,6 +13,7 @@ const clock = (instant: string, timeZone: string) =>
 
 const weekdayShort = onDate({ weekday: "short" });
 const dayNumber = onDate({ day: "numeric" });
+const monthShort = onDate({ month: "short" });
 const fullDate = onDate({ weekday: "short", day: "numeric", month: "short", year: "numeric" });
 const shortDate = onDate({ weekday: "short", day: "numeric", month: "short" });
 const dayAndMonth = onDate({ day: "numeric", month: "short" });
@@ -74,10 +75,12 @@ export default {
   pickDate: "Pick a date",
   weekStrip: "Days of this week",
   weekday: weekdayShort,
+  /** "M", for the week strip on a phone, where "Mon" doesn't fit. */
+  weekdayLetter: onDate({ weekday: "narrow" }),
   dayNumber,
-  /** "Mon 21 Dec, 3 bookings", for a day in the strip. */
-  stripDay: (date: string, bookings: number, isClosed: boolean) =>
-    `${shortDate(date)}, ${isClosed ? "closed" : bookings === 1 ? "1 booking" : `${bookings} bookings`}`,
+  /** "Dec, 3 bookings": read after a strip day's weekday and number, as "Mon 21 Dec, 3 bookings". */
+  stripDayRest: (date: string, bookings: number, isClosed: boolean) =>
+    `${monthShort(date)}, ${isClosed ? "closed" : bookings === 1 ? "1 booking" : `${bookings} bookings`}`,
   keys: { previous: "←", next: "→", today: "T", day: "D", week: "W", newBooking: "N" },
   fromToday,
   weekFromToday,

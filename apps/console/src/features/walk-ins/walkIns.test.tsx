@@ -231,6 +231,75 @@ describe("BKG-04 walk-in booking", () => {
     });
   });
 
+  it("newCustomerButton_asksTheirNumberThenTheirName_andBooksThem", async () => {
+    const created = mockWalkInApi(booked);
+    const form = await openSevenPm();
+
+    fireEvent.click(form.getByRole("button", { name: "New customer" }));
+    expect(form.queryByRole("textbox", { name: "Name" })).toBeNull();
+    fireEvent.change(form.getByRole("textbox", { name: "Phone number" }), {
+      target: { value: "077 555 1234" },
+    });
+    fireEvent.change(await form.findByRole("textbox", { name: "Name" }), {
+      target: { value: "Sunil Silva" },
+    });
+    fireEvent.click(form.getByRole("button", { name: "Book" }));
+
+    await waitFor(() => expect(created).toHaveLength(1));
+    expect(created[0]).toMatchObject({
+      walkIn: { customerName: "Sunil Silva", customerPhone: "077 555 1234" },
+    });
+  });
+
+  it("nameNobodyHas_addsThemWithOnePress_keepingTheNameTyped", async () => {
+    const created = mockWalkInApi(booked);
+    const form = await openSevenPm();
+
+    fireEvent.change(who(form), { target: { value: "Kamal" } });
+    fireEvent.click(await form.findByRole("button", { name: "Add “Kamal” as a new customer" }));
+    expect(form.getByRole("textbox", { name: "Name" })).toHaveValue("Kamal");
+    fireEvent.change(form.getByRole("textbox", { name: "Phone number" }), {
+      target: { value: "077 555 1234" },
+    });
+    await waitFor(() => expect(form.getByRole("button", { name: "Book" })).toBeEnabled());
+    fireEvent.click(form.getByRole("button", { name: "Book" }));
+
+    await waitFor(() => expect(created).toHaveLength(1));
+    expect(created[0]).toMatchObject({
+      walkIn: { customerName: "Kamal", customerPhone: "077 555 1234" },
+    });
+  });
+
+  it("newCustomerWithANumberOnRecord_picksWhoItBelongsTo", async () => {
+    const created = mockWalkInApi(booked);
+    const form = await openSevenPm();
+
+    fireEvent.click(form.getByRole("button", { name: "New customer" }));
+    fireEvent.change(form.getByRole("textbox", { name: "Phone number" }), {
+      target: { value: "077 000 1111" },
+    });
+
+    expect(await form.findByText("Already a customer")).toBeInTheDocument();
+    expect(form.getByText("Nimal Perera")).toBeInTheDocument();
+    fireEvent.click(form.getByRole("button", { name: "Book" }));
+    await waitFor(() => expect(created).toHaveLength(1));
+    expect(created[0]).toMatchObject({
+      walkIn: { customerName: "Nimal Perera", customerPhone: "+94770001111" },
+    });
+  });
+
+  it("search_leavesNewCustomerForTheSearch", async () => {
+    mockWalkInApi(booked);
+    const form = await openSevenPm();
+
+    fireEvent.click(form.getByRole("button", { name: "New customer" }));
+    fireEvent.click(form.getByRole("button", { name: "Search" }));
+
+    expect(who(form)).toBeInTheDocument();
+    expect(form.queryByRole("textbox", { name: "Phone number" })).toBeNull();
+    expect(await form.findByRole("group", { name: "Recent customers" })).toBeInTheDocument();
+  });
+
   it("partOfAName_findsTheCustomer_andSomeoneElseStartsAgain", async () => {
     mockWalkInApi(booked);
     const form = await openSevenPm();

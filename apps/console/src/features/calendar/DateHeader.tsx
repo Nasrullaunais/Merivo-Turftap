@@ -96,7 +96,7 @@ export function DateHeader(props: Props) {
           <ul
             key={props.week[0]?.date}
             aria-label={m.weekStrip}
-            className={`flex min-w-0 flex-1 gap-0.5 ${props.motion === "next" ? "animate-tt-from-next" : props.motion === "previous" ? "animate-tt-from-previous" : ""}`}
+            className={`flex min-w-0 flex-1 gap-1 ${props.motion === "next" ? "animate-tt-from-next" : props.motion === "previous" ? "animate-tt-from-previous" : ""}`}
           >
             {props.week.map((day) => (
               <li key={day.date} className="min-w-0 flex-1">
@@ -160,6 +160,9 @@ function FromToday({ view, dates, today }: Props) {
   );
 }
 
+/** A day's share of booked time, shown as up to this many dots under its number. */
+const BUSY_DOTS = 3;
+
 function StripDay({
   day,
   isShown,
@@ -175,39 +178,35 @@ function StripDay({
   onPick: () => void;
 }) {
   const isFilled = isShown && !isWholeWeek;
+  const dots = day.isClosed ? 0 : Math.min(BUSY_DOTS, Math.ceil(day.share * BUSY_DOTS));
   return (
     <button
       type="button"
-      aria-label={m.stripDay(day.date, day.bookings, day.isClosed)}
       aria-current={isToday ? "date" : undefined}
       aria-pressed={isShown}
       onClick={onPick}
-      className={`relative grid w-full cursor-pointer sm:w-12 justify-items-center gap-1 rounded-xl pt-1.5 pb-2 outline-none transition-[background-color,color,scale] duration-(--tt-dur-2) ease-(--tt-ease) focus-visible:ring-2 focus-visible:ring-focus active:scale-95 ${isFilled ? "bg-accent text-accent-foreground shadow-sm" : isShown ? "bg-accent-soft text-accent-soft-foreground hover:bg-accent-soft-hover" : "hover:bg-[var(--tt-hover)]"} ${day.isClosed && !isFilled ? "tt-striped tt-tone-off text-muted" : ""}`}
+      className={`grid w-full cursor-pointer justify-items-center gap-1 rounded-xl py-2 outline-none transition-[background-color,color,box-shadow,scale] duration-(--tt-dur-2) ease-(--tt-ease) focus-visible:ring-2 focus-visible:ring-focus active:scale-95 sm:w-14 ${isFilled ? "bg-accent text-accent-foreground shadow-sm" : isShown ? "bg-accent-soft text-accent-soft-foreground hover:bg-accent-soft-hover" : "hover:bg-[var(--tt-hover)]"} ${isToday && !isFilled ? "ring-1 ring-accent/45 ring-inset" : ""} ${day.isClosed && !isFilled ? "tt-striped tt-tone-off text-muted" : ""}`}
     >
-      <span aria-hidden className={`text-xs ${isFilled ? "" : "text-muted"}`}>
-        {m.weekday(day.date)}
+      <span className={`text-xs leading-none ${isFilled ? "" : "text-muted"}`}>
+        <span aria-hidden className="sm:hidden">
+          {m.weekdayLetter(day.date)}
+        </span>
+        <span className="max-sm:sr-only">{m.weekday(day.date)}</span>
       </span>{" "}
       <span
-        aria-hidden
         className={`text-base leading-none font-semibold tabular-nums sm:text-lg ${isToday && !isFilled ? "text-accent" : ""}`}
       >
         {m.dayNumber(day.date)}
+      </span>{" "}
+      <span className="sr-only">{m.stripDayRest(day.date, day.bookings, day.isClosed)}</span>
+      <span aria-hidden className="flex h-1.5 items-center gap-[3px]">
+        {Array.from({ length: dots }, (_, index) => (
+          <span
+            key={index}
+            className={`size-1.5 animate-tt-pop rounded-full ${isFilled ? "bg-white" : "bg-accent"}`}
+          />
+        ))}
       </span>
-      <span
-        aria-hidden
-        className={`h-1 w-7 overflow-hidden rounded-full ${isFilled ? "bg-white/30" : "bg-[var(--tt-field)]"}`}
-      >
-        <span
-          className={`block h-full rounded-full transition-[width] duration-(--tt-dur-3) ease-(--tt-ease) ${isFilled ? "bg-white" : "bg-accent"}`}
-          style={{ width: `${Math.round(day.share * 100)}%` }}
-        />
-      </span>
-      {isToday && (
-        <span
-          aria-hidden
-          className={`absolute top-1 end-1.5 size-1.5 rounded-full ${isFilled ? "bg-white" : "bg-accent"}`}
-        />
-      )}
     </button>
   );
 }
