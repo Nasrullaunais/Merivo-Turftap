@@ -4,6 +4,7 @@ import type { AuthContext } from "../../lib/auth/context";
 import { transaction } from "../../lib/db";
 import type { ListQuery } from "../../lib/resource";
 import * as filesService from "../files/files.service";
+import * as historyService from "../history/history.service";
 import * as photosRepository from "./photos.repository";
 import type { PhotoOwner } from "./photos.repository";
 import type { PhotoRow } from "./venues.tables";
@@ -15,6 +16,11 @@ type PhotoSort = "position" | "createdAt";
 
 const ownerOf = (photo: PhotoRow): PhotoOwner =>
   photo.venueId === null ? { resourceId: photo.resourceId! } : { venueId: photo.venueId };
+
+/** A resource's photo belongs to the resource's venue. */
+async function venueIdOf(auth: AuthContext, photo: PhotoRow) {
+  return photo.venueId ?? (await resourcesService.get(auth, photo.resourceId!)).venueId;
+}
 
 async function withUrls(auth: AuthContext, rows: PhotoRow[]) {
   const urls = await filesService.downloadUrls(
@@ -46,6 +52,12 @@ export function create(auth: AuthContext, { fileId, venueId, resourceId }: Creat
     await filesService.get(auth, fileId, "PHOTO");
     const owner = venueId !== undefined ? { venueId } : { resourceId: resourceId! };
     const photo = await photosRepository.insert(auth.tenantId, owner, fileId);
+    await historyService.record(auth, {
+      action: "photo.created",
+      subject: photo,
+      venueId: await venueIdOf(auth, photo),
+      changes: historyService.changesOf(null, photo),
+    });
     return get(auth, photo.id);
   });
 }
@@ -54,12 +66,20 @@ export function create(auth: AuthContext, { fileId, venueId, resourceId }: Creat
 export function update(auth: AuthContext, id: number, { position }: UpdatePhoto) {
   if (position === undefined) return get(auth, id);
   return transaction(async () => {
-    const photo = await get(auth, id);
+    const photo = await photosRepository.findById(auth.tenantId, id, auth.venueIds, "update");
+    if (!photo) throw venueErrors.photoNotFound(id);
     const others = (await photosRepository.idsInOrder(auth.tenantId, ownerOf(photo))).filter(
       (otherId) => otherId !== id,
     );
     others.splice(position - 1, 0, id);
     await photosRepository.setOrder(auth.tenantId, others);
+    const moved = (await photosRepository.findById(auth.tenantId, id, auth.venueIds))!;
+    await historyService.record(auth, {
+      action: "photo.moved",
+      subject: moved,
+      venueId: await venueIdOf(auth, moved),
+      changes: historyService.changesOf(photo, moved),
+    });
     return get(auth, id);
   });
 }
@@ -72,5 +92,11 @@ export function remove(auth: AuthContext, id: number) {
     const rest = await photosRepository.idsInOrder(auth.tenantId, ownerOf(photo));
     await photosRepository.setOrder(auth.tenantId, rest);
     await filesService.remove(auth, photo.fileId);
+    await historyService.record(auth, {
+      action: "photo.deleted",
+      subject: photo,
+      venueId: await venueIdOf(auth, photo),
+      changes: historyService.changesOf(photo, null),
+    });
   });
 }

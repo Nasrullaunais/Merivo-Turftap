@@ -9,6 +9,7 @@ import type { AuthContext } from "../../lib/auth/context";
 import { transaction } from "../../lib/db";
 import { httpErrors } from "../../lib/errors";
 import type { ListQuery } from "../../lib/resource";
+import * as historyService from "../history/history.service";
 import * as priceRulesRepository from "./price-rules.repository";
 import * as resourcesRepository from "./resources.repository";
 import { venueErrors } from "./venues.errors";
@@ -42,7 +43,14 @@ export async function get(auth: AuthContext, id: number, lock?: "update") {
 export function create(auth: AuthContext, input: CreateResource) {
   return transaction(async () => {
     await venuesService.get(auth, input.venueId);
-    return resourcesRepository.insert(auth.tenantId, input);
+    const resource = await resourcesRepository.insert(auth.tenantId, input);
+    await historyService.record(auth, {
+      action: "resource.created",
+      subject: resource,
+      venueId: resource.venueId,
+      changes: historyService.changesOf(null, resource),
+    });
+    return resource;
   });
 }
 
@@ -64,15 +72,27 @@ export function update(auth: AuthContext, id: number, input: UpdateResource) {
       );
       if (misfit) throw venueErrors.intervalMisfitsPriceRule(misfit);
     }
-    const resource = await resourcesRepository.update(auth.tenantId, id, auth.venueIds, input);
-    if (!resource) throw venueErrors.resourceNotFound(id);
+    const resource = (await resourcesRepository.update(auth.tenantId, id, auth.venueIds, input))!;
+    await historyService.record(auth, {
+      action: "resource.updated",
+      subject: resource,
+      venueId: resource.venueId,
+      changes: historyService.changesOf(saved, resource),
+    });
     return resource;
   });
 }
 
 export function remove(auth: AuthContext, id: number) {
   return transaction(async () => {
-    if (!(await resourcesRepository.deactivate(auth.tenantId, id, auth.venueIds)))
-      throw venueErrors.resourceNotFound(id);
+    const before = await resourcesRepository.findById(auth.tenantId, id, auth.venueIds, "update");
+    if (!before) throw venueErrors.resourceNotFound(id);
+    const resource = (await resourcesRepository.deactivate(auth.tenantId, id, auth.venueIds))!;
+    await historyService.record(auth, {
+      action: "resource.deleted",
+      subject: resource,
+      venueId: resource.venueId,
+      changes: historyService.changesOf(before, resource),
+    });
   });
 }

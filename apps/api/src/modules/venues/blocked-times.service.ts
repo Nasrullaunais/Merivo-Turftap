@@ -5,6 +5,7 @@ import { transaction } from "../../lib/db";
 import { httpErrors } from "../../lib/errors";
 import type { ListQuery } from "../../lib/resource";
 import * as holdingBookingsService from "../bookings/holding-bookings.service";
+import * as historyService from "../history/history.service";
 import * as blockedTimesRepository from "./blocked-times.repository";
 import * as resourcesService from "./resources.service";
 import { venueErrors } from "./venues.errors";
@@ -60,34 +61,54 @@ export async function overlapping(auth: AuthContext, resourceId: number, window:
 
 export function create(auth: AuthContext, input: CreateBlockedTime) {
   return transaction(async () => {
-    await resourcesService.get(auth, input.resourceId, "update");
+    const resource = await resourcesService.get(auth, input.resourceId, "update");
     await checkWindow(auth, input.resourceId, input);
-    return blockedTimesRepository.insert(auth.tenantId, input);
+    const block = await blockedTimesRepository.insert(auth.tenantId, input);
+    await historyService.record(auth, {
+      action: "blocked-time.created",
+      subject: block,
+      venueId: resource.venueId,
+      changes: historyService.changesOf(null, block),
+    });
+    return block;
   });
 }
 
 export function update(auth: AuthContext, id: number, input: UpdateBlockedTime) {
   if (Object.keys(input).length === 0) return get(auth, id);
   return transaction(async () => {
-    const block = await get(auth, id);
-    await resourcesService.get(auth, block.resourceId, "update");
+    const block = await blockedTimesRepository.findById(auth.tenantId, id, auth.venueIds, "update");
+    if (!block) throw venueErrors.blockedTimeNotFound(id);
+    const resource = await resourcesService.get(auth, block.resourceId, "update");
     const changed = { ...block, ...input };
     if (changed.startsAt >= changed.endsAt)
       throw httpErrors.invalidRequest([{ field: "endsAt", message: "Must end after it starts" }]);
     await checkWindow(auth, block.resourceId, changed, id);
-    const updated = await blockedTimesRepository.update(auth.tenantId, id, auth.venueIds, {
+    const updated = (await blockedTimesRepository.update(auth.tenantId, id, auth.venueIds, {
       startsAt: changed.startsAt,
       endsAt: changed.endsAt,
       reason: changed.reason,
+    }))!;
+    await historyService.record(auth, {
+      action: "blocked-time.updated",
+      subject: updated,
+      venueId: resource.venueId,
+      changes: historyService.changesOf(block, updated),
     });
-    if (!updated) throw venueErrors.blockedTimeNotFound(id);
     return updated;
   });
 }
 
 export function remove(auth: AuthContext, id: number) {
   return transaction(async () => {
-    if (!(await blockedTimesRepository.remove(auth.tenantId, id, auth.venueIds)))
-      throw venueErrors.blockedTimeNotFound(id);
+    const block = await blockedTimesRepository.remove(auth.tenantId, id, auth.venueIds);
+    if (!block) throw venueErrors.blockedTimeNotFound(id);
+    const resource = await resourcesService.get(auth, block.resourceId);
+    await historyService.record(auth, {
+      action: "blocked-time.deleted",
+      subject: block,
+      venueId: resource.venueId,
+      changes: historyService.changesOf(block, null),
+    });
   });
 }

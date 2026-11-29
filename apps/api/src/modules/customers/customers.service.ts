@@ -3,8 +3,10 @@ import type { CreateCustomer, CustomerFilters, UpdateCustomer } from "@turftap/c
 import type { AuthContext } from "../../lib/auth/context";
 import { transaction } from "../../lib/db";
 import type { ListQuery } from "../../lib/resource";
+import * as historyService from "../history/history.service";
 import { customerErrors } from "./customers.errors";
 import * as customersRepository from "./customers.repository";
+import { CUSTOMER_PERSONAL_FIELDS, type CustomerRow } from "./customers.tables";
 
 type CustomerSort = "name" | "createdAt";
 
@@ -24,6 +26,14 @@ function ownPhoneOf(auth: AuthContext) {
   if (!auth.phone) throw new Error(`A ${auth.actor} caller arrived without a phone`);
   return auth.phone;
 }
+
+const recordCreated = (auth: AuthContext, customer: CustomerRow) =>
+  historyService.record(auth, {
+    action: "customer.created",
+    subject: customer,
+    venueId: null,
+    changes: historyService.changesOf(null, customer, CUSTOMER_PERSONAL_FIELDS),
+  });
 
 export function list(
   auth: AuthContext,
@@ -45,14 +55,30 @@ export async function get(auth: AuthContext, id: number) {
 export function create(auth: AuthContext, input: CreateCustomer) {
   const ownPhone = ownPhoneOf(auth);
   if (ownPhone !== undefined && input.phone !== ownPhone) throw customerErrors.notYourPhone();
-  return transaction(() => customersRepository.insert(auth.tenantId, input));
+  return transaction(async () => {
+    const customer = await customersRepository.insert(auth.tenantId, input);
+    await recordCreated(auth, customer);
+    return customer;
+  });
 }
 
 export function update(auth: AuthContext, id: number, input: UpdateCustomer) {
   if (Object.keys(input).length === 0) return get(auth, id);
   return transaction(async () => {
-    const customer = await customersRepository.update(auth.tenantId, id, input);
-    if (!customer) throw customerErrors.notFound(id);
+    const before = await customersRepository.findById(
+      auth.tenantId,
+      id,
+      ownPhoneOf(auth),
+      "update",
+    );
+    if (!before) throw customerErrors.notFound(id);
+    const customer = (await customersRepository.update(auth.tenantId, id, input))!;
+    await historyService.record(auth, {
+      action: "customer.updated",
+      subject: customer,
+      venueId: null,
+      changes: historyService.changesOf(before, customer, CUSTOMER_PERSONAL_FIELDS),
+    });
     return customer;
   });
 }
@@ -71,6 +97,8 @@ export async function findIdByPhone(tenantId: number, phone: string) {
 export function findOrCreateByPhone(auth: AuthContext, phone: string, name: string) {
   return transaction(async () => {
     const created = await customersRepository.insertIfPhoneIsNew(auth.tenantId, { phone, name });
-    return created ?? (await customersRepository.findByPhone(auth.tenantId, phone))!;
+    if (!created) return (await customersRepository.findByPhone(auth.tenantId, phone))!;
+    await recordCreated(auth, created);
+    return created;
   });
 }

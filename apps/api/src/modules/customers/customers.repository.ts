@@ -22,9 +22,11 @@ const containing = (text: string) => `%${text.replace(/[\\%_]/g, "\\$&")}%`;
 const ownedBy = (tenantId: number, id: number) =>
   and(eq(customers.tenantId, tenantId), eq(customers.id, id));
 
-export async function findById(tenantId: number, id: number, ownPhone?: string) {
+/** With `lock`, no other transaction can change the row until this one ends. */
+export async function findById(tenantId: number, id: number, ownPhone?: string, lock?: "update") {
   const where = and(ownedBy(tenantId, id), ownPhone ? eq(customers.phone, ownPhone) : undefined);
-  const [customer] = await db().select().from(customers).where(where);
+  const query = db().select().from(customers).where(where);
+  const [customer] = await (lock ? query.for(lock) : query);
   return customer;
 }
 

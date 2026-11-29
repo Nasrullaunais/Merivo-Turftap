@@ -95,6 +95,25 @@ export async function setStatus(
   return booking && toBooking(booking);
 }
 
+/** The series' bookings that still hold slots and haven't started yet. */
+const upcomingInSeries = (tenantId: number, repeatSeriesId: number) =>
+  and(
+    eq(bookings.tenantId, tenantId),
+    eq(bookings.repeatSeriesId, repeatSeriesId),
+    inArray(bookings.status, HOLDING_STATUSES),
+    gt(bookings.startsAt, sql`now()`),
+  );
+
+/** Locks the bookings `cancelUpcomingInSeries` would cancel, and returns them as they are now. */
+export async function lockUpcomingInSeries(tenantId: number, repeatSeriesId: number) {
+  const rows = await db()
+    .select()
+    .from(bookings)
+    .where(upcomingInSeries(tenantId, repeatSeriesId))
+    .for("update");
+  return rows.map(toBooking);
+}
+
 /** BKG-09: cancels the series' bookings that still hold slots and haven't started yet. */
 export async function cancelUpcomingInSeries(
   tenantId: number,
@@ -104,14 +123,7 @@ export async function cancelUpcomingInSeries(
   const rows = await db()
     .update(bookings)
     .set({ status: "CANCELLED", cancelReason })
-    .where(
-      and(
-        eq(bookings.tenantId, tenantId),
-        eq(bookings.repeatSeriesId, repeatSeriesId),
-        inArray(bookings.status, HOLDING_STATUSES),
-        gt(bookings.startsAt, sql`now()`),
-      ),
-    )
+    .where(upcomingInSeries(tenantId, repeatSeriesId))
     .returning();
   return rows.map(toBooking).toSorted((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
 }

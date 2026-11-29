@@ -6,6 +6,7 @@
 |---|---|---|
 | Service tests | `bun test` + real Postgres (Docker) | Business rules, transactions, the overlap rule, unique rules. The database is never mocked. |
 | Tenant isolation | `bun test` | For every module: tenant A can't read, list, change or delete tenant B's data |
+| History | `bun test` | For every module, `<module>.history.test.ts`: each change saves the right entry (action, changed fields, who), and a rolled-back change saves none (`rolledBack()` and `historyOf()` in `src/test/fixtures.ts`) |
 | Route tests | `bun test` + Hono's `app.request()` | Envelope, permissions per role, filters, PATCH clearing a field |
 | Port contract tests | `bun test` | Every adapter of a port passes the same suite (`ports/<port>.contract-test.ts`). The S3 adapter's run needs SeaweedFS and runs only when `TEST_S3_ENDPOINT` is set. The Gemini receipt reader's run calls Google with 3 made-up receipts and runs only when `TEST_GEMINI_API_KEY` is set. The WhatsApp adapter's run sends real messages and runs only when the `TEST_WHATSAPP_*` settings are set. |
 | Architecture tests | `archunit` (npm) under `bun test` and Vitest | The rules below |
@@ -44,10 +45,11 @@
 11. Only `lib/`, `hooks/` and `app.ts` import `hono`, so a module can't add a route of its own.
 12. Nothing under `modules/` uses `try`/`catch` or `.catch()`: business code throws and the central handler replies.
 13. A module whose tables have a `venueId` or `resourceId` column has a `*.venue-scope.test.ts`, which signs in as staff limited to venue A and tries to read, list, change and delete venue B's data.
+14. Only `history.service.ts` calls `publish()`, so every live update has a History entry.
 
 The same file checks error codes: every code is `tt_<area>_<nnn>`, a module's codes live in its `<module>.errors.ts` and use its area, and no code is used by two module errors.
 
-Rules 2, 7, 8, 9, 11 and 12 read the source text; the rest use `archunit`.
+Rules 2, 7, 8, 9, 11, 12 and 14 read the source text; the rest use `archunit`.
 
 ## Architecture rules: React apps
 

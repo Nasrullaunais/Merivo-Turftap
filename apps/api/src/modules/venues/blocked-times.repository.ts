@@ -18,11 +18,18 @@ const inVenues = (venueIds: number[] | undefined) =>
 const ownedBy = (tenantId: number, id: number, venueIds: number[] | undefined) =>
   and(eq(blockedTimes.tenantId, tenantId), eq(blockedTimes.id, id), inVenues(venueIds));
 
-export async function findById(tenantId: number, id: number, venueIds: number[] | undefined) {
-  const [block] = await db()
+/** With `lock`, no other transaction can change the row until this one ends. */
+export async function findById(
+  tenantId: number,
+  id: number,
+  venueIds: number[] | undefined,
+  lock?: "update",
+) {
+  const query = db()
     .select()
     .from(blockedTimes)
     .where(ownedBy(tenantId, id, venueIds));
+  const [block] = await (lock ? query.for(lock) : query);
   return block;
 }
 
@@ -115,9 +122,9 @@ export async function update(
 
 /** Unblocks the time. Nothing else refers to a Blocked Time, so the row is deleted. */
 export async function remove(tenantId: number, id: number, venueIds: number[] | undefined) {
-  const removed = await db()
+  const [block] = await db()
     .delete(blockedTimes)
     .where(ownedBy(tenantId, id, venueIds))
-    .returning({ id: blockedTimes.id });
-  return removed.length > 0;
+    .returning();
+  return block;
 }

@@ -39,6 +39,9 @@ export const staff = pgTable(
 
 export type StaffRow = typeof staff.$inferSelect;
 
+/** D-64: History says the staff member's phone changed but keeps neither value. */
+export const STAFF_PERSONAL_FIELDS = ["phone"] as const;
+
 export const staffVenues = pgTable(
   "staff_venues",
   {

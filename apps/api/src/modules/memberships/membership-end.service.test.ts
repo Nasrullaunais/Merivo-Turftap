@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from "bun:test";
 import type { CreateMembershipPlan } from "@turftap/contract";
 
 import type { AuthContext } from "../../lib/auth/context";
+import { transaction } from "../../lib/db";
 import { addDays, describeDate, todayIn } from "../../lib/time";
 import { WHATSAPP_TEMPLATES } from "../../ports/messaging-channel";
 import {
@@ -164,7 +165,8 @@ describe("MEM-06 memberships end, and reminders", () => {
       const customer = await newCustomer();
       const current = await sell(plan.id, customer);
       const renewal = await membershipsService.create(customer, { planId: plan.id });
-      await membershipsService.receiptSent(customer, renewal.id);
+      // Payments calls this inside the transaction that saves the Transfer Receipt.
+      await transaction(() => membershipsService.receiptSent(customer, renewal.id));
 
       await membershipEndService.remindEndingSoon();
 

@@ -23,11 +23,18 @@ const inVenues = (venueIds: number[] | undefined) =>
 const ownedBy = (tenantId: number, id: number, venueIds: number[] | undefined) =>
   and(eq(membershipPlans.tenantId, tenantId), eq(membershipPlans.id, id), inVenues(venueIds));
 
-export async function findById(tenantId: number, id: number, venueIds: number[] | undefined) {
-  const [plan] = await db()
+/** With `lock`, no other transaction can change the row until this one ends. */
+export async function findById(
+  tenantId: number,
+  id: number,
+  venueIds: number[] | undefined,
+  lock?: "update",
+) {
+  const query = db()
     .select()
     .from(membershipPlans)
     .where(ownedBy(tenantId, id, venueIds));
+  const [plan] = await (lock ? query.for(lock) : query);
   return plan && toPlan(plan);
 }
 
@@ -82,12 +89,12 @@ export async function update(
 
 /** Turns the plan off instead of deleting it, so memberships sold on it keep working. */
 export async function deactivate(tenantId: number, id: number, venueIds: number[] | undefined) {
-  const changed = await db()
+  const [plan] = await db()
     .update(membershipPlans)
     .set({ active: false })
     .where(ownedBy(tenantId, id, venueIds))
-    .returning({ id: membershipPlans.id });
-  return changed.length > 0;
+    .returning();
+  return plan && toPlan(plan);
 }
 
 /** VEN-08: a plan on sale, or a membership that still holds today or a later day, at the venue. */
