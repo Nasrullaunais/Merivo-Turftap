@@ -396,19 +396,17 @@ describe("TOD-01 Needs you", () => {
 });
 
 describe("TOD-02 shortcuts", () => {
-  it("shortcuts_walkInGoesToTheCalendar_andCheckInShowsWithAGym", async () => {
+  it("shortcuts_walkInOpensOverToday_andCheckInShowsWithAGym", async () => {
     mockTodayApi();
     renderApp("/");
 
     const shortcuts = within(await screen.findByRole("navigation", { name: "Shortcuts" }));
-    expect(shortcuts.getByRole("link", { name: /Walk-in booking/ })).toHaveAttribute(
-      "href",
-      "/calendar",
-    );
     expect(await shortcuts.findByRole("link", { name: /Check in/ })).toHaveAttribute(
       "href",
       "/check-ins",
     );
+    fireEvent.click(shortcuts.getByRole("button", { name: /Walk-in booking/ }));
+    expect(await screen.findByRole("dialog", { name: "Walk-in booking" })).toBeInTheDocument();
   });
 
   it("withoutAGym_thereIsNoCheckInShortcut", async () => {
@@ -417,7 +415,7 @@ describe("TOD-02 shortcuts", () => {
     await card("Futsal Court 1");
 
     const shortcuts = within(await screen.findByRole("navigation", { name: "Shortcuts" }));
-    expect(shortcuts.getByRole("link", { name: /Walk-in booking/ })).toBeInTheDocument();
+    expect(shortcuts.getByRole("button", { name: /Walk-in booking/ })).toBeInTheDocument();
     expect(shortcuts.queryByRole("link", { name: /Check in/ })).toBeNull();
   });
 });
@@ -450,14 +448,7 @@ describe("TOD-03 Now and next", () => {
     expect(closed.getByText("Thu 07:00")).toBeInTheDocument();
   });
 
-  it("freeResource_opensTheCalendarAtItsVenue", async () => {
-    mockTodayApi();
-    const { router } = renderApp("/");
-
-    fireEvent.click(await screen.findByRole("button", { name: /Free until 11:00/ }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/calendar"));
-    expect(router.state.location.search).toEqual({ venue: 1 });
-  });
+  // A free card starting a walk-in is tested with the quick walk-in (walk-ins/quickWalkIn.test.tsx).
 });
 
 describe("TOD-04 numbers by role", () => {

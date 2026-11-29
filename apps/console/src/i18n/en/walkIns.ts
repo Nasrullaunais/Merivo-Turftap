@@ -18,6 +18,18 @@ const onDate = (options: Intl.DateTimeFormatOptions) => (date: string) =>
   );
 const dayOf = onDate({ weekday: "short", day: "numeric", month: "short" });
 
+const MINUTES_PER_HOUR = 60;
+const HALF_HOUR = 30;
+/** "45 min", "1 hour", "1½ hours", "2 hours". */
+const length = (minutes: number) => {
+  if (minutes < MINUTES_PER_HOUR) return `${minutes} min`;
+  if (minutes === MINUTES_PER_HOUR) return "1 hour";
+  const hours = Math.floor(minutes / MINUTES_PER_HOUR);
+  const rest = minutes % MINUTES_PER_HOUR;
+  if (rest === 0) return `${hours} hours`;
+  return rest === HALF_HOUR ? `${hours}½ hours` : `${hours} h ${rest} min`;
+};
+
 export default {
   title: "Walk-in booking",
   loading: "Loading the slot",
@@ -48,4 +60,19 @@ export default {
   skipAndBook: (free: number) =>
     free === 1 ? "Skip and book 1 week" : `Skip and book ${free} weeks`,
   cancelClash: "Cancel",
+
+  // TOD-02: the quick walk-in from Today, one question at a time.
+  answers: "Booking so far",
+  /** Hidden from sight: the answer beside it says what changes. */
+  change: "Change",
+  steps: { type: "Type", length: "How long", time: "When", who: "Who", pay: "Payment" },
+  length,
+  clock,
+  loadingResources: "Loading resources",
+  loadingTimes: "Loading free times",
+  laterTimes: "Later times",
+  nothingFree: (minutes: number) => `Nothing free today for ${length(minutes)}`,
+  shorter: "Shorter",
+  openCalendar: "Open the calendar",
+  next: "Next",
 };
