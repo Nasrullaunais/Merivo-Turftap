@@ -169,3 +169,13 @@ _Avoid_: Cash only, offline payment, on-site payment
 **Payment Time Limit**:
 How long a customer has, after booking online, to send a Transfer Receipt before the booking expires and its slots are free again. Each venue sets its own; the default is 20 minutes.
 _Avoid_: Hold time, expiry window, grace period
+
+## Records
+
+**History**:
+The record of every change to a tenant's data: what changed, who changed it (a staff member, a customer, the Assistant, TurfTap itself, or later a payment provider), when, and why when there is a reason. Nobody can edit or delete it. Staff see a record's History on its page; Owners and Managers also see the whole tenant's.
+_Avoid_: Audit log, activity, changelog, trail
+
+**Summary**:
+Numbers added up over a period for Owners and Managers: money taken, bookings and how full resources were, memberships, and receipt checks. Worked out when asked, from the bookings, payments and memberships themselves.
+_Avoid_: Report, dashboard, stats, analytics
