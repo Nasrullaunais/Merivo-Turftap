@@ -850,11 +850,12 @@
               "CANCELLED"
             ]
           },
-          "source": {
+          "channel": {
             "type": "string",
             "enum": [
-              "ONLINE",
-              "WALK_IN"
+              "PORTAL",
+              "ASSISTANT",
+              "CONSOLE"
             ]
           },
           "price": {
@@ -924,7 +925,7 @@
           "startsAt",
           "endsAt",
           "status",
-          "source",
+          "channel",
           "price",
           "amountDue",
           "paid",
@@ -1308,6 +1309,178 @@
           "purpose"
         ]
       },
+      "HistoryEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "subjectType": {
+            "type": "string",
+            "enum": [
+              "booking",
+              "repeat-series",
+              "payment",
+              "membership",
+              "check-in",
+              "customer",
+              "venue",
+              "resource",
+              "price-rule",
+              "closed-date",
+              "blocked-time",
+              "photo",
+              "membership-plan",
+              "staff",
+              "tenant",
+              "whatsapp-number"
+            ]
+          },
+          "subjectId": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "venueId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "booking.created",
+              "booking.receipt-sent",
+              "booking.confirmed",
+              "booking.reopened",
+              "booking.cancelled",
+              "booking.expired",
+              "repeat-series.created",
+              "repeat-series.cancelled",
+              "payment.receipt-sent",
+              "payment.receipt-read",
+              "payment.cash-recorded",
+              "payment.refund-recorded",
+              "payment.accepted",
+              "payment.rejected",
+              "membership.created",
+              "membership.receipt-sent",
+              "membership.activated",
+              "membership.reopened",
+              "membership.cancelled",
+              "membership.expired",
+              "membership.ended",
+              "membership.ending-reminder-sent",
+              "check-in.created",
+              "check-in.undone",
+              "customer.created",
+              "customer.updated",
+              "venue.created",
+              "venue.updated",
+              "venue.deleted",
+              "resource.created",
+              "resource.updated",
+              "resource.deleted",
+              "price-rule.created",
+              "price-rule.updated",
+              "price-rule.deleted",
+              "closed-date.created",
+              "closed-date.updated",
+              "closed-date.deleted",
+              "blocked-time.created",
+              "blocked-time.updated",
+              "blocked-time.deleted",
+              "photo.created",
+              "photo.moved",
+              "photo.deleted",
+              "membership-plan.created",
+              "membership-plan.updated",
+              "membership-plan.deleted",
+              "staff.created",
+              "staff.updated",
+              "staff.deleted",
+              "tenant.created",
+              "tenant.turned-off",
+              "tenant.turned-on",
+              "whatsapp-number.linked",
+              "whatsapp-number.unlinked"
+            ]
+          },
+          "changes": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "prefixItems": [
+                    {},
+                    {}
+                  ],
+                  "items": false,
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                {
+                  "type": "string",
+                  "const": "changed"
+                }
+              ]
+            }
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "actorType": {
+            "type": "string",
+            "enum": [
+              "staff",
+              "customer",
+              "assistant",
+              "system",
+              "platform_admin",
+              "provider"
+            ]
+          },
+          "actorName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "subjectType",
+          "subjectId",
+          "venueId",
+          "action",
+          "changes",
+          "reason",
+          "actorType",
+          "actorName",
+          "createdAt"
+        ]
+      },
       "Permission": {
         "type": "string",
         "enum": [
@@ -1370,7 +1543,15 @@
           "check-ins:read",
           "check-ins:create",
           "check-ins:update",
-          "check-ins:delete"
+          "check-ins:delete",
+          "history:read",
+          "history:create",
+          "history:update",
+          "history:delete",
+          "summaries:read",
+          "summaries:create",
+          "summaries:update",
+          "summaries:delete"
         ]
       },
       "StaffRole": {
@@ -1385,6 +1566,11 @@
         "type": "object",
         "properties": {
           "id": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "userId": {
             "type": "integer",
             "exclusiveMinimum": 0,
             "maximum": 9007199254740991
@@ -1426,6 +1612,7 @@
         },
         "required": [
           "id",
+          "userId",
           "phone",
           "name",
           "role",
@@ -1724,6 +1911,14 @@
               "ENDED"
             ]
           },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "PORTAL",
+              "ASSISTANT",
+              "CONSOLE"
+            ]
+          },
           "price": {
             "$ref": "#/components/schemas/Money"
           },
@@ -1786,6 +1981,7 @@
           "startsOn",
           "endsOn",
           "status",
+          "channel",
           "price",
           "amountDue",
           "paid",
@@ -2055,6 +2251,30 @@
               }
             ]
           },
+          "decidedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decidedBy": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -2079,6 +2299,8 @@
           "receiptUrl",
           "receiptReading",
           "createdBy",
+          "decidedAt",
+          "decidedBy",
           "createdAt",
           "updatedAt"
         ]
@@ -2585,6 +2807,273 @@
         },
         "required": [
           "status"
+        ]
+      },
+      "MoneyTakenSummary": {
+        "type": "object",
+        "properties": {
+          "measure": {
+            "type": "string",
+            "const": "moneyTaken"
+          },
+          "period": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "venueId": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "TRANSFER",
+              "CASH",
+              "REFUND"
+            ]
+          },
+          "amount": {
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "required": [
+          "measure",
+          "amount"
+        ]
+      },
+      "BookingsSummary": {
+        "type": "object",
+        "properties": {
+          "measure": {
+            "type": "string",
+            "const": "bookings"
+          },
+          "period": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "venueId": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "AWAITING_PAYMENT",
+              "AWAITING_CHECK",
+              "CONFIRMED",
+              "EXPIRED",
+              "CANCELLED"
+            ]
+          },
+          "resourceId": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "PORTAL",
+              "ASSISTANT",
+              "CONSOLE"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "measure",
+          "count"
+        ]
+      },
+      "FillSummary": {
+        "type": "object",
+        "properties": {
+          "measure": {
+            "type": "string",
+            "const": "fill"
+          },
+          "period": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "venueId": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "resourceId": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "sellableMinutes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "heldMinutes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "measure",
+          "sellableMinutes",
+          "heldMinutes"
+        ]
+      },
+      "MembershipsSummary": {
+        "type": "object",
+        "properties": {
+          "measure": {
+            "type": "string",
+            "const": "memberships"
+          },
+          "period": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "venueId": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "planId": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "PORTAL",
+              "ASSISTANT",
+              "CONSOLE"
+            ]
+          },
+          "active": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "endingSoon": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "started": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "renewed": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "measure",
+          "active",
+          "endingSoon",
+          "started",
+          "renewed"
+        ]
+      },
+      "ReceiptChecksSummary": {
+        "type": "object",
+        "properties": {
+          "measure": {
+            "type": "string",
+            "const": "receiptChecks"
+          },
+          "period": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "venueId": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "userId": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "checked": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "rejected": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "averageWaitMinutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "waiting": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "measure",
+          "checked",
+          "rejected",
+          "averageWaitMinutes",
+          "waiting"
+        ]
+      },
+      "Summary": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/MoneyTakenSummary"
+          },
+          {
+            "$ref": "#/components/schemas/BookingsSummary"
+          },
+          {
+            "$ref": "#/components/schemas/FillSummary"
+          },
+          {
+            "$ref": "#/components/schemas/MembershipsSummary"
+          },
+          {
+            "$ref": "#/components/schemas/ReceiptChecksSummary"
+          }
         ]
       },
       "Tenant": {
@@ -8150,6 +8639,398 @@
               "text/event-stream": {
                 "schema": {
                   "$ref": "#/components/schemas/LiveEvent"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorReply"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/history": {
+      "get": {
+        "tags": [
+          "history"
+        ],
+        "operationId": "listHistory",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "createdAt,asc",
+                "createdAt,desc"
+              ],
+              "default": "createdAt,desc"
+            }
+          },
+          {
+            "name": "subjectType",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "booking",
+                "repeat-series",
+                "payment",
+                "membership",
+                "check-in",
+                "customer",
+                "venue",
+                "resource",
+                "price-rule",
+                "closed-date",
+                "blocked-time",
+                "photo",
+                "membership-plan",
+                "staff",
+                "tenant",
+                "whatsapp-number"
+              ]
+            }
+          },
+          {
+            "name": "subjectId",
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "venueId",
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "booking.created",
+                "booking.receipt-sent",
+                "booking.confirmed",
+                "booking.reopened",
+                "booking.cancelled",
+                "booking.expired",
+                "repeat-series.created",
+                "repeat-series.cancelled",
+                "payment.receipt-sent",
+                "payment.receipt-read",
+                "payment.cash-recorded",
+                "payment.refund-recorded",
+                "payment.accepted",
+                "payment.rejected",
+                "membership.created",
+                "membership.receipt-sent",
+                "membership.activated",
+                "membership.reopened",
+                "membership.cancelled",
+                "membership.expired",
+                "membership.ended",
+                "membership.ending-reminder-sent",
+                "check-in.created",
+                "check-in.undone",
+                "customer.created",
+                "customer.updated",
+                "venue.created",
+                "venue.updated",
+                "venue.deleted",
+                "resource.created",
+                "resource.updated",
+                "resource.deleted",
+                "price-rule.created",
+                "price-rule.updated",
+                "price-rule.deleted",
+                "closed-date.created",
+                "closed-date.updated",
+                "closed-date.deleted",
+                "blocked-time.created",
+                "blocked-time.updated",
+                "blocked-time.deleted",
+                "photo.created",
+                "photo.moved",
+                "photo.deleted",
+                "membership-plan.created",
+                "membership-plan.updated",
+                "membership-plan.deleted",
+                "staff.created",
+                "staff.updated",
+                "staff.deleted",
+                "tenant.created",
+                "tenant.turned-off",
+                "tenant.turned-on",
+                "whatsapp-number.linked",
+                "whatsapp-number.unlinked"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "content",
+                        "page",
+                        "size",
+                        "totalElements",
+                        "totalPages"
+                      ],
+                      "properties": {
+                        "content": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/HistoryEntry"
+                          }
+                        },
+                        "page": {
+                          "type": "integer"
+                        },
+                        "size": {
+                          "type": "integer"
+                        },
+                        "totalElements": {
+                          "type": "integer"
+                        },
+                        "totalPages": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorReply"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/summaries": {
+      "get": {
+        "tags": [
+          "summaries"
+        ],
+        "operationId": "listSummaries",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "period,asc",
+                "period,desc"
+              ],
+              "default": "period,asc"
+            }
+          },
+          {
+            "name": "measures",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "groupBy",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          },
+          {
+            "name": "venueId",
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "content",
+                        "page",
+                        "size",
+                        "totalElements",
+                        "totalPages"
+                      ],
+                      "properties": {
+                        "content": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Summary"
+                          }
+                        },
+                        "page": {
+                          "type": "integer"
+                        },
+                        "size": {
+                          "type": "integer"
+                        },
+                        "totalElements": {
+                          "type": "integer"
+                        },
+                        "totalPages": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }

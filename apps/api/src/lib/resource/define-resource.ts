@@ -4,7 +4,7 @@ import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 
 import type { AuthContext, Caller } from "../auth/context";
-import { type Action, isStaffResource, ROLE_PERMISSIONS } from "../auth/permissions";
+import { type Action, hasPermission, isStaffResource } from "../auth/permissions";
 import { httpErrors } from "../errors";
 import type { AppEnv } from "../http/env";
 import { ok } from "../http/envelope";
@@ -23,10 +23,15 @@ const ACTION_OF: Record<Operation, Action> = {
   delete: "delete",
 };
 
-type Access = { isPublic: boolean; forCustomers: boolean; forAssistantWithoutTenant: boolean };
+type Access = {
+  isPublic: boolean;
+  forCustomers: boolean;
+  forAssistantWithoutTenant: boolean;
+  serviceChecksPermission: boolean;
+};
 
 function authorize(name: string, op: Operation, access: Access, caller: Caller): AuthContext {
-  const { isPublic, forCustomers, forAssistantWithoutTenant } = access;
+  const { isPublic, forCustomers, forAssistantWithoutTenant, serviceChecksPermission } = access;
   if (!isPublic && caller.actor === "public") throw httpErrors.notSignedIn();
   if (forAssistantWithoutTenant) {
     if (caller.actor !== "assistant") throw httpErrors.notAllowed();
@@ -41,9 +46,8 @@ function authorize(name: string, op: Operation, access: Access, caller: Caller):
       break;
     case "staff": {
       const allowed =
-        isStaffResource(name) &&
-        caller.role &&
-        ROLE_PERMISSIONS[caller.role].has(`${name}:${ACTION_OF[op]}`);
+        serviceChecksPermission ||
+        (isStaffResource(name) && hasPermission(caller, `${name}:${ACTION_OF[op]}`));
       if (!allowed) throw httpErrors.notAllowed();
       break;
     }
@@ -100,6 +104,7 @@ export function defineResource<
         isPublic: !!def.public?.includes(op),
         forCustomers: !!def.forCustomers?.includes(op),
         forAssistantWithoutTenant: !!def.forAssistantWithoutTenant?.includes(op),
+        serviceChecksPermission: !!def.serviceChecksPermission?.includes(op),
       },
       c.get("caller"),
     );

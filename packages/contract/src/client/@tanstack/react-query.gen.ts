@@ -3,8 +3,8 @@
 import { type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { createBlockedTime, createBooking, createCheckIn, createClosedDate, createCustomer, createMembership, createMembershipPlan, createPayment, createPhoto, createPriceRule, createRepeatSeries, createResource, createStaff, createUploadedFile, createVenue, deleteBlockedTime, deleteCheckIn, deleteClosedDate, deleteMembershipPlan, deletePhoto, deletePriceRule, deleteResource, deleteStaff, deleteVenue, getBlockedTime, getBooking, getCheckIn, getClosedDate, getCustomer, getMe, getMembership, getMembershipPlan, getPayment, getPhoto, getPriceRule, getRepeatSeries, getResource, getStaff, getTenant, getVenue, listAvailability, listBlockedTimes, listBookings, listCheckIns, listClosedDates, listCustomers, listMembershipPlans, listMemberships, listPayments, listPhotos, listPriceRules, listRepeatSeries, listResources, listStaff, listVenues, listWhatsappNumbers, type Options, updateBlockedTime, updateBooking, updateClosedDate, updateCustomer, updateMembership, updateMembershipPlan, updatePayment, updatePhoto, updatePriceRule, updateRepeatSeries, updateResource, updateStaff, updateVenue } from '../sdk.gen';
-import type { CreateBlockedTimeData, CreateBlockedTimeError, CreateBlockedTimeResponse, CreateBookingData, CreateBookingError, CreateBookingResponse, CreateCheckInData, CreateCheckInError, CreateCheckInResponse, CreateClosedDateData, CreateClosedDateError, CreateClosedDateResponse, CreateCustomerData, CreateCustomerError, CreateCustomerResponse, CreateMembershipData, CreateMembershipError, CreateMembershipPlanData, CreateMembershipPlanError, CreateMembershipPlanResponse, CreateMembershipResponse, CreatePaymentData, CreatePaymentError, CreatePaymentResponse, CreatePhotoData, CreatePhotoError, CreatePhotoResponse, CreatePriceRuleData, CreatePriceRuleError, CreatePriceRuleResponse, CreateRepeatSeriesData, CreateRepeatSeriesError, CreateRepeatSeriesResponse, CreateResourceData, CreateResourceError, CreateResourceResponse, CreateStaffData, CreateStaffError, CreateStaffResponse, CreateUploadedFileData, CreateUploadedFileError, CreateUploadedFileResponse, CreateVenueData, CreateVenueError, CreateVenueResponse, DeleteBlockedTimeData, DeleteBlockedTimeError, DeleteBlockedTimeResponse, DeleteCheckInData, DeleteCheckInError, DeleteCheckInResponse, DeleteClosedDateData, DeleteClosedDateError, DeleteClosedDateResponse, DeleteMembershipPlanData, DeleteMembershipPlanError, DeleteMembershipPlanResponse, DeletePhotoData, DeletePhotoError, DeletePhotoResponse, DeletePriceRuleData, DeletePriceRuleError, DeletePriceRuleResponse, DeleteResourceData, DeleteResourceError, DeleteResourceResponse, DeleteStaffData, DeleteStaffError, DeleteStaffResponse, DeleteVenueData, DeleteVenueError, DeleteVenueResponse, GetBlockedTimeData, GetBlockedTimeError, GetBlockedTimeResponse, GetBookingData, GetBookingError, GetBookingResponse, GetCheckInData, GetCheckInError, GetCheckInResponse, GetClosedDateData, GetClosedDateError, GetClosedDateResponse, GetCustomerData, GetCustomerError, GetCustomerResponse, GetMeData, GetMeError, GetMembershipData, GetMembershipError, GetMembershipPlanData, GetMembershipPlanError, GetMembershipPlanResponse, GetMembershipResponse, GetMeResponse, GetPaymentData, GetPaymentError, GetPaymentResponse, GetPhotoData, GetPhotoError, GetPhotoResponse, GetPriceRuleData, GetPriceRuleError, GetPriceRuleResponse, GetRepeatSeriesData, GetRepeatSeriesError, GetRepeatSeriesResponse, GetResourceData, GetResourceError, GetResourceResponse, GetStaffData, GetStaffError, GetStaffResponse, GetTenantData, GetTenantError, GetTenantResponse, GetVenueData, GetVenueError, GetVenueResponse, ListAvailabilityData, ListAvailabilityError, ListAvailabilityResponse, ListBlockedTimesData, ListBlockedTimesError, ListBlockedTimesResponse, ListBookingsData, ListBookingsError, ListBookingsResponse, ListCheckInsData, ListCheckInsError, ListCheckInsResponse, ListClosedDatesData, ListClosedDatesError, ListClosedDatesResponse, ListCustomersData, ListCustomersError, ListCustomersResponse, ListMembershipPlansData, ListMembershipPlansError, ListMembershipPlansResponse, ListMembershipsData, ListMembershipsError, ListMembershipsResponse, ListPaymentsData, ListPaymentsError, ListPaymentsResponse, ListPhotosData, ListPhotosError, ListPhotosResponse, ListPriceRulesData, ListPriceRulesError, ListPriceRulesResponse, ListRepeatSeriesData, ListRepeatSeriesError, ListRepeatSeriesResponse, ListResourcesData, ListResourcesError, ListResourcesResponse, ListStaffData, ListStaffError, ListStaffResponse, ListVenuesData, ListVenuesError, ListVenuesResponse, ListWhatsappNumbersData, ListWhatsappNumbersError, ListWhatsappNumbersResponse, UpdateBlockedTimeData, UpdateBlockedTimeError, UpdateBlockedTimeResponse, UpdateBookingData, UpdateBookingError, UpdateBookingResponse, UpdateClosedDateData, UpdateClosedDateError, UpdateClosedDateResponse, UpdateCustomerData, UpdateCustomerError, UpdateCustomerResponse, UpdateMembershipData, UpdateMembershipError, UpdateMembershipPlanData, UpdateMembershipPlanError, UpdateMembershipPlanResponse, UpdateMembershipResponse, UpdatePaymentData, UpdatePaymentError, UpdatePaymentResponse, UpdatePhotoData, UpdatePhotoError, UpdatePhotoResponse, UpdatePriceRuleData, UpdatePriceRuleError, UpdatePriceRuleResponse, UpdateRepeatSeriesData, UpdateRepeatSeriesError, UpdateRepeatSeriesResponse, UpdateResourceData, UpdateResourceError, UpdateResourceResponse, UpdateStaffData, UpdateStaffError, UpdateStaffResponse, UpdateVenueData, UpdateVenueError, UpdateVenueResponse } from '../types.gen';
+import { createBlockedTime, createBooking, createCheckIn, createClosedDate, createCustomer, createMembership, createMembershipPlan, createPayment, createPhoto, createPriceRule, createRepeatSeries, createResource, createStaff, createUploadedFile, createVenue, deleteBlockedTime, deleteCheckIn, deleteClosedDate, deleteMembershipPlan, deletePhoto, deletePriceRule, deleteResource, deleteStaff, deleteVenue, getBlockedTime, getBooking, getCheckIn, getClosedDate, getCustomer, getMe, getMembership, getMembershipPlan, getPayment, getPhoto, getPriceRule, getRepeatSeries, getResource, getStaff, getTenant, getVenue, listAvailability, listBlockedTimes, listBookings, listCheckIns, listClosedDates, listCustomers, listHistory, listMembershipPlans, listMemberships, listPayments, listPhotos, listPriceRules, listRepeatSeries, listResources, listStaff, listSummaries, listVenues, listWhatsappNumbers, type Options, updateBlockedTime, updateBooking, updateClosedDate, updateCustomer, updateMembership, updateMembershipPlan, updatePayment, updatePhoto, updatePriceRule, updateRepeatSeries, updateResource, updateStaff, updateVenue } from '../sdk.gen';
+import type { CreateBlockedTimeData, CreateBlockedTimeError, CreateBlockedTimeResponse, CreateBookingData, CreateBookingError, CreateBookingResponse, CreateCheckInData, CreateCheckInError, CreateCheckInResponse, CreateClosedDateData, CreateClosedDateError, CreateClosedDateResponse, CreateCustomerData, CreateCustomerError, CreateCustomerResponse, CreateMembershipData, CreateMembershipError, CreateMembershipPlanData, CreateMembershipPlanError, CreateMembershipPlanResponse, CreateMembershipResponse, CreatePaymentData, CreatePaymentError, CreatePaymentResponse, CreatePhotoData, CreatePhotoError, CreatePhotoResponse, CreatePriceRuleData, CreatePriceRuleError, CreatePriceRuleResponse, CreateRepeatSeriesData, CreateRepeatSeriesError, CreateRepeatSeriesResponse, CreateResourceData, CreateResourceError, CreateResourceResponse, CreateStaffData, CreateStaffError, CreateStaffResponse, CreateUploadedFileData, CreateUploadedFileError, CreateUploadedFileResponse, CreateVenueData, CreateVenueError, CreateVenueResponse, DeleteBlockedTimeData, DeleteBlockedTimeError, DeleteBlockedTimeResponse, DeleteCheckInData, DeleteCheckInError, DeleteCheckInResponse, DeleteClosedDateData, DeleteClosedDateError, DeleteClosedDateResponse, DeleteMembershipPlanData, DeleteMembershipPlanError, DeleteMembershipPlanResponse, DeletePhotoData, DeletePhotoError, DeletePhotoResponse, DeletePriceRuleData, DeletePriceRuleError, DeletePriceRuleResponse, DeleteResourceData, DeleteResourceError, DeleteResourceResponse, DeleteStaffData, DeleteStaffError, DeleteStaffResponse, DeleteVenueData, DeleteVenueError, DeleteVenueResponse, GetBlockedTimeData, GetBlockedTimeError, GetBlockedTimeResponse, GetBookingData, GetBookingError, GetBookingResponse, GetCheckInData, GetCheckInError, GetCheckInResponse, GetClosedDateData, GetClosedDateError, GetClosedDateResponse, GetCustomerData, GetCustomerError, GetCustomerResponse, GetMeData, GetMeError, GetMembershipData, GetMembershipError, GetMembershipPlanData, GetMembershipPlanError, GetMembershipPlanResponse, GetMembershipResponse, GetMeResponse, GetPaymentData, GetPaymentError, GetPaymentResponse, GetPhotoData, GetPhotoError, GetPhotoResponse, GetPriceRuleData, GetPriceRuleError, GetPriceRuleResponse, GetRepeatSeriesData, GetRepeatSeriesError, GetRepeatSeriesResponse, GetResourceData, GetResourceError, GetResourceResponse, GetStaffData, GetStaffError, GetStaffResponse, GetTenantData, GetTenantError, GetTenantResponse, GetVenueData, GetVenueError, GetVenueResponse, ListAvailabilityData, ListAvailabilityError, ListAvailabilityResponse, ListBlockedTimesData, ListBlockedTimesError, ListBlockedTimesResponse, ListBookingsData, ListBookingsError, ListBookingsResponse, ListCheckInsData, ListCheckInsError, ListCheckInsResponse, ListClosedDatesData, ListClosedDatesError, ListClosedDatesResponse, ListCustomersData, ListCustomersError, ListCustomersResponse, ListHistoryData, ListHistoryError, ListHistoryResponse, ListMembershipPlansData, ListMembershipPlansError, ListMembershipPlansResponse, ListMembershipsData, ListMembershipsError, ListMembershipsResponse, ListPaymentsData, ListPaymentsError, ListPaymentsResponse, ListPhotosData, ListPhotosError, ListPhotosResponse, ListPriceRulesData, ListPriceRulesError, ListPriceRulesResponse, ListRepeatSeriesData, ListRepeatSeriesError, ListRepeatSeriesResponse, ListResourcesData, ListResourcesError, ListResourcesResponse, ListStaffData, ListStaffError, ListStaffResponse, ListSummariesData, ListSummariesError, ListSummariesResponse, ListVenuesData, ListVenuesError, ListVenuesResponse, ListWhatsappNumbersData, ListWhatsappNumbersError, ListWhatsappNumbersResponse, UpdateBlockedTimeData, UpdateBlockedTimeError, UpdateBlockedTimeResponse, UpdateBookingData, UpdateBookingError, UpdateBookingResponse, UpdateClosedDateData, UpdateClosedDateError, UpdateClosedDateResponse, UpdateCustomerData, UpdateCustomerError, UpdateCustomerResponse, UpdateMembershipData, UpdateMembershipError, UpdateMembershipPlanData, UpdateMembershipPlanError, UpdateMembershipPlanResponse, UpdateMembershipResponse, UpdatePaymentData, UpdatePaymentError, UpdatePaymentResponse, UpdatePhotoData, UpdatePhotoError, UpdatePhotoResponse, UpdatePriceRuleData, UpdatePriceRuleError, UpdatePriceRuleResponse, UpdateRepeatSeriesData, UpdateRepeatSeriesError, UpdateRepeatSeriesResponse, UpdateResourceData, UpdateResourceError, UpdateResourceResponse, UpdateStaffData, UpdateStaffError, UpdateStaffResponse, UpdateVenueData, UpdateVenueError, UpdateVenueResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -1497,3 +1497,87 @@ export const getCheckInOptions = (options: Options<GetCheckInData>) => queryOpti
     },
     queryKey: getCheckInQueryKey(options)
 });
+
+export const listHistoryQueryKey = (options?: Options<ListHistoryData>) => createQueryKey('listHistory', options);
+
+export const listHistoryOptions = (options?: Options<ListHistoryData>) => queryOptions<ListHistoryResponse, ListHistoryError, ListHistoryResponse, ReturnType<typeof listHistoryQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listHistory({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listHistoryQueryKey(options)
+});
+
+export const listHistoryInfiniteQueryKey = (options?: Options<ListHistoryData>): QueryKey<Options<ListHistoryData>> => createQueryKey('listHistory', options, true);
+
+export const listHistoryInfiniteOptions = (options?: Options<ListHistoryData>) => {
+    const opts = infiniteQueryOptions<ListHistoryResponse, ListHistoryError, InfiniteData<ListHistoryResponse>, QueryKey<Options<ListHistoryData>>, number | Pick<QueryKey<Options<ListHistoryData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<ListHistoryData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    page: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await listHistory({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: listHistoryInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
+};
+
+export const listSummariesQueryKey = (options: Options<ListSummariesData>) => createQueryKey('listSummaries', options);
+
+export const listSummariesOptions = (options: Options<ListSummariesData>) => queryOptions<ListSummariesResponse, ListSummariesError, ListSummariesResponse, ReturnType<typeof listSummariesQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listSummaries({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listSummariesQueryKey(options)
+});
+
+export const listSummariesInfiniteQueryKey = (options: Options<ListSummariesData>): QueryKey<Options<ListSummariesData>> => createQueryKey('listSummaries', options, true);
+
+export const listSummariesInfiniteOptions = (options: Options<ListSummariesData>) => {
+    const opts = infiniteQueryOptions<ListSummariesResponse, ListSummariesError, InfiniteData<ListSummariesResponse>, QueryKey<Options<ListSummariesData>>, number | Pick<QueryKey<Options<ListSummariesData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<ListSummariesData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    page: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await listSummaries({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: listSummariesInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
+};

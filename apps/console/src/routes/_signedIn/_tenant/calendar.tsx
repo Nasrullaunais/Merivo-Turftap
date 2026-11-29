@@ -16,9 +16,15 @@ import walkIns from "../../../i18n/en/walkIns";
 import { PageLayout } from "../../../layout/PageLayout";
 import { can } from "../../../lib/tenant/activeTenant";
 
+type Search = { venue?: number };
+
 export const Route = createFileRoute("/_signedIn/_tenant/calendar")({
   beforeLoad: ({ context }) => {
     if (!canOpen(context.tenant, "/calendar")) throw redirect({ to: "/" });
+  },
+  validateSearch: (search: Record<string, unknown>): Search => {
+    const venue = Number(search.venue);
+    return Number.isInteger(venue) && venue > 0 ? { venue } : {};
   },
   component: CalendarPage,
 });
@@ -39,6 +45,7 @@ function useWindow<T>() {
 
 function CalendarPage() {
   const { tenant } = Route.useRouteContext();
+  const { venue: startVenueId } = Route.useSearch();
   const walkIn = useWindow<Slot>();
   const details = useWindow<PressedBooking>();
   const slot = walkIn.shown;
@@ -59,6 +66,7 @@ function CalendarPage() {
   return (
     <PageLayout title={m.title} width="fill">
       <BookingCalendar
+        startVenueId={startVenueId}
         onSlotPress={can(tenant, "bookings:create") ? walkIn.open : undefined}
         onBookingPress={openBooking}
       />

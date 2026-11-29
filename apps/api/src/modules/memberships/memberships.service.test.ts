@@ -76,6 +76,28 @@ describe("MEM-02, MEM-03, MEM-04 memberships", () => {
     payment,
   });
 
+  describe("SUM-05 Channel", () => {
+    it("create_eachIsMadeOnTheChannelOfWhoMadeIt", async () => {
+      const plan = await newPlan();
+      const customer = await newCustomer();
+      const assistant: AuthContext = { ...(await newCustomer()), actor: "assistant" };
+      const made = [
+        await membershipsService.create(customer, { planId: plan.id }),
+        await membershipsService.create(assistant, { planId: plan.id }),
+        await membershipsService.create(frontDesk(), {
+          planId: plan.id,
+          walkIn: walkIn(await newCustomer()),
+        }),
+      ];
+      const saved = await Promise.all(made.map(({ id }) => membershipsService.get(manager(), id)));
+      expect(saved.map((membership) => membership.channel)).toEqual([
+        "PORTAL",
+        "ASSISTANT",
+        "CONSOLE",
+      ]);
+    });
+  });
+
   describe("MEM-02 buy online", () => {
     it("create_waitsForPaymentForTheTimeLimit_andShowsWhereToPay", async () => {
       const plan = await newPlan();

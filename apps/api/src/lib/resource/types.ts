@@ -46,6 +46,11 @@ export type ResourceDefinition<
    * Their service functions take a `Caller` with no tenant.
    */
   forAssistantWithoutTenant?: readonly NoInfer<Op>[];
+  /**
+   * Operations whose staff permission depends on the request, so the service checks it with
+   * `hasPermission()` instead. History is the one case: a record's History follows that record.
+   */
+  serviceChecksPermission?: readonly NoInfer<Op>[];
   schemas: { item: Item; create?: Create; update?: Update; filters?: Filters };
   /** Create takes a multipart form carrying one file of at most `maxBytes`, instead of JSON. */
   upload?: { maxBytes: number };

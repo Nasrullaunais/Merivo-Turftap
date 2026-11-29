@@ -3,7 +3,7 @@ import { formatMoney } from "@turftap/ui";
 import { BadgeCheck, CalendarRange, MapPin, Phone, SearchX } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { CardCell, CardGrid } from "../../components/CardGrid";
+import { CARD_LINK, CardCell, CardGrid } from "../../components/CardGrid";
 import { EmptyState } from "../../components/EmptyState";
 import { MembershipDaysBar } from "../../components/MembershipDaysBar";
 import { MEMBERSHIP_ICONS, MEMBERSHIP_TONES } from "../../components/membershipLook";
@@ -20,10 +20,18 @@ type Props = {
   todayAt: (venueId: number) => string | undefined;
   isFiltered: boolean;
   empty?: ReactNode;
+  onOpen: (membership: Membership) => void;
 };
 
 /** MEM-02, MEM-03: each membership as a card; how far through it is shows as a bar. */
-export function MembershipCards({ memberships, venues, todayAt, isFiltered, empty }: Props) {
+export function MembershipCards({
+  memberships,
+  venues,
+  todayAt,
+  isFiltered,
+  empty,
+  onOpen,
+}: Props) {
   const shown = usePresence(memberships, (membership) => membership.id);
   if (shown.length === 0)
     return isFiltered ? (
@@ -43,6 +51,7 @@ export function MembershipCards({ memberships, venues, todayAt, isFiltered, empt
             today={todayAt(present.item.venueId)}
             venueName={showVenue ? venues.get(present.item.venueId)?.name : undefined}
             index={index}
+            onOpen={onOpen}
           />
         </CardCell>
       ))}
@@ -55,19 +64,28 @@ type CardProps = {
   today: string | undefined;
   venueName: string | undefined;
   index: number;
+  onOpen: (membership: Membership) => void;
 };
 
-function MembershipCard({ membership, today, venueName, index }: CardProps) {
+function MembershipCard({ membership, today, venueName, index, onOpen }: CardProps) {
   const { status } = membership;
   return (
     <article
       aria-label={membership.customerName}
-      className="flex w-full flex-col gap-4 tt-card p-4"
+      className="relative flex w-full flex-col gap-4 tt-card p-4 active:scale-[0.985]"
     >
       <div className="flex items-start gap-3">
         <TopicTile hue="membership" icon={BadgeCheck} size={40} className="rounded-xl" />
         <div className="grid min-w-0 flex-1 gap-0.5">
-          <h3 className="truncate font-semibold">{membership.customerName}</h3>
+          <h3 className="truncate font-semibold">
+            <button
+              type="button"
+              onClick={() => onOpen(membership)}
+              className={`cursor-pointer text-start ${CARD_LINK}`}
+            >
+              {membership.customerName}
+            </button>
+          </h3>
           <span className="inline-flex items-center gap-1.5 text-sm text-muted tabular-nums">
             <Phone aria-hidden size={13} />
             {membership.customerPhone}

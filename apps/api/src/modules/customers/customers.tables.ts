@@ -16,3 +16,6 @@ export const customers = pgTable(
 );
 
 export type CustomerRow = typeof customers.$inferSelect;
+
+/** D-64: History says these changed but keeps neither value. */
+export const CUSTOMER_PERSONAL_FIELDS = ["name", "phone"] as const satisfies (keyof CustomerRow)[];

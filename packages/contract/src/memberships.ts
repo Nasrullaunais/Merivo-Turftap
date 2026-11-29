@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { MAX_CANCEL_REASON_LENGTH, WalkIn } from "./bookings";
+import { CHANNELS } from "./channels";
 import { Id, LocalDate, Money, PhoneNumber, Timestamp } from "./common";
 import type { PlanLengthUnit } from "./membership-plans";
 import { BankAccount } from "./venues";
@@ -34,6 +35,8 @@ export const Membership = z
     startsOn: LocalDate,
     endsOn: LocalDate,
     status: z.enum(MEMBERSHIP_STATUSES),
+    /** SUM-05: set by TurfTap from who bought or sold it. */
+    channel: z.enum(CHANNELS),
     /** The plan's price when it was bought. */
     price: Money,
     /** What to pay online now: the full price, or zero when sold at the desk. */

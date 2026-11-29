@@ -63,6 +63,14 @@ const PERMISSIONS: Record<StaffRole, Permission[]> = {
     "check-ins:create",
     "check-ins:update",
     "check-ins:delete",
+    "history:read",
+    "history:create",
+    "history:update",
+    "history:delete",
+    "summaries:read",
+    "summaries:create",
+    "summaries:update",
+    "summaries:delete",
   ],
   MANAGER: [
     "staff:read",
@@ -116,6 +124,8 @@ const PERMISSIONS: Record<StaffRole, Permission[]> = {
     "check-ins:create",
     "check-ins:update",
     "check-ins:delete",
+    "history:read",
+    "summaries:read",
   ],
   FRONT_DESK: [
     "venues:read",

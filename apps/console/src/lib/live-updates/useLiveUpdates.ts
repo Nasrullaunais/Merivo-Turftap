@@ -5,9 +5,15 @@ import { useEffect } from "react";
 
 const RECONNECT_DELAY_MS = 5_000;
 
-/** The generated query names whose data each event makes stale. */
+/** The generated query names whose data each event makes stale. Every change adds to History. */
 const STALE_AFTER: Record<LiveEventType, readonly string[]> = {
-  "booking.changed": ["listBookings", "getBooking", "listAvailability"],
+  "booking.changed": [
+    "listBookings",
+    "getBooking",
+    "listAvailability",
+    "listHistory",
+    "listSummaries",
+  ],
   "payment.changed": [
     "listPayments",
     "getPayment",
@@ -15,9 +21,11 @@ const STALE_AFTER: Record<LiveEventType, readonly string[]> = {
     "getBooking",
     "listMemberships",
     "getMembership",
+    "listHistory",
+    "listSummaries",
   ],
-  "membership.changed": ["listMemberships", "getMembership"],
-  "check-in.changed": ["listCheckIns", "getCheckIn"],
+  "membership.changed": ["listMemberships", "getMembership", "listHistory", "listSummaries"],
+  "check-in.changed": ["listCheckIns", "getCheckIn", "listHistory"],
 };
 const EVERY_LIVE_QUERY = [...new Set(Object.values(STALE_AFTER).flat())];
 

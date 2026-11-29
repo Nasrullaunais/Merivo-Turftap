@@ -1,10 +1,11 @@
 import type { AuthContext } from "../../lib/auth/context";
+import { transaction } from "../../lib/db";
 import { todayIn, wallClockAt } from "../../lib/time";
 import { ports } from "../../ports";
 import * as bookingsService from "../bookings/bookings.service";
 import * as filesService from "../files/files.service";
 import * as membershipsService from "../memberships/memberships.service";
-import * as eventsService from "../notifications/events.service";
+import * as historyService from "../history/history.service";
 import * as venuesService from "../venues/venues.service";
 import * as paymentsRepository from "./payments.repository";
 
@@ -49,8 +50,7 @@ export async function read(tenantId: number, paymentId: number) {
   const paidOn = reading?.paidOn ?? null;
   const amount = reading?.amount ?? null;
 
-  await paymentsRepository.insertReading(tenantId, {
-    paymentId,
+  const receiptReading = {
     unreadable: !reading,
     amount: amount?.amount ?? null,
     currency: amount?.currency ?? null,
@@ -64,6 +64,15 @@ export async function read(tenantId: number, paymentId: number) {
     dateRecent: paidOn === null ? null : paidOn >= madeOn && paidOn <= todayIn(venue.timeZone),
     referenceNew: reference === null ? null : sameReference === undefined,
     duplicateOf: earliest(sameImage, sameReference)?.id ?? null,
+  };
+  await transaction(async () => {
+    if (!(await paymentsRepository.insertReading(tenantId, { paymentId, ...receiptReading })))
+      return;
+    await historyService.record(auth, {
+      action: "payment.receipt-read",
+      subject: payment,
+      venueId: payment.venueId,
+      changes: historyService.changesOf(null, { receiptReading }),
+    });
   });
-  eventsService.publish(auth, "payment.changed", payment);
 }

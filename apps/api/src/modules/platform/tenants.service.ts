@@ -1,10 +1,12 @@
 import { PhoneInput } from "@turftap/contract";
 import { z } from "zod";
 
+import type { AuthContext } from "../../lib/auth/context";
 import { transaction } from "../../lib/db";
 import { parse } from "../../lib/http/input";
 import { addDays, instantAt, todayIn } from "../../lib/time";
 import * as bookingsService from "../bookings/bookings.service";
+import * as historyService from "../history/history.service";
 import * as staffService from "../staff/staff.service";
 import { platformErrors } from "./platform.errors";
 import * as platformRepository from "./platform.repository";
@@ -18,6 +20,9 @@ const MAX_TENANT_NAME_LENGTH = 80;
 const RESERVED_SLUGS = ["www", "api", "console", "admin", "app", "n8n", "mail", "status", "help"];
 const SRI_LANKA = "Asia/Colombo";
 const DAYS_PAST_ANY_MONTH_END = 32;
+
+/** Scripts don't know which Platform Admin runs them, so History names none. */
+const platformAdminAt = (tenantId: number): AuthContext => ({ actor: "platform_admin", tenantId });
 
 const Slug = z
   .string()
@@ -38,16 +43,32 @@ export async function create(input: z.input<typeof CreateTenant>) {
   const { slug, name, ownerPhone } = parse(CreateTenant, input);
   return transaction(async () => {
     const tenant = await platformRepository.insertTenant({ slug, name });
-    await staffService.addFirstOwner(tenant.id, ownerPhone);
+    const auth = platformAdminAt(tenant.id);
+    await historyService.record(auth, {
+      action: "tenant.created",
+      subject: tenant,
+      venueId: null,
+      changes: historyService.changesOf(null, tenant),
+    });
+    await staffService.addFirstOwner(auth, ownerPhone);
     return { ...tenant, ownerPhone };
   });
 }
 
 /** PLA-03: off refuses every change at the tenant; on undoes it. */
 export async function setActive(slug: string, active: boolean) {
-  const tenant = await transaction(() => platformRepository.setTenantActive(slug, active));
-  if (!tenant) throw platformErrors.tenantNotFound();
-  return tenant;
+  return transaction(async () => {
+    const before = await platformRepository.findTenantBySlug(slug, "update");
+    if (!before) throw platformErrors.tenantNotFound();
+    const tenant = (await platformRepository.setTenantActive(slug, active))!;
+    await historyService.record(platformAdminAt(tenant.id), {
+      action: active ? "tenant.turned-on" : "tenant.turned-off",
+      subject: tenant,
+      venueId: null,
+      changes: historyService.changesOf(before, tenant),
+    });
+    return tenant;
+  });
 }
 
 /** The calendar month around `now` on Sri Lankan clocks, as [from, to). */

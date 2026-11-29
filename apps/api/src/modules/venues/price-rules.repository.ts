@@ -34,11 +34,18 @@ const inVenues = (venueIds: number[] | undefined) =>
 const ownedBy = (tenantId: number, id: number, venueIds: number[] | undefined) =>
   and(eq(priceRules.tenantId, tenantId), eq(priceRules.id, id), inVenues(venueIds));
 
-export async function findById(tenantId: number, id: number, venueIds: number[] | undefined) {
-  const [rule] = await db()
+/** With `lock`, no other transaction can change the row until this one ends. */
+export async function findById(
+  tenantId: number,
+  id: number,
+  venueIds: number[] | undefined,
+  lock?: "update",
+) {
+  const query = db()
     .select()
     .from(priceRules)
     .where(ownedBy(tenantId, id, venueIds));
+  const [rule] = await (lock ? query.for(lock) : query);
   return rule && toPriceRule(rule);
 }
 
@@ -138,9 +145,9 @@ export async function update(
 }
 
 export async function remove(tenantId: number, id: number, venueIds: number[] | undefined) {
-  const removed = await db()
+  const [rule] = await db()
     .delete(priceRules)
     .where(ownedBy(tenantId, id, venueIds))
-    .returning({ id: priceRules.id });
-  return removed.length > 0;
+    .returning();
+  return rule && toPriceRule(rule);
 }

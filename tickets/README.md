@@ -78,6 +78,17 @@ Status: `todo`, `doing`, `done`, `blocked` (waiting on a decision or an outside 
 | [T43](T43-production-deployment.md) | Production deployment | | | doing (pipeline done; go-live waits on the domain and T40–T42) |
 | [T44](T44-backups.md) | Backups and restore drill | | T43 | todo |
 | [T45](T45-end-to-end-tests.md) | End-to-end journeys (Playwright + axe) | POR-05 | T30, T20 | done |
+| **J. History and summaries** |||||
+| [T51](T51-history-recorded.md) | Record every change in History | HIS-01 | | done |
+| [T52](T52-history-api-and-console.md) | History in the API and the console | HIS-02, HIS-03 | T51 | done |
+| [T53](T53-summaries-api.md) | Summaries API | SUM-01 to SUM-04 | T51 | done |
+| [T54](T54-summaries-console.md) | Summaries screen | SUM-01 to SUM-04 | T53 | todo |
+| [T55](T55-history-names-the-record.md) | Each History entry names its record and opens it | HIS-03 | T52 | todo |
+| **K. Today** |||||
+| [T56](T56-console-today.md) | Today page | TOD-01 to TOD-04 | T53 | done |
+| [T57](T57-console-quick-walk-in.md) | Quick walk-in from Today | TOD-02, TOD-03 | T56, T49 | done |
+| [T58](T58-console-get-set-up.md) | Get set up | TOD-05 | T56 | done |
+| [T59](T59-channels.md) | Channels | SUM-05 | T53, T56 | done |
 
 ## Open decisions
 
@@ -142,6 +153,43 @@ Settled in a grilling session with the user. Each answer is written here, then i
 | D-55 | At what widths do the console journeys run? | Phone and desktop | Yes: 390px and 1280px. The portal journey runs at 360px |
 | D-56 | How strict is the accessibility check? | Any WCAG AA problem fails; fix what it finds now | Yes. Design changes go to the user first (D-57) |
 | D-57 | Teal text on light teal (4.3:1) and grey text on a selected row (4.4:1) were under 4.5:1 | Darken the teal and the grey by 2% | Yes: `--accent` and `--muted` go from `oklch` lightness 0.52 to 0.50 |
+| D-58 | What does History record? | Every change by anyone, including jobs and the Assistant | Yes, every change (2026-11-29) |
+| D-59 | How is History stored? | One shared table like GenexoAI's, plus an action name and venue | Yes ([ADR 0013](../docs/adr/0013-history-in-one-locked-table.md)) |
+| D-60 | How is History written? | One `record()` replacing `publish()`, in the change's transaction | Yes |
+| D-61 | Who sees History? | Staff see records they can open; Owners and Managers also the whole tenant's; not customers | Yes |
+| D-62 | How detailed is "who did it"? | Caller type, user or customer id, request id | Yes |
+| D-63 | How long is History kept, and can it change? | Forever; the database refuses edits and deletes | Yes |
+| D-64 | Personal fields in History | Recorded as "changed", without values | Yes |
+| D-65 | What is it called? | History | Yes |
+| D-66 | Which summaries first? | Money taken, bookings and fill | All four: money, bookings and fill, memberships, receipt checks |
+| D-67 | How are summaries worked out? | On request, from a menu of measures declared in code | Yes |
+| D-68 | Who sees summaries? | Owners and Managers | Yes |
+| D-69 | Which day does a payment count on? | The day it was accepted; new `decidedAt`/`decidedBy` on payments | Yes |
+| D-70 | What does "how full" mean? | Held time ÷ opening hours minus Closed Dates and Blocked Times | Yes |
+| D-71 | How much to prepare for OpenTelemetry now? | Keep it separate; only the request id on History | Yes |
+| D-72 | How is the work split? | Four tickets, API first (T51 to T54) | Yes |
+| D-73 | Front Desk has no `history:read`, but must see the History of records they can open. How? | The History service checks the permission itself (`serviceChecksPermission` on `defineResource`) | Yes (2026-11-29, T52) |
+| D-74 | Memberships have no page of their own. Where does their History show? | Pressing a membership card opens it in a window, with its History | Yes |
+| D-75 | Who writes "who did it" ("Assistant", "TurfTap")? | The API sends the kind of person and their name; the console words the rest | Yes, so every word on screen can be translated |
+| D-76 | The tenant's History list doesn't say which booking, payment or membership an entry is about. How? | Each entry shows a short label (customer, resource, time) and opens its record when pressed | Yes, as a follow-up ticket (T55), 2026-11-29 |
+| D-77 | Which day does a booking count on in Summaries? | The day it's played (its start, on the venue's clock), so it lines up with how full | Yes (2026-11-29, T53) |
+| D-78 | What do numbers about one moment (active and ending-soon memberships, receipts waiting) show when grouped by day, week or month? | Their value on the group's last day, or now for a group still running; groups that haven't started show 0 | Yes |
+| D-79 | What is the Staff Console's first page? | "Today": what needs you, what's next, then how it's going | Yes (2026-11-30). First page after sign-in, first row of the sidebar, slate tile with a sun |
+| D-80 | One page for every role, or one per role? | One page; parts hidden for roles that can't use them | Yes |
+| D-81 | Which venues does Today cover? | All the person works at, with venue pills to narrow it, remembered | Yes |
+| D-82 | Desk or phone? | Both from the start; on a phone Needs you comes first | Yes |
+| D-83 | Does Today update live? | Yes, through `events` | Yes |
+| D-84 | What is in Needs you? | Receipts to check, Balances to collect today, memberships with money owed; not unpaid bookings, which expire on their own | Yes, up to 3 items each, dealt with in place where an action exists |
+| D-85 | Which shortcuts? | Walk-in booking, Check in, Sell a membership | Yes. Check in opens its page; selling opens over Today |
+| D-86 | How does a walk-in start from Today, with no slot picked? | A window, one step at a time: type, length, soonest free time, customer, payment | Yes (T57) |
+| D-87 | How does Now and next look? | A card per resource with now and next, grouped by venue | Yes. Free cards start a walk-in; closed venues show when they open and the next day's bookings |
+| D-88 | Which week numbers? | Money taken, How full, Active memberships; this week against last, a bar per day, no chart library | Yes. Pressing one opens Summaries (T54) |
+| D-89 | Where are Today's numbers worked out? | `/v1/summaries` (T53) for Owners and Managers; Front Desk gets counts from bookings and check-ins | Yes. Front Desk sees no "how full", so Summaries stays Owners and Managers only |
+| D-90 | Bookings only know "online" or "walk-in". How do we tell the Portal from the Assistant? | Replace `source` with a Channel set from the caller, from a list in the contract that can grow | Yes, for memberships too. Old online bookings become Customer Portal (only demo data exists) (T59) |
+| D-91 | How does "Where bookings came from" look? | A row per Channel: icon, count, teal share bar; no new colours | Yes |
+| D-92 | What does a brand-new Owner see? | A Get set up card at the top | Yes. Opening hours and prices are required when adding a venue and a resource, so they aren't steps (T58) |
+| D-93 | How does Today arrive? | Sections rise in order of importance; numbers count up once | Yes |
+| D-94 | In what order is it built? | T53 merges, then T56, T57, T58, T59 | Yes |
 
 ## Open questions for venue owners
 

@@ -11,6 +11,7 @@ export default {
   closeMenu: "Close menu",
   back: "Back",
   nav: {
+    today: "Today",
     calendar: "Calendar",
     receiptChecks: "Receipt checks",
     checkIns: "Check-ins",
@@ -18,6 +19,7 @@ export default {
     membershipPlans: "Membership Plans",
     staff: "Staff",
     venues: "Venues",
+    history: "History",
   },
   /** The chevron that folds a sidebar section's pages open or shut. */
   showPages: (section: string) => `${section} pages`,

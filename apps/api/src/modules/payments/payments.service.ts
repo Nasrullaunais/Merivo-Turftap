@@ -1,6 +1,7 @@
 import type {
   BookingStatus,
   CreatePayment,
+  HistoryAction,
   MembershipStatus,
   Money,
   PaymentFilters,
@@ -14,10 +15,12 @@ import type { AuthContext } from "../../lib/auth/context";
 import { transaction } from "../../lib/db";
 import { httpErrors } from "../../lib/errors";
 import { type ListQuery, statusChangedMeanwhile } from "../../lib/resource";
+import { daysWindow } from "../../lib/time";
 import * as bookingsService from "../bookings/bookings.service";
 import * as filesService from "../files/files.service";
 import * as membershipsService from "../memberships/memberships.service";
-import * as eventsService from "../notifications/events.service";
+import * as historyService from "../history/history.service";
+import * as venuesService from "../venues/venues.service";
 import { paymentErrors } from "./payments.errors";
 import { readReceiptJob } from "./payments.jobs";
 import * as paymentsRepository from "./payments.repository";
@@ -40,6 +43,23 @@ type Payable = {
   balance: Money;
   expiresAt: Date | null;
 };
+
+type PaymentAction = Extract<HistoryAction, `payment.${string}`>;
+
+const recordChange = (
+  auth: AuthContext,
+  action: PaymentAction,
+  before: StoredPayment | null,
+  after: StoredPayment,
+  reason?: string,
+) =>
+  historyService.record(auth, {
+    action,
+    subject: after,
+    venueId: after.venueId,
+    changes: historyService.changesOf(before, after),
+    reason,
+  });
 
 /** Locked, so payments saved at the same time on the same thing wait for each other. */
 async function payableOf(
@@ -145,7 +165,7 @@ function sendTransferReceipt(auth: AuthContext, input: SendTransferReceipt) {
       fileId: file.id,
       createdBy: auth.userId ?? null,
     });
-    eventsService.publish(auth, "payment.changed", payment);
+    await recordChange(auth, "payment.receipt-sent", null, payment);
     await receiptSent(auth, payable);
     await readReceiptJob.queue({ tenantId: auth.tenantId, paymentId: payment.id });
     const [withUrl] = await withReceipts(auth, [payment]);
@@ -175,8 +195,11 @@ async function record(auth: AuthContext, input: RecordPayment) {
       currency,
       note: input.note,
       createdBy: auth.userId ?? null,
+      decidedAt: new Date(),
+      decidedBy: auth.userId ?? null,
     });
-    eventsService.publish(auth, "payment.changed", payment);
+    const action = input.kind === "REFUND" ? "payment.refund-recorded" : "payment.cash-recorded";
+    await recordChange(auth, action, null, payment);
     const [withUrl] = await withReceipts(auth, [payment]);
     return withUrl!;
   });
@@ -191,15 +214,18 @@ export async function update(auth: AuthContext, id: number, input: UpdatePayment
   if (input.status === "REJECTED" && rejectReason === undefined)
     throw paymentErrors.rejectReasonMissing();
   return transaction(async () => {
+    const before = await paymentsRepository.findById(auth.tenantId, id, auth.venueIds, "update");
+    if (before?.status !== payment.status) throw statusChangedMeanwhile();
     const checked = await paymentsRepository.setStatus(
       auth.tenantId,
       id,
       payment.status,
       input.status,
-      { rejectReason: rejectReason ?? null },
+      { rejectReason: rejectReason ?? null, decidedAt: new Date(), decidedBy: auth.userId ?? null },
     );
     if (!checked) throw statusChangedMeanwhile();
-    eventsService.publish(auth, "payment.changed", checked);
+    const action = rejectReason === undefined ? "payment.accepted" : "payment.rejected";
+    await recordChange(auth, action, before, checked, rejectReason);
     if (checked.bookingId !== null) {
       if (rejectReason === undefined)
         await bookingsService.receiptAccepted(auth, checked.bookingId);
@@ -213,4 +239,23 @@ export async function update(auth: AuthContext, id: number, input: UpdatePayment
     const [withUrl] = await withReceipts(auth, [checked]);
     return withUrl!;
   });
+}
+
+/** SUM-01: accepted money per day on the venue's clock it was decided, kind and currency. */
+export async function takenPerDay(auth: AuthContext, venueId: number, from: string, to: string) {
+  const { timeZone } = await venuesService.get(auth, venueId);
+  const window = daysWindow(from, to, timeZone);
+  return paymentsRepository.takenPerDay(auth.tenantId, venueId, timeZone, window);
+}
+
+/** SUM-04: transfers still waiting for a Receipt Check, or checked from `from` to `to`. */
+export async function transfersDuring(
+  auth: AuthContext,
+  venueId: number,
+  from: string,
+  to: string,
+) {
+  const { timeZone } = await venuesService.get(auth, venueId);
+  const window = daysWindow(from, to, timeZone);
+  return paymentsRepository.transfersDuring(auth.tenantId, venueId, timeZone, window);
 }

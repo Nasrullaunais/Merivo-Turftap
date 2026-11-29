@@ -12,7 +12,7 @@ import { transaction } from "../../lib/db";
 import type { ListQuery } from "../../lib/resource";
 import { describeClock, describeDate, todayIn } from "../../lib/time";
 import * as customersService from "../customers/customers.service";
-import * as eventsService from "../notifications/events.service";
+import * as historyService from "../history/history.service";
 import * as venuesService from "../venues/venues.service";
 import * as checkInsRepository from "./check-ins.repository";
 import { membershipErrors } from "./memberships.errors";
@@ -84,7 +84,12 @@ export function create(auth: AuthContext, { membershipId }: CreateCheckIn) {
       checkedInAt: now,
       createdBy: auth.userId ?? null,
     });
-    eventsService.publish(auth, "check-in.changed", checkIn);
+    await historyService.record(auth, {
+      action: "check-in.created",
+      subject: checkIn,
+      venueId: checkIn.venueId,
+      changes: historyService.changesOf(null, checkIn),
+    });
     const [withContact] = await withContacts(auth, [checkIn]);
     return withContact!;
   });
@@ -100,7 +105,13 @@ export function remove(auth: AuthContext, id: number) {
       auth.venueIds,
       notBefore,
     );
-    if (removed) return eventsService.publish(auth, "check-in.changed", removed);
+    if (removed)
+      return historyService.record(auth, {
+        action: "check-in.undone",
+        subject: removed,
+        venueId: removed.venueId,
+        changes: historyService.changesOf(removed, null),
+      });
     await get(auth, id);
     throw membershipErrors.tooLateToUndo(CHECK_IN_UNDO_MINUTES);
   });

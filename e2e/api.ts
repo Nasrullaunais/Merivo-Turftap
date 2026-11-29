@@ -58,3 +58,42 @@ export async function bookingWithReceipt(
   await post("/v1/payments", { data: { kind: "TRANSFER", bookingId, fileId: file.id } });
   return bookingId;
 }
+
+const FRONT_DESK_PHONE = "+94770000003";
+
+/** Calls the API the way the console does, as the seeded Front Desk. */
+async function asFrontDesk(request: APIRequestContext) {
+  const signIn = { Authorization: `Bearer fake:${FRONT_DESK_PHONE}` };
+  const me = await request.get(`${API_URL}/v1/me`, { headers: signIn });
+  const { data } = (await me.json()) as { data: { tenants: { id: number; slug: string }[] } };
+  const tenant = data.tenants.find((each) => each.slug === TENANT_SLUG)!;
+  const headers = { ...signIn, "X-Tenant-Id": String(tenant.id) };
+  return async <T>(method: "GET" | "POST", path: string, body?: unknown) => {
+    const reply = await request.fetch(`${API_URL}${path}`, { method, headers, data: body });
+    if (!reply.ok()) throw new Error(`${method} ${path}: ${reply.status()} ${await reply.text()}`);
+    return ((await reply.json()) as { data: T }).data;
+  };
+}
+
+/**
+ * BKG-04: a walk-in on the resource's first free start still ahead today, to be paid later,
+ * so it leaves a Balance. Nothing when no start is left today.
+ */
+export async function payLaterWalkInToday(
+  request: APIRequestContext,
+  walkIn: { resourceId: number; phone: string; name: string },
+) {
+  const call = await asFrontDesk(request);
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: VENUE_TIME_ZONE });
+  const slots = await call<{ content: { startsAt: string }[] }>(
+    "GET",
+    `/v1/availability?date=${today}&resourceId=${walkIn.resourceId}&free=true&size=100`,
+  );
+  const start = slots.content.find((slot) => Date.parse(slot.startsAt) > Date.now());
+  if (!start) return undefined;
+  return call<{ id: number }>("POST", "/v1/bookings", {
+    resourceId: walkIn.resourceId,
+    startsAt: start.startsAt,
+    walkIn: { customerName: walkIn.name, customerPhone: walkIn.phone, payment: "PAY_LATER" },
+  });
+}

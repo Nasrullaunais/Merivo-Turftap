@@ -1,6 +1,6 @@
 import { ACTIONS, type Permission, STAFF_RESOURCES, type StaffResource } from "@turftap/contract";
 
-import type { StaffRole } from "./context";
+import type { Caller, StaffRole } from "./context";
 
 export { type Action, ACTIONS, type Permission } from "@turftap/contract";
 
@@ -27,6 +27,8 @@ export const ROLE_PERMISSIONS: Record<StaffRole, ReadonlySet<Permission>> = {
     ...all("membership-plans"),
     ...all("memberships"),
     ...all("check-ins"),
+    ...readOnly("history"),
+    ...readOnly("summaries"),
   ]),
   FRONT_DESK: new Set([
     ...readOnly("venues"),
@@ -58,3 +60,9 @@ export const ROLE_PERMISSIONS: Record<StaffRole, ReadonlySet<Permission>> = {
 
 export const isStaffResource = (name: string): name is StaffResource =>
   (STAFF_RESOURCES as readonly string[]).includes(name);
+
+/** Whether a signed-in caller holds a permission. Platform Admins hold every one. */
+export function hasPermission(caller: Caller, permission: Permission): boolean {
+  if (caller.actor === "platform_admin") return true;
+  return caller.actor === "staff" && !!caller.role && ROLE_PERMISSIONS[caller.role].has(permission);
+}

@@ -20,6 +20,8 @@ export const STAFF_RESOURCES = [
   "membership-plans",
   "memberships",
   "check-ins",
+  "history",
+  "summaries",
 ] as const;
 export type StaffResource = (typeof STAFF_RESOURCES)[number];
 

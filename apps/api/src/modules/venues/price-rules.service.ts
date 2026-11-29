@@ -9,6 +9,7 @@ import type { AuthContext } from "../../lib/auth/context";
 import { transaction } from "../../lib/db";
 import { httpErrors } from "../../lib/errors";
 import type { ListQuery } from "../../lib/resource";
+import * as historyService from "../history/history.service";
 import * as priceRulesRepository from "./price-rules.repository";
 import * as resourcesService from "./resources.service";
 import { venueErrors } from "./venues.errors";
@@ -50,13 +51,21 @@ export function create(auth: AuthContext, input: CreatePriceRule) {
     checkFitsInterval(input, resource.startIntervalMinutes);
     const clashing = await priceRulesRepository.findOverlap(auth.tenantId, input.resourceId, input);
     if (clashing) throw venueErrors.priceRuleClash(clashing);
-    return priceRulesRepository.insert(auth.tenantId, input);
+    const rule = await priceRulesRepository.insert(auth.tenantId, input);
+    await historyService.record(auth, {
+      action: "price-rule.created",
+      subject: rule,
+      venueId: resource.venueId,
+      changes: historyService.changesOf(null, rule),
+    });
+    return rule;
   });
 }
 
 export function update(auth: AuthContext, id: number, input: UpdatePriceRule) {
   return transaction(async () => {
-    const rule = await get(auth, id);
+    const rule = await priceRulesRepository.findById(auth.tenantId, id, auth.venueIds, "update");
+    if (!rule) throw venueErrors.priceRuleNotFound(id);
     const changed = { ...rule, ...input };
     if (changed.startTime >= changed.endTime)
       throw httpErrors.invalidRequest([{ field: "endTime", message: "Must end after it starts" }]);
@@ -69,15 +78,27 @@ export function update(auth: AuthContext, id: number, input: UpdatePriceRule) {
       id,
     );
     if (clashing) throw venueErrors.priceRuleClash(clashing);
-    const updated = await priceRulesRepository.update(auth.tenantId, id, auth.venueIds, changed);
-    if (!updated) throw venueErrors.priceRuleNotFound(id);
+    const updated = (await priceRulesRepository.update(auth.tenantId, id, auth.venueIds, changed))!;
+    await historyService.record(auth, {
+      action: "price-rule.updated",
+      subject: updated,
+      venueId: resource.venueId,
+      changes: historyService.changesOf(rule, updated),
+    });
     return updated;
   });
 }
 
 export function remove(auth: AuthContext, id: number) {
   return transaction(async () => {
-    if (!(await priceRulesRepository.remove(auth.tenantId, id, auth.venueIds)))
-      throw venueErrors.priceRuleNotFound(id);
+    const rule = await priceRulesRepository.remove(auth.tenantId, id, auth.venueIds);
+    if (!rule) throw venueErrors.priceRuleNotFound(id);
+    const resource = await resourcesService.get(auth, rule.resourceId);
+    await historyService.record(auth, {
+      action: "price-rule.deleted",
+      subject: rule,
+      venueId: resource.venueId,
+      changes: historyService.changesOf(rule, null),
+    });
   });
 }

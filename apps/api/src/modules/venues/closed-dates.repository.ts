@@ -13,11 +13,18 @@ const inVenues = (venueIds: number[] | undefined) =>
 const ownedBy = (tenantId: number, id: number, venueIds: number[] | undefined) =>
   and(eq(closedDates.tenantId, tenantId), eq(closedDates.id, id), inVenues(venueIds));
 
-export async function findById(tenantId: number, id: number, venueIds: number[] | undefined) {
-  const [closedDate] = await db()
+/** With `lock`, no other transaction can change the row until this one ends. */
+export async function findById(
+  tenantId: number,
+  id: number,
+  venueIds: number[] | undefined,
+  lock?: "update",
+) {
+  const query = db()
     .select()
     .from(closedDates)
     .where(ownedBy(tenantId, id, venueIds));
+  const [closedDate] = await (lock ? query.for(lock) : query);
   return closedDate;
 }
 
@@ -57,6 +64,21 @@ export async function exists(tenantId: number, venueId: number, date: string) {
   return count > 0;
 }
 
+export async function datesBetween(tenantId: number, venueId: number, from: string, to: string) {
+  const rows = await db()
+    .select({ date: closedDates.date })
+    .from(closedDates)
+    .where(
+      and(
+        eq(closedDates.tenantId, tenantId),
+        eq(closedDates.venueId, venueId),
+        gte(closedDates.date, from),
+        lte(closedDates.date, to),
+      ),
+    );
+  return rows.map((row) => row.date);
+}
+
 export async function insert(tenantId: number, values: CreateClosedDate) {
   const [closedDate] = await db()
     .insert(closedDates)
@@ -81,9 +103,9 @@ export async function update(
 
 /** Reopens the date. Nothing else refers to a Closed Date, so the row is deleted. */
 export async function remove(tenantId: number, id: number, venueIds: number[] | undefined) {
-  const removed = await db()
+  const [closedDate] = await db()
     .delete(closedDates)
     .where(ownedBy(tenantId, id, venueIds))
-    .returning({ id: closedDates.id });
-  return removed.length > 0;
+    .returning();
+  return closedDate;
 }

@@ -113,6 +113,7 @@ describe("BKG-09 repeat-series routes", () => {
     expect(made[0]).toMatchObject({
       endsAt: at(0, 20),
       status: "CONFIRMED",
+      channel: "CONSOLE",
       customerId: reply.body.data.customerId,
       repeatSeriesId: reply.body.data.id,
       price: { amount: 600_000, currency: "LKR" },

@@ -23,6 +23,8 @@ export const db = (): Db => currentTx.getStore()?.tx ?? rootDb;
 /** The open transaction's connection, for libraries that write their own SQL (pg-boss). */
 export const currentTxClient = (): Connection | undefined => currentTx.getStore()?.connection;
 
+export const inTransaction = (): boolean => currentTx.getStore() !== undefined;
+
 /** Runs `fn` once the open transaction commits, and never if it rolls back. With none open, now. */
 export function afterCommit(fn: () => void): void {
   const open = currentTx.getStore();
@@ -74,4 +76,4 @@ export async function transaction<T>(fn: () => Promise<T>): Promise<T> {
 export const closeDb = () => pool.end();
 
 export { translateDbError } from "./translate";
-export { pageOf, sortBy, type PageRequest } from "./paging";
+export { everyPage, pageOf, pageOfList, sortBy, type PageRequest } from "./paging";

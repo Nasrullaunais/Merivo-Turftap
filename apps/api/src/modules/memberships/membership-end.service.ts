@@ -2,7 +2,7 @@ import type { AuthContext } from "../../lib/auth/context";
 import { transaction } from "../../lib/db";
 import { addDays, describeDate, todayIn } from "../../lib/time";
 import { WHATSAPP_TEMPLATES } from "../../ports/messaging-channel";
-import * as eventsService from "../notifications/events.service";
+import * as historyService from "../history/history.service";
 import * as notificationsService from "../notifications/notifications.service";
 import * as usersService from "../platform/users.service";
 import * as venuesService from "../venues/venues.service";
@@ -28,7 +28,15 @@ export function endPast() {
     transaction(async () => {
       const today = todayIn(venue.timeZone);
       const ended = await membershipsRepository.endPast(auth.tenantId, venue.id, today);
-      for (const membership of ended) eventsService.publish(auth, "membership.changed", membership);
+      for (const membership of ended) {
+        // endPast only moves ACTIVE memberships to ENDED.
+        await historyService.record(auth, {
+          action: "membership.ended",
+          subject: membership,
+          venueId: membership.venueId,
+          changes: historyService.changesOf({ ...membership, status: "ACTIVE" }, membership),
+        });
+      }
     }),
   );
 }
@@ -47,6 +55,16 @@ export function remindEndingSoon() {
         MEMBERSHIP_REMINDER_DAYS,
       );
       for (const membership of endingSoon) {
+        // markEndingSoon only marks memberships that weren't reminded yet.
+        await historyService.record(auth, {
+          action: "membership.ending-reminder-sent",
+          subject: membership,
+          venueId: membership.venueId,
+          changes: historyService.changesOf(
+            { ...membership, endingReminderSentAt: null },
+            membership,
+          ),
+        });
         await notificationsService.notifyCustomer(auth, {
           customerId: membership.customerId,
           template: WHATSAPP_TEMPLATES.membershipEndingSoon,

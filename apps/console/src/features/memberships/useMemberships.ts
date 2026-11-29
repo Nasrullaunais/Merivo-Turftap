@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MAX_PAGE_SIZE } from "@turftap/contract";
+import type { Membership } from "@turftap/contract/client";
 import {
   createMembershipMutation,
+  getMembershipOptions,
   listMembershipPlansOptions,
   listMembershipsOptions,
   listMembershipsQueryKey,
@@ -13,6 +15,16 @@ export function useMemberships() {
   return useQuery({
     ...listMembershipsOptions({ query: { sort: "createdAt,desc", size: MAX_PAGE_SIZE } }),
     select: (reply) => ({ memberships: reply.data.content, total: reply.data.totalElements }),
+  });
+}
+
+/** One membership as it is now; the copy that was pressed shows at once while it loads. */
+export function useMembership(pressed: Membership | undefined) {
+  return useQuery({
+    ...getMembershipOptions({ path: { id: pressed?.id ?? 0 } }),
+    enabled: pressed !== undefined,
+    placeholderData: pressed && { status: 200, message: "success", data: pressed },
+    select: (reply) => reply.data,
   });
 }
 

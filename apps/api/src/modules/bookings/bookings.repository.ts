@@ -95,6 +95,25 @@ export async function setStatus(
   return booking && toBooking(booking);
 }
 
+/** The series' bookings that still hold slots and haven't started yet. */
+const upcomingInSeries = (tenantId: number, repeatSeriesId: number) =>
+  and(
+    eq(bookings.tenantId, tenantId),
+    eq(bookings.repeatSeriesId, repeatSeriesId),
+    inArray(bookings.status, HOLDING_STATUSES),
+    gt(bookings.startsAt, sql`now()`),
+  );
+
+/** Locks the bookings `cancelUpcomingInSeries` would cancel, and returns them as they are now. */
+export async function lockUpcomingInSeries(tenantId: number, repeatSeriesId: number) {
+  const rows = await db()
+    .select()
+    .from(bookings)
+    .where(upcomingInSeries(tenantId, repeatSeriesId))
+    .for("update");
+  return rows.map(toBooking);
+}
+
 /** BKG-09: cancels the series' bookings that still hold slots and haven't started yet. */
 export async function cancelUpcomingInSeries(
   tenantId: number,
@@ -104,14 +123,7 @@ export async function cancelUpcomingInSeries(
   const rows = await db()
     .update(bookings)
     .set({ status: "CANCELLED", cancelReason })
-    .where(
-      and(
-        eq(bookings.tenantId, tenantId),
-        eq(bookings.repeatSeriesId, repeatSeriesId),
-        inArray(bookings.status, HOLDING_STATUSES),
-        gt(bookings.startsAt, sql`now()`),
-      ),
-    )
+    .where(upcomingInSeries(tenantId, repeatSeriesId))
     .returning();
   return rows.map(toBooking).toSorted((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
 }
@@ -205,4 +217,60 @@ export async function countStartingBetweenAcrossTenants(from: Date, to: Date) {
     )
     .groupBy(bookings.tenantId);
   return new Map(rows.map((row) => [row.tenantId, row.count]));
+}
+
+/** SUM-02: bookings per resource, status and venue-local day they start on (D-77). */
+export function countPerDay(
+  tenantId: number,
+  venueId: number,
+  timeZone: string,
+  window: { startsAt: Date; endsAt: Date },
+) {
+  const day = sql<string>`to_char(${bookings.startsAt} at time zone ${timeZone}, 'YYYY-MM-DD')`;
+  return (
+    db()
+      .select({
+        date: day,
+        resourceId: bookings.resourceId,
+        status: bookings.status,
+        channel: bookings.channel,
+        count: sql<string>`count(*)`.mapWith(Number),
+      })
+      .from(bookings)
+      .where(
+        and(
+          eq(bookings.tenantId, tenantId),
+          eq(bookings.venueId, venueId),
+          gte(bookings.startsAt, window.startsAt),
+          lt(bookings.startsAt, window.endsAt),
+        ),
+      )
+      // By position: the time zone goes in again as a new parameter, so Postgres can't match the day.
+      .groupBy(sql`1`, bookings.resourceId, bookings.status, bookings.channel)
+  );
+}
+
+/** SUM-02: every booking at the venue that holds time inside the window. */
+export function listHoldingAtVenue(
+  tenantId: number,
+  venueId: number,
+  window: { startsAt: Date; endsAt: Date },
+) {
+  return db()
+    .select({
+      resourceId: bookings.resourceId,
+      startsAt: bookings.startsAt,
+      endsAt: bookings.endsAt,
+    })
+    .from(bookings)
+    .where(
+      and(
+        eq(bookings.tenantId, tenantId),
+        eq(bookings.venueId, venueId),
+        inArray(bookings.status, HOLDING_STATUSES),
+        lt(bookings.startsAt, window.endsAt),
+        gt(bookings.endsAt, window.startsAt),
+      ),
+    )
+    .orderBy(bookings.startsAt);
 }

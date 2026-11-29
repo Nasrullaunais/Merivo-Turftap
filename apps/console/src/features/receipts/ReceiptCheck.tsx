@@ -28,13 +28,14 @@ import { Collapse } from "../../components/Collapse";
 import type { Tone } from "../../components/look";
 import { LoadingButton } from "../../components/LoadingButton";
 import { MEMBERSHIP_ICONS, MEMBERSHIP_TONES } from "../../components/membershipLook";
+import { RecordHistory } from "../../components/RecordHistory";
 import { TYPE_ICONS } from "../../components/resourceLook";
 import { StatePill } from "../../components/StatePill";
 import { TopicTile } from "../../components/TopicTile";
 import bookings from "../../i18n/en/bookings";
 import memberships from "../../i18n/en/memberships";
 import m from "../../i18n/en/receipts";
-import { usePaidMembership, useReceiptBooking } from "./useReceiptChecks";
+import { usePaidMembership, useReceiptBooking, useVenueTimeZones } from "./useReceiptChecks";
 
 type Decision = "ACCEPTED" | "REJECTED";
 
@@ -49,6 +50,7 @@ type Props = {
 /** PAY-03 to PAY-06: one receipt beside what the AI read from it, and the decision. */
 export function ReceiptCheck({ payment, onDecide, deciding, onOpenBooking }: Props) {
   const reading = payment.receiptReading;
+  const timeZone = useVenueTimeZones([payment.venueId]).get(payment.venueId);
   return (
     <div className="@container">
       <article aria-label={m.receipt} className="grid animate-tt-from-next gap-4">
@@ -69,6 +71,9 @@ export function ReceiptCheck({ payment, onDecide, deciding, onOpenBooking }: Pro
             {onDecide && <Decide onDecide={onDecide} deciding={deciding} />}
           </div>
         </div>
+        {timeZone && (
+          <RecordHistory record={{ type: "payment", id: payment.id }} timeZone={timeZone} />
+        )}
       </article>
     </div>
   );

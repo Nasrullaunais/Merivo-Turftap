@@ -6,6 +6,7 @@ import {
 } from "./modules/bookings/bookings.routes";
 import { customersResource } from "./modules/customers/customers.routes";
 import { filesResource } from "./modules/files/files.routes";
+import { historyResource } from "./modules/history/history.routes";
 import {
   checkInsResource,
   membershipPlansResource,
@@ -19,6 +20,7 @@ import {
   whatsappNumbersResource,
 } from "./modules/platform/platform.routes";
 import { staffResource } from "./modules/staff/staff.routes";
+import { summariesResource } from "./modules/summaries/summaries.routes";
 import {
   blockedTimesResource,
   closedDatesResource,
@@ -49,4 +51,6 @@ export const RESOURCES: Resource[] = [
   membershipsResource,
   checkInsResource,
   eventsResource,
+  historyResource,
+  summariesResource,
 ];

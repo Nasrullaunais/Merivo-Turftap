@@ -44,6 +44,7 @@ Each booking shows **paid** (its `ACCEPTED` payments added up, refunds included)
 - Rules that compare with what was paid (cash up to the balance, refunds up to what was paid) lock the booking first with `bookingsService.get(auth, id, "update")`, so two payments saved together can't both fit.
 - Each payment keeps its booking's `venueId`, so staff limited to some venues are filtered in the SQL, the same way as bookings.
 - A walk-in paid in cash (`BKG-04`) gets its `CASH` payment for the full price in the same transaction that saves the booking. Staff send `walkIn` in `POST /v1/bookings`; customers and the Assistant never do.
+- Each booking and membership records its **Channel** (`SUM-05`), set by the service from the caller with `channelOf(auth)`: a customer is `PORTAL`, the Assistant `ASSISTANT`, staff (and Platform Admins) `CONSOLE`. A Walk-in Booking is a booking whose Channel is `CONSOLE`; Repeat Series bookings are too. The list is `CHANNELS` in the contract: a new Channel is a value there, the migration `bun run db:generate` writes for it, and its icon and name in the console's `channelLook.ts`.
 - A Repeat Series (`BKG-09`) creates all its bookings `CONFIRMED` in one transaction, with nothing due now, like a walk-in paid later. Each booking has the series' `repeatSeriesId`. The series keeps a copy of the venue's series payment days and Advance, for asking for each payment later (T47). Cancelling the series cancels its bookings that haven't started; the customer gets one `series_cancelled` message.
 - Refunds are for Owners and Managers only. Front Desk holds `payments:create` for cash, so the service refuses their refunds with 403 (`tt_pay_007`).
 
@@ -72,6 +73,7 @@ A **Receipt Check** (`PAY-04`, `PAY-05`) is staff PATCHing a `PENDING_CHECK` pay
 - Rejected while the customer already has another booking waiting for payment (D-07 allows one): the booking is cancelled instead, with the reason as its `cancelReason`, and the customer gets `booking_cancelled`.
 - A booking cancelled before the check stays cancelled. Only the payment changes and no message is sent; an accepted transfer counts as paid, so it can be refunded.
 - The payment's status change is one conditional UPDATE, so of two staff checking at once, the second gets 409 (`tt_sts_002`).
+- The check sets `decidedAt` and `decidedBy` (who checked). Cash and refunds get them when recorded. Summaries count money on `decidedAt` (`SUM-01`, D-69). Payments from before these columns existed have them empty, so they're left out of Summaries.
 - The booking calls live in `bookingsService.receiptAccepted` and `receiptRejected`; memberships have their own pair in `membershipsService`, picked by what the payment points at.
 
 ## Memberships

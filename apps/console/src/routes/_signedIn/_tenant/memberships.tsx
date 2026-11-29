@@ -11,6 +11,7 @@ import { SkeletonCards } from "../../../components/SkeletonRows";
 import { SummaryTiles } from "../../../components/SummaryTiles";
 import { canOpen } from "../../../config/routePermissions";
 import { CARD_MIN, MembershipCards } from "../../../features/memberships/MembershipCards";
+import { MembershipDetails } from "../../../features/memberships/MembershipDetails";
 import { SellMembershipForm } from "../../../features/memberships/SellMembershipForm";
 import {
   useMemberships,
@@ -73,6 +74,8 @@ function MembershipsPage() {
   const [shown, setShown] = useState<Shown>();
   const [search, setSearch] = useState("");
   const [isSelling, setSelling] = useState(false);
+  const [opened, setOpened] = useState<Membership>();
+  const [isOpen, setOpen] = useState(false);
   const [now] = useState(() => new Date());
 
   const venueMap = useMemo(() => new Map(venues?.map((venue) => [venue.id, venue])), [venues]);
@@ -87,6 +90,13 @@ function MembershipsPage() {
   const countOf = (which?: Shown) => data && all.filter(inState(which)).length;
   const listed = all.filter(inState(shown)).filter(matches(search)).sort(byWhatNeedsAHand);
   const toCheck = all.filter((membership) => membership.status === "AWAITING_CHECK").length;
+  // The window keeps the last membership it showed while it fades out, and follows live changes.
+  const openedNow = opened && (all.find((one) => one.id === opened.id) ?? opened);
+  const openedVenue = openedNow && venueMap.get(openedNow.venueId);
+  const open = (membership: Membership) => {
+    setOpened(membership);
+    setOpen(true);
+  };
 
   const onSold = () => {
     setSelling(false);
@@ -175,6 +185,7 @@ function MembershipsPage() {
           venues={venueMap}
           todayAt={todayAt}
           isFiltered={shown !== undefined || search.trim() !== ""}
+          onOpen={open}
           empty={
             places?.length === 0 ? (
               <EmptyState
@@ -206,6 +217,24 @@ function MembershipsPage() {
             )
           }
         />
+      )}
+      {openedNow && openedVenue && (
+        <FormModal
+          isOpen={isOpen}
+          onOpenChange={setOpen}
+          hue="membership"
+          icon={BadgeCheck}
+          title={openedNow.customerName}
+          size="lg"
+        >
+          <MembershipDetails
+            membership={openedNow}
+            venueName={venueMap.size > 1 ? openedVenue.name : undefined}
+            timeZone={openedVenue.timeZone}
+            today={todayAt(openedNow.venueId)}
+            canTakeCash={can(tenant, "payments:create")}
+          />
+        </FormModal>
       )}
       {canSell && places && places.length > 0 && (
         <FormModal

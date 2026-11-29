@@ -1,7 +1,7 @@
 import type { Money } from "@turftap/contract";
 
 import type { AuthContext } from "../../lib/auth/context";
-import * as eventsService from "../notifications/events.service";
+import * as historyService from "../history/history.service";
 import * as paymentsRepository from "./payments.repository";
 
 /**
@@ -38,6 +38,13 @@ export async function recordWalkInCash(
     currency: sale.price.currency,
     note: null,
     createdBy: auth.userId ?? null,
+    decidedAt: new Date(),
+    decidedBy: auth.userId ?? null,
   });
-  eventsService.publish(auth, "payment.changed", payment);
+  await historyService.record(auth, {
+    action: "payment.cash-recorded",
+    subject: payment,
+    venueId: payment.venueId,
+    changes: historyService.changesOf(null, payment),
+  });
 }

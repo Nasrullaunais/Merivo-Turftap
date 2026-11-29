@@ -1,5 +1,5 @@
 import type { PaymentFilters, PaymentStatus, ReceiptReading } from "@turftap/contract";
-import { aliasedTable, and, asc, eq, inArray, lt, type SQL, sql } from "drizzle-orm";
+import { aliasedTable, and, asc, eq, gte, inArray, lt, or, type SQL, sql } from "drizzle-orm";
 
 import { db, pageOf, type PageRequest, sortBy } from "../../lib/db";
 import {
@@ -28,11 +28,18 @@ export async function insert(tenantId: number, values: NewPayment) {
   return toPayment(payment!);
 }
 
-export async function findById(tenantId: number, id: number, venueIds: number[] | undefined) {
-  const [payment] = await db()
+/** With `lock`, no other transaction can change the row until this one ends. */
+export async function findById(
+  tenantId: number,
+  id: number,
+  venueIds: number[] | undefined,
+  lock?: "update",
+) {
+  const query = db()
     .select()
     .from(payments)
     .where(and(eq(payments.tenantId, tenantId), eq(payments.id, id), inVenues(venueIds)));
+  const [payment] = await (lock ? query.for(lock) : query);
   return payment && toPayment(payment);
 }
 
@@ -69,7 +76,7 @@ export async function setStatus(
   id: number,
   from: PaymentStatus,
   to: PaymentStatus,
-  changes: Pick<NewPayment, "rejectReason"> = {},
+  changes: Pick<NewPayment, "rejectReason" | "decidedAt" | "decidedBy"> = {},
 ) {
   const [payment] = await db()
     .update(payments)
@@ -101,11 +108,14 @@ export async function paidBy(
 }
 
 /** Saves a payment's Receipt Reading once; a second save for the same payment changes nothing. */
+/** Returns nothing if the payment already has a reading. */
 export async function insertReading(tenantId: number, values: NewReceiptReading) {
-  await db()
+  const [reading] = await db()
     .insert(receiptReadings)
     .values({ ...values, tenantId })
-    .onConflictDoNothing();
+    .onConflictDoNothing()
+    .returning();
+  return reading;
 }
 
 export async function hasReading(tenantId: number, paymentId: number) {
@@ -201,4 +211,61 @@ export async function readingsOf(
       },
     ]),
   );
+}
+
+type Window = { startsAt: Date; endsAt: Date };
+const localDay = (instant: typeof payments.decidedAt, timeZone: string) =>
+  sql<string>`to_char(${instant} at time zone ${timeZone}, 'YYYY-MM-DD')`;
+
+/** SUM-01: accepted money per venue-local day it was decided, kind and currency. */
+export function takenPerDay(tenantId: number, venueId: number, timeZone: string, window: Window) {
+  const day = localDay(payments.decidedAt, timeZone);
+  return (
+    db()
+      .select({
+        date: day,
+        kind: payments.kind,
+        currency: payments.currency,
+        cents: sql<string>`sum(${payments.amount})`.mapWith(Number),
+      })
+      .from(payments)
+      .where(
+        and(
+          eq(payments.tenantId, tenantId),
+          eq(payments.venueId, venueId),
+          eq(payments.status, "ACCEPTED"),
+          gte(payments.decidedAt, window.startsAt),
+          lt(payments.decidedAt, window.endsAt),
+        ),
+      )
+      // By position: the time zone goes in again as a new parameter, so Postgres can't match the day.
+      .groupBy(sql`1`, payments.kind, payments.currency)
+  );
+}
+
+/** SUM-04: transfers sent before the window ends and still waiting, or decided during it. */
+export function transfersDuring(
+  tenantId: number,
+  venueId: number,
+  timeZone: string,
+  window: Window,
+) {
+  return db()
+    .select({
+      status: payments.status,
+      createdAt: payments.createdAt,
+      decidedAt: payments.decidedAt,
+      decidedOn: localDay(payments.decidedAt, timeZone),
+      decidedBy: payments.decidedBy,
+    })
+    .from(payments)
+    .where(
+      and(
+        eq(payments.tenantId, tenantId),
+        eq(payments.venueId, venueId),
+        eq(payments.kind, "TRANSFER"),
+        lt(payments.createdAt, window.endsAt),
+        or(eq(payments.status, "PENDING_CHECK"), gte(payments.decidedAt, window.startsAt)),
+      ),
+    );
 }

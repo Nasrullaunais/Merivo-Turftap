@@ -24,6 +24,8 @@ TurfTap lets sports and fitness venues in Sri Lanka take bookings and sell gym m
 | Customer Portal | [customer-portal.md](customer-portal.md) |
 | Assistant | [assistant.md](assistant.md) |
 | Platform admin | [platform-admin.md](platform-admin.md) |
+| History and summaries | [history-and-summaries.md](history-and-summaries.md) |
+| Today, the Staff Console's first page | [today.md](today.md) |
 
 ## Later, not in v1
 

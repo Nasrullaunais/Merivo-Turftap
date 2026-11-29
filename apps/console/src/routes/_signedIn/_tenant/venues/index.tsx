@@ -13,7 +13,12 @@ import m from "../../../../i18n/en/venues";
 import { PageLayout } from "../../../../layout/PageLayout";
 import { can } from "../../../../lib/tenant/activeTenant";
 
+/** `add=venue` opens the add form on arrival, as Today's Get set up does. */
+type Search = { add?: "venue" };
+
 export const Route = createFileRoute("/_signedIn/_tenant/venues/")({
+  validateSearch: (search: Record<string, unknown>): Search =>
+    search.add === "venue" ? { add: "venue" } : {},
   beforeLoad: ({ context }) => {
     if (!canOpen(context.tenant, "/venues")) throw redirect({ to: "/" });
   },
@@ -23,7 +28,13 @@ export const Route = createFileRoute("/_signedIn/_tenant/venues/")({
 function VenuesPage() {
   const { tenant } = Route.useRouteContext();
   const canAdd = can(tenant, "venues:create");
-  const [isAdding, setAdding] = useState(false);
+  const { add } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const [isAdding, setAdding] = useState(add === "venue");
+  const showAdding = (isOpen: boolean) => {
+    setAdding(isOpen);
+    if (!isOpen && add) void navigate({ search: {}, replace: true });
+  };
 
   return (
     <PageLayout
@@ -44,13 +55,13 @@ function VenuesPage() {
       {canAdd && (
         <FormModal
           isOpen={isAdding}
-          onOpenChange={setAdding}
+          onOpenChange={showAdding}
           hue="place"
           icon={MapPin}
           title={m.addTitle}
           size="lg"
         >
-          <AddVenueForm onAdded={() => setAdding(false)} />
+          <AddVenueForm onAdded={() => showAdding(false)} />
         </FormModal>
       )}
     </PageLayout>

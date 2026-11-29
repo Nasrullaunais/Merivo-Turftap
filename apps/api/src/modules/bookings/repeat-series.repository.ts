@@ -23,11 +23,18 @@ export async function insert(tenantId: number, values: NewRepeatSeries) {
   return toRepeatSeries(series!);
 }
 
-export async function findById(tenantId: number, id: number, venueIds: number[] | undefined) {
-  const [series] = await db()
+/** With `lock`, no other transaction can change the row until this one ends. */
+export async function findById(
+  tenantId: number,
+  id: number,
+  venueIds: number[] | undefined,
+  lock?: "update",
+) {
+  const query = db()
     .select()
     .from(repeatSeries)
     .where(and(ownedBy(tenantId, venueIds), eq(repeatSeries.id, id)));
+  const [series] = await (lock ? query.for(lock) : query);
   return series && toRepeatSeries(series);
 }
 

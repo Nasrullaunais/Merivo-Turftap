@@ -197,7 +197,7 @@ export type Booking = {
     startsAt: string;
     endsAt: string;
     status: 'AWAITING_PAYMENT' | 'AWAITING_CHECK' | 'CONFIRMED' | 'EXPIRED' | 'CANCELLED';
-    source: 'ONLINE' | 'WALK_IN';
+    channel: 'PORTAL' | 'ASSISTANT' | 'CONSOLE';
     price: Money;
     amountDue: Money;
     paid: Money;
@@ -296,6 +296,24 @@ export type UploadFile = {
     purpose: FilePurpose;
 };
 
+export type HistoryEntry = {
+    id: number;
+    subjectType: 'booking' | 'repeat-series' | 'payment' | 'membership' | 'check-in' | 'customer' | 'venue' | 'resource' | 'price-rule' | 'closed-date' | 'blocked-time' | 'photo' | 'membership-plan' | 'staff' | 'tenant' | 'whatsapp-number';
+    subjectId: number;
+    venueId: number | null;
+    action: 'booking.created' | 'booking.receipt-sent' | 'booking.confirmed' | 'booking.reopened' | 'booking.cancelled' | 'booking.expired' | 'repeat-series.created' | 'repeat-series.cancelled' | 'payment.receipt-sent' | 'payment.receipt-read' | 'payment.cash-recorded' | 'payment.refund-recorded' | 'payment.accepted' | 'payment.rejected' | 'membership.created' | 'membership.receipt-sent' | 'membership.activated' | 'membership.reopened' | 'membership.cancelled' | 'membership.expired' | 'membership.ended' | 'membership.ending-reminder-sent' | 'check-in.created' | 'check-in.undone' | 'customer.created' | 'customer.updated' | 'venue.created' | 'venue.updated' | 'venue.deleted' | 'resource.created' | 'resource.updated' | 'resource.deleted' | 'price-rule.created' | 'price-rule.updated' | 'price-rule.deleted' | 'closed-date.created' | 'closed-date.updated' | 'closed-date.deleted' | 'blocked-time.created' | 'blocked-time.updated' | 'blocked-time.deleted' | 'photo.created' | 'photo.moved' | 'photo.deleted' | 'membership-plan.created' | 'membership-plan.updated' | 'membership-plan.deleted' | 'staff.created' | 'staff.updated' | 'staff.deleted' | 'tenant.created' | 'tenant.turned-off' | 'tenant.turned-on' | 'whatsapp-number.linked' | 'whatsapp-number.unlinked';
+    changes: {
+        [key: string]: [
+            unknown,
+            unknown
+        ] | 'changed';
+    };
+    reason: string | null;
+    actorType: 'staff' | 'customer' | 'assistant' | 'system' | 'platform_admin' | 'provider';
+    actorName: string | null;
+    createdAt: string;
+};
+
 export const Permission = {
     STAFF_READ: 'staff:read',
     STAFF_CREATE: 'staff:create',
@@ -356,7 +374,15 @@ export const Permission = {
     CHECK_INS_READ: 'check-ins:read',
     CHECK_INS_CREATE: 'check-ins:create',
     CHECK_INS_UPDATE: 'check-ins:update',
-    CHECK_INS_DELETE: 'check-ins:delete'
+    CHECK_INS_DELETE: 'check-ins:delete',
+    HISTORY_READ: 'history:read',
+    HISTORY_CREATE: 'history:create',
+    HISTORY_UPDATE: 'history:update',
+    HISTORY_DELETE: 'history:delete',
+    SUMMARIES_READ: 'summaries:read',
+    SUMMARIES_CREATE: 'summaries:create',
+    SUMMARIES_UPDATE: 'summaries:update',
+    SUMMARIES_DELETE: 'summaries:delete'
 } as const;
 
 export type Permission = typeof Permission[keyof typeof Permission];
@@ -371,6 +397,7 @@ export type StaffRole = typeof StaffRole[keyof typeof StaffRole];
 
 export type Staff = {
     id: number;
+    userId: number;
     phone: string;
     name: string | null;
     role: StaffRole;
@@ -452,6 +479,7 @@ export type Membership = {
     startsOn: string;
     endsOn: string;
     status: 'AWAITING_PAYMENT' | 'AWAITING_CHECK' | 'ACTIVE' | 'EXPIRED' | 'CANCELLED' | 'ENDED';
+    channel: 'PORTAL' | 'ASSISTANT' | 'CONSOLE';
     price: Money;
     amountDue: Money;
     paid: Money;
@@ -503,6 +531,8 @@ export type Payment = {
     receiptUrl: string | null;
     receiptReading: ReceiptReading | null;
     createdBy: number | null;
+    decidedAt: string | null;
+    decidedBy: number | null;
     createdAt: string;
     updatedAt: string;
 };
@@ -611,6 +641,58 @@ export type UpdateRepeatSeries = {
     status: 'ACTIVE' | 'CANCELLED';
     cancelReason?: string;
 };
+
+export type MoneyTakenSummary = {
+    measure: 'moneyTaken';
+    period?: string;
+    venueId?: number;
+    kind?: 'TRANSFER' | 'CASH' | 'REFUND';
+    amount: Money;
+};
+
+export type BookingsSummary = {
+    measure: 'bookings';
+    period?: string;
+    venueId?: number;
+    status?: 'AWAITING_PAYMENT' | 'AWAITING_CHECK' | 'CONFIRMED' | 'EXPIRED' | 'CANCELLED';
+    resourceId?: number;
+    channel?: 'PORTAL' | 'ASSISTANT' | 'CONSOLE';
+    count: number;
+};
+
+export type FillSummary = {
+    measure: 'fill';
+    period?: string;
+    venueId?: number;
+    resourceId?: number;
+    sellableMinutes: number;
+    heldMinutes: number;
+};
+
+export type MembershipsSummary = {
+    measure: 'memberships';
+    period?: string;
+    venueId?: number;
+    planId?: number;
+    channel?: 'PORTAL' | 'ASSISTANT' | 'CONSOLE';
+    active: number;
+    endingSoon: number;
+    started: number;
+    renewed: number;
+};
+
+export type ReceiptChecksSummary = {
+    measure: 'receiptChecks';
+    period?: string;
+    venueId?: number;
+    userId?: number;
+    checked: number;
+    rejected: number;
+    averageWaitMinutes: number | null;
+    waiting: number | null;
+};
+
+export type Summary = MoneyTakenSummary | BookingsSummary | FillSummary | MembershipsSummary | ReceiptChecksSummary;
 
 export type Tenant = {
     slug: string;
@@ -2931,3 +3013,93 @@ export type ListEventsResponses = {
 };
 
 export type ListEventsResponse = ListEventsResponses[keyof ListEventsResponses];
+
+export type ListHistoryData = {
+    body?: never;
+    path?: never;
+    query?: {
+        page?: number;
+        size?: number;
+        sort?: 'createdAt,asc' | 'createdAt,desc';
+        subjectType?: 'booking' | 'repeat-series' | 'payment' | 'membership' | 'check-in' | 'customer' | 'venue' | 'resource' | 'price-rule' | 'closed-date' | 'blocked-time' | 'photo' | 'membership-plan' | 'staff' | 'tenant' | 'whatsapp-number';
+        subjectId?: number;
+        venueId?: number;
+        userId?: number;
+        action?: 'booking.created' | 'booking.receipt-sent' | 'booking.confirmed' | 'booking.reopened' | 'booking.cancelled' | 'booking.expired' | 'repeat-series.created' | 'repeat-series.cancelled' | 'payment.receipt-sent' | 'payment.receipt-read' | 'payment.cash-recorded' | 'payment.refund-recorded' | 'payment.accepted' | 'payment.rejected' | 'membership.created' | 'membership.receipt-sent' | 'membership.activated' | 'membership.reopened' | 'membership.cancelled' | 'membership.expired' | 'membership.ended' | 'membership.ending-reminder-sent' | 'check-in.created' | 'check-in.undone' | 'customer.created' | 'customer.updated' | 'venue.created' | 'venue.updated' | 'venue.deleted' | 'resource.created' | 'resource.updated' | 'resource.deleted' | 'price-rule.created' | 'price-rule.updated' | 'price-rule.deleted' | 'closed-date.created' | 'closed-date.updated' | 'closed-date.deleted' | 'blocked-time.created' | 'blocked-time.updated' | 'blocked-time.deleted' | 'photo.created' | 'photo.moved' | 'photo.deleted' | 'membership-plan.created' | 'membership-plan.updated' | 'membership-plan.deleted' | 'staff.created' | 'staff.updated' | 'staff.deleted' | 'tenant.created' | 'tenant.turned-off' | 'tenant.turned-on' | 'whatsapp-number.linked' | 'whatsapp-number.unlinked';
+        from?: string;
+        to?: string;
+    };
+    url: '/v1/history';
+};
+
+export type ListHistoryErrors = {
+    /**
+     * Error
+     */
+    default: ErrorReply;
+};
+
+export type ListHistoryError = ListHistoryErrors[keyof ListHistoryErrors];
+
+export type ListHistoryResponses = {
+    /**
+     * One page
+     */
+    200: {
+        status: number;
+        message: string;
+        data: {
+            content: Array<HistoryEntry>;
+            page: number;
+            size: number;
+            totalElements: number;
+            totalPages: number;
+        };
+    };
+};
+
+export type ListHistoryResponse = ListHistoryResponses[keyof ListHistoryResponses];
+
+export type ListSummariesData = {
+    body?: never;
+    path?: never;
+    query: {
+        page?: number;
+        size?: number;
+        sort?: 'period,asc' | 'period,desc';
+        measures: string;
+        groupBy?: string;
+        from: string;
+        to: string;
+        venueId?: number;
+    };
+    url: '/v1/summaries';
+};
+
+export type ListSummariesErrors = {
+    /**
+     * Error
+     */
+    default: ErrorReply;
+};
+
+export type ListSummariesError = ListSummariesErrors[keyof ListSummariesErrors];
+
+export type ListSummariesResponses = {
+    /**
+     * One page
+     */
+    200: {
+        status: number;
+        message: string;
+        data: {
+            content: Array<Summary>;
+            page: number;
+            size: number;
+            totalElements: number;
+            totalPages: number;
+        };
+    };
+};
+
+export type ListSummariesResponse = ListSummariesResponses[keyof ListSummariesResponses];

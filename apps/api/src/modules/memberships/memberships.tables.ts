@@ -15,6 +15,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { idColumn, priceColumns, timestampColumns } from "../../lib/db/columns";
+import { channel } from "../bookings/bookings.tables";
 import { customers } from "../customers/customers.tables";
 import { tenantIdColumn, users } from "../platform/platform.tables";
 import { venues } from "../venues/venues.tables";
@@ -68,6 +69,7 @@ export const memberships = pgTable(
     startsOn: date("starts_on", { mode: "string" }).notNull(),
     endsOn: date("ends_on", { mode: "string" }).notNull(),
     status: membershipStatus("status").notNull(),
+    channel: channel("channel").notNull(),
     ...priceColumns(),
     /** Cents to pay online when buying, in the price's currency. */
     amountDue: bigint("amount_due", { mode: "number" }).notNull(),

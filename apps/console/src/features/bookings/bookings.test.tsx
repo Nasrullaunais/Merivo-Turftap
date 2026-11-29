@@ -54,6 +54,34 @@ const court = {
 };
 
 /** Nimal booked 19:00–20:00 online and paid the 2,250 Advance by transfer; 2,250 is still to pay. */
+// The receipt was sent at 23:55 on 24 Dec and accepted at 00:10 on 25 Dec, on Colombo's clock.
+const nimalsHistory = [
+  {
+    id: 2,
+    subjectType: "booking",
+    subjectId: 21,
+    venueId: 3,
+    action: "booking.confirmed",
+    changes: { status: ["AWAITING_CHECK", "CONFIRMED"] },
+    reason: null,
+    actorType: "staff",
+    actorName: "Dilani",
+    createdAt: "2026-12-24T18:40:00.000Z",
+  },
+  {
+    id: 1,
+    subjectType: "booking",
+    subjectId: 21,
+    venueId: 3,
+    action: "booking.receipt-sent",
+    changes: { status: ["AWAITING_PAYMENT", "AWAITING_CHECK"] },
+    reason: null,
+    actorType: "customer",
+    actorName: "Nimal Perera",
+    createdAt: "2026-12-24T18:25:00.000Z",
+  },
+];
+
 const nimalsBooking: Booking = {
   id: 21,
   venueId: 3,
@@ -65,7 +93,7 @@ const nimalsBooking: Booking = {
   startsAt: "2026-12-25T13:30:00.000Z",
   endsAt: "2026-12-25T14:30:00.000Z",
   status: "CONFIRMED",
-  source: "ONLINE",
+  channel: "PORTAL",
   price: lkr(4_500),
   amountDue: lkr(2_250),
   paid: lkr(2_250),
@@ -89,6 +117,8 @@ const transfer: Payment = {
   receiptUrl: null,
   receiptReading: null,
   createdBy: null,
+  decidedAt: times.updatedAt,
+  decidedBy: 5,
   ...times,
 };
 
@@ -194,6 +224,11 @@ function mockBookingApi(
     "GET /v1/blocked-times": page([]),
     "GET /v1/closed-dates": page([]),
     "GET /v1/events": () => new Response(new ReadableStream(), { status: 200 }),
+    "GET /v1/history": (request: Request) => {
+      const query = new URL(request.url).searchParams;
+      const isNimals = query.get("subjectType") === "booking" && query.get("subjectId") === "21";
+      return ok(page(isNimals ? nimalsHistory : []));
+    },
     "GET /v1/bookings": () => {
       calendarFetches++;
       return ok(page(booking.status === "CANCELLED" ? [] : [booking]));
@@ -294,7 +329,7 @@ afterEach(() => {
 });
 
 describe("BKG-07, PAY-08, BKG-08 booking details", () => {
-  it("details_showWhoWhenMoneyAndPayments", async () => {
+  it("details_showWhoWhenWhereFromMoneyAndPayments", async () => {
     mockBookingApi("FRONT_DESK");
     const details = await openNimalsBooking();
 
@@ -302,6 +337,7 @@ describe("BKG-07, PAY-08, BKG-08 booking details", () => {
     expect(details.getByText("Fri 25 Dec, 19:00–20:00")).toBeInTheDocument();
     expect(details.getByText("Confirmed")).toBeInTheDocument();
     expect(details.getByText("+94770001111")).toBeInTheDocument();
+    expect(details.getByText("Customer Portal")).toBeInTheDocument();
     expect(amountOf(details, "Price")).toHaveTextContent("LKR 4,500");
     expect(amountOf(details, "Paid")).toHaveTextContent("LKR 2,250");
     expect(amountOf(details, "Balance")).toHaveTextContent("LKR 2,250");
@@ -544,5 +580,26 @@ describe("PAY-04, PAY-05 a booking's receipts from the calendar", () => {
     expect(await check.findByRole("alert")).toHaveTextContent("changed by someone else");
     expect(await check.findByText("Accepted")).toBeInTheDocument();
     await waitFor(() => expect(check.queryByRole("button", { name: "Accept" })).toBeNull());
+  });
+});
+
+describe("HIS-02 a booking's History", () => {
+  it("history_foldsOpenToShowWhoDidWhatNewestFirst", async () => {
+    mockBookingApi("FRONT_DESK");
+    const details = await openNimalsBooking();
+    const fold = details.getByRole("button", { name: /^History/ });
+    expect(fold).toHaveAttribute("aria-expanded", "false");
+    await waitFor(() => expect(fold).toHaveTextContent("History2"));
+
+    fireEvent.click(fold);
+
+    const list = within(await details.findByRole("group", { name: "History" }));
+    const entries = list.getAllByRole("listitem");
+    expect(entries.map((entry) => entry.textContent)).toEqual([
+      "Booking confirmed 00:10by Dilani",
+      "Receipt sent 23:55by Nimal Perera",
+    ]);
+    expect(list.getByText("Today")).toBeInTheDocument();
+    expect(list.getByText("Yesterday")).toBeInTheDocument();
   });
 });
