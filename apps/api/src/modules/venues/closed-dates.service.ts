@@ -5,6 +5,7 @@ import { transaction } from "../../lib/db";
 import { httpErrors } from "../../lib/errors";
 import type { ListQuery } from "../../lib/resource";
 import { todayIn } from "../../lib/time";
+import * as historyService from "../history/history.service";
 import * as closedDatesRepository from "./closed-dates.repository";
 import { venueErrors } from "./venues.errors";
 import * as venuesService from "./venues.service";
@@ -39,24 +40,48 @@ export async function isClosed(auth: AuthContext, venueId: number, date: string)
 export function create(auth: AuthContext, input: CreateClosedDate) {
   return transaction(async () => {
     await checkNotPast(auth, input.venueId, input.date);
-    return closedDatesRepository.insert(auth.tenantId, input);
+    const closedDate = await closedDatesRepository.insert(auth.tenantId, input);
+    await historyService.record(auth, {
+      action: "closed-date.created",
+      subject: closedDate,
+      venueId: closedDate.venueId,
+      changes: historyService.changesOf(null, closedDate),
+    });
+    return closedDate;
   });
 }
 
 export function update(auth: AuthContext, id: number, input: UpdateClosedDate) {
   if (Object.keys(input).length === 0) return get(auth, id);
   return transaction(async () => {
-    const closedDate = await get(auth, id);
+    const closedDate = await closedDatesRepository.findById(
+      auth.tenantId,
+      id,
+      auth.venueIds,
+      "update",
+    );
+    if (!closedDate) throw venueErrors.closedDateNotFound(id);
     if (input.date !== undefined) await checkNotPast(auth, closedDate.venueId, input.date);
-    const updated = await closedDatesRepository.update(auth.tenantId, id, auth.venueIds, input);
-    if (!updated) throw venueErrors.closedDateNotFound(id);
+    const updated = (await closedDatesRepository.update(auth.tenantId, id, auth.venueIds, input))!;
+    await historyService.record(auth, {
+      action: "closed-date.updated",
+      subject: updated,
+      venueId: updated.venueId,
+      changes: historyService.changesOf(closedDate, updated),
+    });
     return updated;
   });
 }
 
 export function remove(auth: AuthContext, id: number) {
   return transaction(async () => {
-    if (!(await closedDatesRepository.remove(auth.tenantId, id, auth.venueIds)))
-      throw venueErrors.closedDateNotFound(id);
+    const closedDate = await closedDatesRepository.remove(auth.tenantId, id, auth.venueIds);
+    if (!closedDate) throw venueErrors.closedDateNotFound(id);
+    await historyService.record(auth, {
+      action: "closed-date.deleted",
+      subject: closedDate,
+      venueId: closedDate.venueId,
+      changes: historyService.changesOf(closedDate, null),
+    });
   });
 }

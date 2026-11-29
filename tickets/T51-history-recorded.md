@@ -1,6 +1,6 @@
 # T51 Record every change in History
 
-Status: todo · Stories: `HIS-01` · Depends on: (none)
+Status: done · Stories: `HIS-01` · Depends on: (none)
 
 ## Goal
 Every change to a tenant's data writes one History entry, in the same transaction as the change. API only; nothing reads it yet (T52).

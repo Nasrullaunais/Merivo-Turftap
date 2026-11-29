@@ -79,7 +79,7 @@ Status: `todo`, `doing`, `done`, `blocked` (waiting on a decision or an outside 
 | [T44](T44-backups.md) | Backups and restore drill | | T43 | todo |
 | [T45](T45-end-to-end-tests.md) | End-to-end journeys (Playwright + axe) | POR-05 | T30, T20 | done |
 | **J. History and summaries** |||||
-| [T51](T51-history-recorded.md) | Record every change in History | HIS-01 | | todo |
+| [T51](T51-history-recorded.md) | Record every change in History | HIS-01 | | done |
 | [T52](T52-history-api-and-console.md) | History in the API and the console | HIS-02, HIS-03 | T51 | todo |
 | [T53](T53-summaries-api.md) | Summaries API | SUM-01 to SUM-04 | T51 | todo |
 | [T54](T54-summaries-console.md) | Summaries screen | SUM-01 to SUM-04 | T53 | todo |

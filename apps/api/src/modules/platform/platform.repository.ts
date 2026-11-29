@@ -16,8 +16,10 @@ export async function findTenantById(id: number) {
   return tenant;
 }
 
-export async function findTenantBySlug(slug: string) {
-  const [tenant] = await db().select().from(tenants).where(eq(tenants.slug, slug));
+/** With `lock`, no other transaction can change the row until this one ends. */
+export async function findTenantBySlug(slug: string, lock?: "update") {
+  const query = db().select().from(tenants).where(eq(tenants.slug, slug));
+  const [tenant] = await (lock ? query.for(lock) : query);
   return tenant;
 }
 

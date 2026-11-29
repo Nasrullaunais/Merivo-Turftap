@@ -9,7 +9,7 @@ How code inside `apps/api` is written. The `venues` module is the working exampl
 3. **Migration**: `bun run db:generate`, then read the SQL file it wrote before committing ([ADR 0009](../adr/0009-drizzle-migrations.md)).
 4. **Errors** (`<module>.errors.ts`): the module's error codes and English messages.
 5. **Repository** (`<module>.repository.ts`): one function per query, `tenantId` first.
-6. **Service** (`<module>.service.ts`): business rules and transactions.
+6. **Service** (`<module>.service.ts`): business rules and transactions. Every write records History ([below](#history-and-live-updates)).
 7. **Routes** (`<module>.routes.ts`): one `defineResource()` call per resource, each added to `src/resources.ts`. A module with several resources keeps each one's service and repository in its own files: `venues/resources.service.ts` and `venues/resources.repository.ts`.
 8. **Permissions**: add the resource to `STAFF_RESOURCES` and `ROLE_PERMISSIONS` in `lib/auth/permissions.ts`, matching the table in [api.md](api.md#permissions).
 9. **Generate**: `bun run gen` rewrites `openapi.json` and the frontend client. Commit both.
@@ -145,15 +145,33 @@ A job that runs by the clock is declared with `defineScheduledJob(name, { cron, 
 
 A job gets a queue and a worker only if its file is loaded before `startJobs()`. `app.ts` loads most of them through the routes; a jobs file no route loads, like `notifications.jobs.ts`, is imported in `app.ts` directly.
 
-## Live updates
+## History and live updates
 
-A service that changes a booking or payment tells open consoles, right after the repository call:
+Every write records one History entry ([ADR 0013](../adr/0013-history-in-one-locked-table.md), `HIS-01`), inside its transaction, right after the repository call:
 
 ```ts
-eventsService.publish(auth, "booking.changed", booking);   // notifications/events.service.ts
+return transaction(async () => {
+  const before = await venuesRepository.findById(auth.tenantId, id, auth.venueIds, "update");
+  if (!before) throw venueErrors.notFound(id);
+  const venue = (await venuesRepository.update(auth.tenantId, id, auth.venueIds, input))!;
+  await historyService.record(auth, {
+    action: "venue.updated",                          // <subject>.<what>, listed in contract/src/history.ts
+    subject: venue,                                   // anything with an id
+    venueId: venue.id,                                // null for tenant-wide records (staff, customers)
+    changes: historyService.changesOf(before, venue), // only the fields that changed
+    reason: null,                                     // the cancel or reject reason, when there is one
+  });
+  return venue;
+});
 ```
 
-Inside `transaction()` the event goes out only once the transaction commits. A new kind of change adds its type to `LIVE_EVENT_TYPES` in `packages/contract/src/events.ts`, and to the read permission it needs in `events.service.ts`. Details: [api.md](api.md#live-updates-events).
+- **Read `before` locked**, in the same transaction, so a save made at the same time can't make the entry wrong. A create passes `null` as `before`, a delete passes `null` as `after`.
+- **Diff the stored record, not the reply.** Replies add the customer's name and phone; stored rows don't.
+- **Personal fields** are listed next to their table (`CUSTOMER_PERSONAL_FIELDS`, `STAFF_PERSONAL_FIELDS`) and passed to `changesOf()`, which saves them as `"changed"` without values.
+- `record()` refuses to run outside a transaction, and records nothing when no field changed. Who did it comes from `auth`: staff and Platform Admins by user id, customers and the Assistant by customer id, jobs as `system`. The request id comes from `currentRequestId()`; jobs and the Platform Admin scripts get one per run.
+- A new action is added to `HISTORY_ACTIONS` in `packages/contract/src/history.ts`.
+
+`record()` also tells open consoles about the change once the transaction commits, when the subject has a live event (`booking` → `booking.changed`). Only `history.service.ts` calls `publish()` (architecture rule 14), so no live update goes out without its History. A new kind of live event adds its type to `LIVE_EVENT_TYPES` in `packages/contract/src/events.ts`, and to the read permission it needs in `events.service.ts`. Details: [api.md](api.md#live-updates-events).
 
 ## Ports and adapters
 

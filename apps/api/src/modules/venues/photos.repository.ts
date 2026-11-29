@@ -25,11 +25,18 @@ const ownedBy = (tenantId: number, id: number, venueIds: number[] | undefined) =
 const ofOwner = (owner: PhotoOwner) =>
   "venueId" in owner ? eq(photos.venueId, owner.venueId) : eq(photos.resourceId, owner.resourceId);
 
-export async function findById(tenantId: number, id: number, venueIds: number[] | undefined) {
-  const [photo] = await db()
+/** With `lock`, no other transaction can change the row until this one ends. */
+export async function findById(
+  tenantId: number,
+  id: number,
+  venueIds: number[] | undefined,
+  lock?: "update",
+) {
+  const query = db()
     .select()
     .from(photos)
     .where(ownedBy(tenantId, id, venueIds));
+  const [photo] = await (lock ? query.for(lock) : query);
   return photo;
 }
 

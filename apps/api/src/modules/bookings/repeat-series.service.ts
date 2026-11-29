@@ -11,18 +11,34 @@ import { type ListQuery, statusChangedMeanwhile } from "../../lib/resource";
 import { addDays, wallClockAt } from "../../lib/time";
 import { WHATSAPP_TEMPLATES } from "../../ports/messaging-channel";
 import * as customersService from "../customers/customers.service";
-import * as eventsService from "../notifications/events.service";
+import * as historyService from "../history/history.service";
 import * as resourcesService from "../venues/resources.service";
 import * as venuesService from "../venues/venues.service";
 import * as availabilityService from "./availability.service";
 import { bookingErrors } from "./bookings.errors";
 import * as bookingsRepository from "./bookings.repository";
-import { queueReminder, tellCustomer } from "./bookings.service";
+import { queueReminder, recordChange, tellCustomer } from "./bookings.service";
 import { repeatSeriesTransitions } from "./bookings.transitions";
 import * as repeatSeriesRepository from "./repeat-series.repository";
 
 type RepeatSeriesSort = "firstDate" | "createdAt";
 type StoredSeries = Omit<RepeatSeries, "customerName" | "customerPhone">;
+
+/** Recorded from the stored series, which holds no customer name or phone (D-64). */
+const recordSeriesChange = (
+  auth: AuthContext,
+  action: "repeat-series.created" | "repeat-series.cancelled",
+  before: StoredSeries | null,
+  after: StoredSeries,
+  reason?: string,
+) =>
+  historyService.record(auth, {
+    action,
+    subject: after,
+    venueId: after.venueId,
+    changes: historyService.changesOf(before, after),
+    reason,
+  });
 
 const DAYS_PER_WEEK = 7;
 
@@ -104,6 +120,7 @@ export function create(auth: AuthContext, input: CreateRepeatSeries) {
       seriesPaymentDaysBefore: venue.seriesPaymentDaysBefore,
       advancePercent: venue.advancePercent,
     });
+    await recordSeriesChange(auth, "repeat-series.created", null, series);
     for (const { slot } of weeks) {
       const booking = await bookingsRepository.insert(auth.tenantId, {
         venueId: venue.id,
@@ -120,7 +137,7 @@ export function create(auth: AuthContext, input: CreateRepeatSeries) {
         expiresAt: null,
         cancellationCutOffHours: venue.cancellationCutOffHours,
       });
-      eventsService.publish(auth, "booking.changed", booking);
+      await recordChange(auth, "booking.created", null, booking);
       await queueReminder(auth, booking);
     }
     return withContact(auth.tenantId, series);
@@ -134,6 +151,13 @@ export async function update(auth: AuthContext, id: number, input: UpdateRepeatS
   const { cancelReason } = input;
   if (!cancelReason) throw bookingErrors.cancelReasonMissing();
   return transaction(async () => {
+    const locked = await repeatSeriesRepository.findById(
+      auth.tenantId,
+      id,
+      auth.venueIds,
+      "update",
+    );
+    if (locked?.status !== series.status) throw statusChangedMeanwhile();
     const cancelled = await repeatSeriesRepository.setStatus(
       auth.tenantId,
       id,
@@ -142,12 +166,16 @@ export async function update(auth: AuthContext, id: number, input: UpdateRepeatS
       { cancelReason },
     );
     if (!cancelled) throw statusChangedMeanwhile();
+    await recordSeriesChange(auth, "repeat-series.cancelled", locked, cancelled, cancelReason);
+    const upcoming = await bookingsRepository.lockUpcomingInSeries(auth.tenantId, id);
+    const before = new Map(upcoming.map((booking) => [booking.id, booking]));
     const bookings = await bookingsRepository.cancelUpcomingInSeries(
       auth.tenantId,
       id,
       cancelReason,
     );
-    for (const booking of bookings) eventsService.publish(auth, "booking.changed", booking);
+    for (const booking of bookings)
+      await recordChange(auth, "booking.cancelled", before.get(booking.id)!, booking, cancelReason);
     if (bookings[0])
       await tellCustomer(auth, bookings[0], WHATSAPP_TEMPLATES.seriesCancelled, [
         String(bookings.length),

@@ -1,5 +1,6 @@
 import {
   type CreateMembership,
+  type HistoryAction,
   type Membership,
   type MembershipFilters,
   type MembershipPlan,
@@ -15,7 +16,7 @@ import { type ListQuery, statusChangedMeanwhile } from "../../lib/resource";
 import { addDays, describeDate, describeInstant, todayIn } from "../../lib/time";
 import { WHATSAPP_TEMPLATES, type WhatsAppTemplate } from "../../ports/messaging-channel";
 import * as customersService from "../customers/customers.service";
-import * as eventsService from "../notifications/events.service";
+import * as historyService from "../history/history.service";
 import * as notificationsService from "../notifications/notifications.service";
 import * as recordedPaymentsService from "../payments/recorded-payments.service";
 import * as venuesService from "../venues/venues.service";
@@ -83,6 +84,27 @@ async function detailsOf(auth: AuthContext, memberships: StoredMembership[]) {
     paidCents: paidFor(membership.id),
   });
 }
+
+type MembershipAction = Extract<HistoryAction, `membership.${string}`>;
+
+const recordChange = (
+  auth: AuthContext,
+  action: MembershipAction,
+  before: StoredMembership | null,
+  after: StoredMembership,
+  reason?: string | null,
+) =>
+  historyService.record(auth, {
+    action,
+    subject: after,
+    venueId: after.venueId,
+    changes: historyService.changesOf(before, after),
+    reason,
+  });
+
+/** Locked, so the History of the change starts from what it really changed. */
+const lockedOf = (auth: AuthContext, id: number) =>
+  membershipsRepository.findById(auth.tenantId, id, scopeOf(auth), "update");
 
 const detailsOfOne = async (auth: AuthContext, membership: StoredMembership) =>
   (await detailsOf(auth, [membership]))(membership);
@@ -175,7 +197,7 @@ export async function create(auth: AuthContext, input: CreateMembership) {
       expiresAt,
       createdBy: auth.userId ?? null,
     });
-    eventsService.publish(auth, "membership.changed", membership);
+    await recordChange(auth, "membership.created", null, membership);
     await expireMembershipJob.queue(
       { tenantId: auth.tenantId, membershipId: membership.id },
       { startAfter: expiresAt },
@@ -207,7 +229,7 @@ async function sell(auth: AuthContext, input: CreateMembership, walkIn: WalkIn) 
       expiresAt: null,
       createdBy: auth.userId ?? null,
     });
-    eventsService.publish(auth, "membership.changed", membership);
+    await recordChange(auth, "membership.created", null, membership);
     if (walkIn.payment === "CASH")
       await recordedPaymentsService.recordWalkInCash(
         auth,
@@ -241,26 +263,28 @@ const tellActive = (auth: AuthContext, membership: StoredMembership) =>
 
 /** PAY-02: a Transfer Receipt arrived. Called by payments after locking the membership. */
 export async function receiptSent(auth: AuthContext, id: number) {
+  const before = await lockedOf(auth, id);
   const membership = await membershipsRepository.setStatus(
     auth.tenantId,
     id,
     "AWAITING_PAYMENT",
     "AWAITING_CHECK",
   );
-  if (!membership) throw statusChangedMeanwhile();
-  eventsService.publish(auth, "membership.changed", membership);
+  if (!before || !membership) throw statusChangedMeanwhile();
+  await recordChange(auth, "membership.receipt-sent", before, membership);
 }
 
 /** PAY-04: an accepted receipt makes the membership active; one cancelled meanwhile stays so. */
 export async function receiptAccepted(auth: AuthContext, id: number) {
-  const active = await membershipsRepository.setStatus(
+  const before = await lockedOf(auth, id);
+  if (before?.status !== "AWAITING_CHECK") return;
+  const active = (await membershipsRepository.setStatus(
     auth.tenantId,
     id,
     "AWAITING_CHECK",
     "ACTIVE",
-  );
-  if (!active) return;
-  eventsService.publish(auth, "membership.changed", active);
+  ))!;
+  await recordChange(auth, "membership.activated", before, active);
   await tellActive(auth, active);
 }
 
@@ -269,7 +293,7 @@ export async function receiptAccepted(auth: AuthContext, id: number) {
  * bookings, a customer may have several memberships waiting for payment (D-07).
  */
 export async function receiptRejected(auth: AuthContext, id: number, reason: string) {
-  const membership = await membershipsRepository.findById(auth.tenantId, id, scopeOf(auth));
+  const membership = await lockedOf(auth, id);
   if (membership?.status !== "AWAITING_CHECK") return;
   const venue = await venueOf(auth, membership.venueId);
   const expiresAt = new Date(Date.now() + venue.paymentTimeLimitMinutes * MS_PER_MINUTE);
@@ -281,7 +305,7 @@ export async function receiptRejected(auth: AuthContext, id: number, reason: str
     { expiresAt },
   );
   if (!reopened) throw statusChangedMeanwhile();
-  eventsService.publish(auth, "membership.changed", reopened);
+  await recordChange(auth, "membership.reopened", membership, reopened, reason);
   await expireMembershipJob.queue(
     { tenantId: auth.tenantId, membershipId: id },
     { startAfter: expiresAt },
@@ -300,6 +324,8 @@ export async function update(auth: AuthContext, id: number, input: UpdateMembers
   const cancelReason = input.cancelReason ?? null;
   if (auth.actor === "staff" && !cancelReason) throw membershipErrors.cancelReasonMissing();
   return transaction(async () => {
+    const before = await lockedOf(auth, id);
+    if (before?.status !== membership.status) throw statusChangedMeanwhile();
     const cancelled = await membershipsRepository.setStatus(
       auth.tenantId,
       id,
@@ -308,7 +334,7 @@ export async function update(auth: AuthContext, id: number, input: UpdateMembers
       { cancelReason },
     );
     if (!cancelled) throw statusChangedMeanwhile();
-    eventsService.publish(auth, "membership.changed", cancelled);
+    await recordChange(auth, "membership.cancelled", before, cancelled, cancelReason);
     if (auth.actor === "staff" && cancelReason)
       await tellCustomer(auth, cancelled, WHATSAPP_TEMPLATES.membershipCancelled, [cancelReason]);
     return replyOf(cancelled, await detailsOfOne(auth, cancelled));

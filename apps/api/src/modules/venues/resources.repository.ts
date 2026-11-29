@@ -79,10 +79,10 @@ export async function update(
 
 /** Turns the resource off instead of deleting it, so its past bookings stay. */
 export async function deactivate(tenantId: number, id: number, venueIds: number[] | undefined) {
-  const changed = await db()
+  const [resource] = await db()
     .update(resources)
     .set({ active: false })
     .where(ownedBy(tenantId, id, venueIds))
-    .returning({ id: resources.id });
-  return changed.length > 0;
+    .returning();
+  return resource && toResource(resource);
 }

@@ -28,11 +28,18 @@ export async function insert(tenantId: number, values: NewPayment) {
   return toPayment(payment!);
 }
 
-export async function findById(tenantId: number, id: number, venueIds: number[] | undefined) {
-  const [payment] = await db()
+/** With `lock`, no other transaction can change the row until this one ends. */
+export async function findById(
+  tenantId: number,
+  id: number,
+  venueIds: number[] | undefined,
+  lock?: "update",
+) {
+  const query = db()
     .select()
     .from(payments)
     .where(and(eq(payments.tenantId, tenantId), eq(payments.id, id), inVenues(venueIds)));
+  const [payment] = await (lock ? query.for(lock) : query);
   return payment && toPayment(payment);
 }
 
@@ -101,11 +108,14 @@ export async function paidBy(
 }
 
 /** Saves a payment's Receipt Reading once; a second save for the same payment changes nothing. */
+/** Returns nothing if the payment already has a reading. */
 export async function insertReading(tenantId: number, values: NewReceiptReading) {
-  await db()
+  const [reading] = await db()
     .insert(receiptReadings)
     .values({ ...values, tenantId })
-    .onConflictDoNothing();
+    .onConflictDoNothing()
+    .returning();
+  return reading;
 }
 
 export async function hasReading(tenantId: number, paymentId: number) {

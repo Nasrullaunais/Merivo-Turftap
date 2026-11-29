@@ -22,11 +22,18 @@ const sharingVenues = (venueIds: number[] | undefined) =>
     ),
   );
 
-export async function findById(tenantId: number, id: number, venueIds: number[] | undefined) {
-  const [row] = await db()
+/** With `lock`, no other transaction can change the row until this one ends. */
+export async function findById(
+  tenantId: number,
+  id: number,
+  venueIds: number[] | undefined,
+  lock?: "update",
+) {
+  const query = db()
     .select()
     .from(staff)
     .where(and(ownedBy(tenantId, id), sharingVenues(venueIds)));
+  const [row] = await (lock ? query.for(lock) : query);
   return row;
 }
 

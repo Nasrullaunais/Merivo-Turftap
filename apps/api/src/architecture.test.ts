@@ -191,6 +191,17 @@ describe("architecture (docs/architecture/testing.md)", () => {
       expect(pointsAtVenue && !hasTest ? `${module} has no *.venue-scope.test.ts` : "").toBe("");
     },
   );
+
+  it("14. only history.service.ts sends live updates, so every one has a History entry", () => {
+    const allowed = [
+      "modules/history/history.service.ts",
+      "modules/notifications/events.service.ts",
+    ];
+    const problems = failures(({ path, text }) =>
+      !allowed.includes(path) && /\bpublish\b/.test(text) ? path : undefined,
+    );
+    expect(problems).toEqual([]);
+  });
 });
 
 describe("error codes", () => {
@@ -204,6 +215,7 @@ describe("error codes", () => {
     memberships: "mem",
     notifications: "ntf",
     files: "fil",
+    history: "his",
   };
   const codes = sourceFiles.flatMap(({ path, text }) =>
     [...text.matchAll(/["'](tt_[a-z0-9_]+)["']/g)].map((match) => ({ path, code: match[1]! })),

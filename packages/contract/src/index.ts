@@ -6,6 +6,7 @@ export * from "./common";
 export * from "./customers";
 export * from "./events";
 export * from "./files";
+export * from "./history";
 export * from "./me";
 export * from "./membership-plans";
 export * from "./memberships";

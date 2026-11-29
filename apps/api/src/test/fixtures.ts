@@ -3,16 +3,18 @@ import {
   type CreatePriceRule,
   type CreateResource,
   CreateVenue,
+  type HistorySubjectType,
 } from "@turftap/contract";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { z } from "zod";
 
 import { fakeTokenFor } from "../adapters/auth-provider/fake/fake-auth-provider";
 import { createApp } from "../app";
 import type { AuthContext, StaffRole } from "../lib/auth/context";
 import { config } from "../lib/config";
-import { db } from "../lib/db";
+import { db, transaction } from "../lib/db";
 import { bookings } from "../modules/bookings/bookings.tables";
+import { historyEntries } from "../modules/history/history.tables";
 import { memberships } from "../modules/memberships/memberships.tables";
 import { type MessageData, sendMessage } from "../modules/notifications/notifications.jobs";
 import { tenants, users } from "../modules/platform/platform.tables";
@@ -284,4 +286,26 @@ export async function passMembershipTimeLimit(membershipId: number) {
 /** Moves a membership's days, so one sold today can be made to have started and ended earlier. */
 export async function moveMembershipDays(membershipId: number, startsOn: string, endsOn: string) {
   await db().update(memberships).set({ startsOn, endsOn }).where(eq(memberships.id, membershipId));
+}
+
+/** HIS-01: the History of one record, oldest first. */
+export function historyOf(subjectType: HistorySubjectType, subjectId: number) {
+  return db()
+    .select()
+    .from(historyEntries)
+    .where(
+      and(eq(historyEntries.subjectType, subjectType), eq(historyEntries.subjectId, subjectId)),
+    )
+    .orderBy(historyEntries.id);
+}
+
+const LATER_STEP_FAILED = new Error("A later step of the same save failed");
+
+/** Runs `save` in a transaction that a later step then fails, so everything it saved rolls back. */
+export async function rolledBack(save: () => Promise<unknown>) {
+  const failure = await transaction(async () => {
+    await save();
+    throw LATER_STEP_FAILED;
+  }).catch((error: unknown) => error);
+  if (failure !== LATER_STEP_FAILED) throw failure;
 }

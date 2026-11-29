@@ -64,8 +64,8 @@ These are still resources, with only the operations that make sense:
 `GET /v1/events` is declared with `defineStream()`, not `defineResource()`, because it stays open instead of replying once ([tickets D-11](../../tickets/README.md#open-decisions)).
 
 - Only staff and Platform Admins of the chosen tenant may open it. A caller gets only events for their tenant, their venues (`venueIds`), and resources their role may read (`booking.changed` needs `bookings:read`).
-- Each event's `data` is `{ "type": "booking.changed", "id": 42 }`, without the reply envelope. Types: `booking.changed`, `payment.changed`.
-- Services call `eventsService.publish()` right after a change. Inside `transaction()` the event goes out only after the commit, so a rolled-back change sends nothing.
+- Each event's `data` is `{ "type": "booking.changed", "id": 42 }`, without the reply envelope. Types: `booking.changed`, `payment.changed`, `membership.changed`, `check-in.changed`.
+- Services never send events themselves. `historyService.record()`, which every write calls inside its transaction, sends the event after the commit, so a rolled-back change sends nothing and every event has a History entry ([backend.md](backend.md#history-and-live-updates)). The event type comes from the History subject: `booking` → `booking.changed`.
 - A comment line goes out every 8 seconds, because Bun closes a connection that sends nothing for 10.
 - Who the caller is gets checked once, when the stream opens. A staff member removed meanwhile keeps getting ids until they reconnect; any refetch they then make is refused.
 - Events are not stored. After a dropped connection the console refetches everything instead of asking for what it missed.

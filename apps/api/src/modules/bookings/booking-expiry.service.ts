@@ -2,7 +2,7 @@ import type { AuthContext } from "../../lib/auth/context";
 import { transaction } from "../../lib/db";
 import { describeInstant } from "../../lib/time";
 import { WHATSAPP_TEMPLATES } from "../../ports/messaging-channel";
-import * as eventsService from "../notifications/events.service";
+import * as historyService from "../history/history.service";
 import * as notificationsService from "../notifications/notifications.service";
 import * as resourcesService from "../venues/resources.service";
 import * as venuesService from "../venues/venues.service";
@@ -15,9 +15,20 @@ import * as bookingsRepository from "./bookings.repository";
 export function expire(tenantId: number, bookingId: number) {
   const auth: AuthContext = { actor: "system", tenantId };
   return transaction(async () => {
+    const before = await bookingsRepository.findById(
+      tenantId,
+      bookingId,
+      { venueIds: undefined },
+      "update",
+    );
     const booking = await bookingsRepository.expireIfDue(tenantId, bookingId);
     if (!booking) return;
-    eventsService.publish(auth, "booking.changed", booking);
+    await historyService.record(auth, {
+      action: "booking.expired",
+      subject: booking,
+      venueId: booking.venueId,
+      changes: historyService.changesOf(before!, booking),
+    });
     const [venue, resource] = await Promise.all([
       venuesService.get(auth, booking.venueId),
       resourcesService.get(auth, booking.resourceId),

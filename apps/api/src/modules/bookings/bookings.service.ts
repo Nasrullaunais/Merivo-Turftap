@@ -3,6 +3,7 @@ import {
   type Booking,
   type BookingFilters,
   type CreateBooking,
+  type HistoryAction,
   HOLDING_STATUSES,
   type UpdateBooking,
   type WalkIn,
@@ -15,7 +16,7 @@ import { type ListQuery, statusChangedMeanwhile } from "../../lib/resource";
 import { describeInstant, wallClockAt } from "../../lib/time";
 import { WHATSAPP_TEMPLATES, type WhatsAppTemplate } from "../../ports/messaging-channel";
 import * as customersService from "../customers/customers.service";
-import * as eventsService from "../notifications/events.service";
+import * as historyService from "../history/history.service";
 import * as notificationsService from "../notifications/notifications.service";
 import * as recordedPaymentsService from "../payments/recorded-payments.service";
 import * as resourcesService from "../venues/resources.service";
@@ -82,6 +83,27 @@ async function detailsOf(auth: AuthContext, bookings: StoredBooking[]) {
     paidCents: paidFor(booking.id),
   });
 }
+
+type BookingAction = Extract<HistoryAction, `booking.${string}`>;
+
+export const recordChange = (
+  auth: AuthContext,
+  action: BookingAction,
+  before: StoredBooking | null,
+  after: StoredBooking,
+  reason?: string | null,
+) =>
+  historyService.record(auth, {
+    action,
+    subject: after,
+    venueId: after.venueId,
+    changes: historyService.changesOf(before, after),
+    reason,
+  });
+
+/** Locked, so the History of the change starts from what it really changed. */
+const lockedOf = (auth: AuthContext, id: number) =>
+  bookingsRepository.findById(auth.tenantId, id, scopeOf(auth), "update");
 
 const detailsOfOne = async (auth: AuthContext, booking: StoredBooking) =>
   (await detailsOf(auth, [booking]))(booking);
@@ -164,7 +186,7 @@ export async function create(auth: AuthContext, input: CreateBooking) {
       expiresAt,
       cancellationCutOffHours: venue.cancellationCutOffHours,
     });
-    eventsService.publish(auth, "booking.changed", booking);
+    await recordChange(auth, "booking.created", null, booking);
     if (booking.status === "CONFIRMED") await queueReminder(auth, booking);
     if (expiresAt)
       await expireBookingJob.queue(
@@ -202,7 +224,7 @@ async function createWalkIn(auth: AuthContext, input: CreateBooking, walkIn: Wal
       expiresAt: null,
       cancellationCutOffHours: venue.cancellationCutOffHours,
     });
-    eventsService.publish(auth, "booking.changed", booking);
+    await recordChange(auth, "booking.created", null, booking);
     await queueReminder(auth, booking);
     if (walkIn.payment === "CASH")
       await recordedPaymentsService.recordWalkInCash(auth, { bookingId: booking.id }, booking);
@@ -215,14 +237,15 @@ async function createWalkIn(auth: AuthContext, input: CreateBooking, walkIn: Wal
  * Called by payments inside the transaction that saves the receipt, after locking the booking.
  */
 export async function receiptSent(auth: AuthContext, id: number) {
+  const before = await lockedOf(auth, id);
   const booking = await bookingsRepository.setStatus(
     auth.tenantId,
     id,
     "AWAITING_PAYMENT",
     "AWAITING_CHECK",
   );
-  if (!booking) throw statusChangedMeanwhile();
-  eventsService.publish(auth, "booking.changed", booking);
+  if (!before || !booking) throw statusChangedMeanwhile();
+  await recordChange(auth, "booking.receipt-sent", before, booking);
 }
 
 /**
@@ -230,14 +253,15 @@ export async function receiptSent(auth: AuthContext, id: number) {
  * Called by payments inside the transaction that saves the Receipt Check.
  */
 export async function receiptAccepted(auth: AuthContext, id: number) {
-  const confirmed = await bookingsRepository.setStatus(
+  const before = await lockedOf(auth, id);
+  if (before?.status !== "AWAITING_CHECK") return;
+  const confirmed = (await bookingsRepository.setStatus(
     auth.tenantId,
     id,
     "AWAITING_CHECK",
     "CONFIRMED",
-  );
-  if (!confirmed) return;
-  eventsService.publish(auth, "booking.changed", confirmed);
+  ))!;
+  await recordChange(auth, "booking.confirmed", before, confirmed);
   await queueReminder(auth, confirmed);
   await tellCustomer(auth, confirmed, WHATSAPP_TEMPLATES.bookingConfirmed);
 }
@@ -257,7 +281,7 @@ export async function queueReminder(auth: AuthContext, booking: { id: number; st
  * the customer already has another booking waiting for payment (D-07). Called like receiptAccepted.
  */
 export async function receiptRejected(auth: AuthContext, id: number, reason: string) {
-  const booking = await bookingsRepository.findById(auth.tenantId, id, scopeOf(auth));
+  const booking = await lockedOf(auth, id);
   if (booking?.status !== "AWAITING_CHECK") return;
   if (await bookingsRepository.hasOtherAwaitingPayment(auth.tenantId, booking.customerId, id)) {
     const cancelled = await bookingsRepository.setStatus(
@@ -268,7 +292,7 @@ export async function receiptRejected(auth: AuthContext, id: number, reason: str
       { cancelReason: reason },
     );
     if (!cancelled) throw statusChangedMeanwhile();
-    eventsService.publish(auth, "booking.changed", cancelled);
+    await recordChange(auth, "booking.cancelled", booking, cancelled, reason);
     await tellCustomer(auth, cancelled, WHATSAPP_TEMPLATES.bookingCancelled, [reason]);
     return;
   }
@@ -282,7 +306,7 @@ export async function receiptRejected(auth: AuthContext, id: number, reason: str
     { expiresAt },
   );
   if (!reopened) throw statusChangedMeanwhile();
-  eventsService.publish(auth, "booking.changed", reopened);
+  await recordChange(auth, "booking.reopened", booking, reopened, reason);
   await expireBookingJob.queue(
     { tenantId: auth.tenantId, bookingId: id },
     { startAfter: expiresAt },
@@ -334,6 +358,8 @@ export async function update(auth: AuthContext, id: number, input: UpdateBooking
     throw bookingErrors.pastCancellationCutOff(venue.name, venue.phone);
   }
   return transaction(async () => {
+    const before = await lockedOf(auth, id);
+    if (before?.status !== booking.status) throw statusChangedMeanwhile();
     const cancelled = await bookingsRepository.setStatus(
       auth.tenantId,
       id,
@@ -342,7 +368,7 @@ export async function update(auth: AuthContext, id: number, input: UpdateBooking
       { cancelReason },
     );
     if (!cancelled) throw statusChangedMeanwhile();
-    eventsService.publish(auth, "booking.changed", cancelled);
+    await recordChange(auth, "booking.cancelled", before, cancelled, cancelReason);
     if (auth.actor === "staff" && cancelReason)
       await tellCustomer(auth, cancelled, WHATSAPP_TEMPLATES.bookingCancelled, [cancelReason]);
     return replyOf(cancelled, await detailsOfOne(auth, cancelled));

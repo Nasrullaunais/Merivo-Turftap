@@ -117,6 +117,6 @@ export async function removeIfAfter(
         gt(checkIns.checkedInAt, notBefore),
       ),
     )
-    .returning({ id: checkIns.id, venueId: checkIns.venueId });
+    .returning();
   return removed[0];
 }

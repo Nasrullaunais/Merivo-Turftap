@@ -12,11 +12,18 @@ const inVenues = (venueIds: number[] | undefined) => venueIds && inArray(venues.
 const ownedBy = (tenantId: number, id: number, venueIds: number[] | undefined) =>
   and(eq(venues.tenantId, tenantId), eq(venues.id, id), inVenues(venueIds));
 
-export async function findById(tenantId: number, id: number, venueIds: number[] | undefined) {
-  const [venue] = await db()
+/** With `lock`, no other transaction can change the row until this one ends. */
+export async function findById(
+  tenantId: number,
+  id: number,
+  venueIds: number[] | undefined,
+  lock?: "update",
+) {
+  const query = db()
     .select()
     .from(venues)
     .where(ownedBy(tenantId, id, venueIds));
+  const [venue] = await (lock ? query.for(lock) : query);
   return venue;
 }
 
@@ -66,12 +73,12 @@ export async function update(
 
 /** Turns the venue off instead of deleting it, so its history stays. */
 export async function deactivate(tenantId: number, id: number, venueIds: number[] | undefined) {
-  const changed = await db()
+  const [venue] = await db()
     .update(venues)
     .set({ active: false })
     .where(ownedBy(tenantId, id, venueIds))
-    .returning({ id: venues.id });
-  return changed.length > 0;
+    .returning();
+  return venue;
 }
 
 export async function findExistingIds(
