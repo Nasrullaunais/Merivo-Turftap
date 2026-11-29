@@ -1,6 +1,6 @@
 # T57 Quick walk-in from Today
 
-Status: todo · Stories: `TOD-02`, `TOD-03` (free cards) · Depends on: T56, T49
+Status: done · Stories: `TOD-02`, `TOD-03` (free cards) · Depends on: T56, T49
 
 ## Goal
 A walk-in booking from Today in a few presses: type, length, the soonest free time, customer, payment.

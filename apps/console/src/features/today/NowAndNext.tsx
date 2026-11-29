@@ -22,12 +22,14 @@ type Props = {
   now: Date;
   venueCards: { day: VenueDay; resources: ResourceNow[] }[] | undefined;
   onBooking: (booking: Booking, resource: Resource, venue: Venue) => void;
-  /** A free resource was pressed; it starts a walk-in there. */
-  onFree: (resource: Resource, venue: Venue) => void;
+  /** A free resource was pressed; it starts a walk-in there. Missing for roles that can't book. */
+  onFree?: (resource: Resource) => void;
+  /** A booking just made here; its resource's card plays `tt-landed`. */
+  landed?: Booking;
 };
 
 /** TOD-03: a card per resource with who is on it now and who comes next, under each venue. */
-export function NowAndNext({ now, venueCards, onBooking, onFree }: Props) {
+export function NowAndNext({ now, venueCards, onBooking, onFree, landed }: Props) {
   const headingId = useId();
   const withResources = venueCards?.filter((venue) => venue.resources.length > 0);
   const isMany = (venueCards?.length ?? 0) > 1;
@@ -64,7 +66,8 @@ export function NowAndNext({ now, venueCards, onBooking, onFree }: Props) {
                     day={day}
                     now={now}
                     onBooking={(booking) => onBooking(booking, card.resource, day.venue)}
-                    onFree={() => onFree(card.resource, day.venue)}
+                    onFree={onFree && (() => onFree(card.resource))}
+                    landed={landed?.resourceId === card.resource.id ? landed.id : undefined}
                   />
                 </li>
               ))}
@@ -86,7 +89,8 @@ type CardProps = {
   day: VenueDay;
   now: Date;
   onBooking: (booking: Booking) => void;
-  onFree: () => void;
+  onFree: (() => void) | undefined;
+  landed: number | undefined;
 };
 
 const keyOfNow = ({ now }: ResourceNow) => {
@@ -96,7 +100,7 @@ const keyOfNow = ({ now }: ResourceNow) => {
   return `closed-${now.opensAt?.getTime()}`;
 };
 
-function ResourceCard({ card, day, now, onBooking, onFree }: CardProps) {
+function ResourceCard({ card, day, now, onBooking, onFree, landed }: CardProps) {
   const { resource, next, nextDay } = card;
   const timeZone = day.venue.timeZone;
   const nowKey = keyOfNow(card);
@@ -105,7 +109,17 @@ function ResourceCard({ card, day, now, onBooking, onFree }: CardProps) {
   const [first] = useState({ nowKey, nextKey });
 
   return (
-    <article aria-label={resource.name} className="flex w-full flex-col overflow-hidden tt-panel">
+    <article
+      aria-label={resource.name}
+      className="relative flex w-full flex-col overflow-hidden tt-panel"
+    >
+      {landed !== undefined && (
+        <span
+          key={landed}
+          aria-hidden
+          className="pointer-events-none absolute inset-0 rounded-[inherit] tt-landed"
+        />
+      )}
       <header className="flex items-center gap-2.5 px-3 pt-3 pb-1">
         <TopicTile hue="place" icon={TYPE_ICONS[resource.type]} size={28} />
         <span className="min-w-0 flex-1 truncate font-medium">{resource.name}</span>
@@ -160,7 +174,7 @@ type NowProps = {
   now: Date;
   timeZone: string;
   onBooking: (booking: Booking) => void;
-  onFree: () => void;
+  onFree: (() => void) | undefined;
 };
 
 function NowPart({ card, now, timeZone, onBooking, onFree }: NowProps) {
@@ -197,6 +211,15 @@ function NowPart({ card, now, timeZone, onBooking, onFree }: NowProps) {
       );
     }
     case "free":
+      if (!onFree)
+        return (
+          <div className={PART}>
+            <span className={LABEL}>{m.now}</span>
+            <span className="font-semibold text-accent">
+              {state.until ? m.freeUntil(m.clock(state.until, timeZone)) : m.freeAllDay}
+            </span>
+          </div>
+        );
       return (
         <button
           type="button"

@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import type { MyTenant } from "@turftap/contract";
 import type { Booking, Membership, Resource } from "@turftap/contract/client";
 import { onVenueClock } from "@turftap/ui";
-import { BadgeCheck, CalendarDays } from "lucide-react";
+import { BadgeCheck, CalendarDays, CalendarPlus } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { FormModal } from "../../../components/FormModal";
@@ -28,8 +28,10 @@ import {
   useWeek,
 } from "../../../features/today/useToday";
 import { VenuePills } from "../../../features/today/VenuePills";
+import { QuickWalkIn } from "../../../features/walk-ins/QuickWalkIn";
 import memberships from "../../../i18n/en/memberships";
 import m from "../../../i18n/en/today";
+import walkIns from "../../../i18n/en/walkIns";
 import { PageLayout } from "../../../layout/PageLayout";
 import { can } from "../../../lib/tenant/activeTenant";
 
@@ -57,6 +59,8 @@ function useWindow<T>() {
 }
 
 type OpenedBooking = { booking: Booking; resource: Resource; timeZone: string; ready?: "cash" };
+/** `opening` counts the times it opened, so each opening starts with nothing answered. */
+type OpenedWalkIn = { from?: Resource; opening: number };
 
 function Today({ tenant }: { tenant: MyTenant }) {
   const navigate = useNavigate();
@@ -72,6 +76,8 @@ function Today({ tenant }: { tenant: MyTenant }) {
   const places = usePlansOnSale();
   const bookingWindow = useWindow<OpenedBooking>();
   const membershipWindow = useWindow<Membership>();
+  const walkInWindow = useWindow<OpenedWalkIn>();
+  const [landed, setLanded] = useState<Booking>();
   const [isSelling, setSelling] = useState(false);
 
   const venueOf = useMemo(
@@ -93,6 +99,9 @@ function Today({ tenant }: { tenant: MyTenant }) {
       bookingWindow.open({ booking, resource, timeZone: timeZoneOf(booking.venueId), ready });
   };
   const opened = bookingWindow.shown;
+  const canBook = can(tenant, "bookings:create") && (shown?.length ?? 0) > 0;
+  const openWalkIn = (from?: Resource) =>
+    walkInWindow.open({ from, opening: (walkInWindow.shown?.opening ?? 0) + 1 });
   const { data: membershipNow } = useMembership(membershipWindow.shown);
   const membershipVenue = membershipNow && venueOf.get(membershipNow.venueId);
 
@@ -126,11 +135,7 @@ function Today({ tenant }: { tenant: MyTenant }) {
         }
         shortcuts={
           <Shortcuts
-            walkIn={
-              can(tenant, "bookings:create") && canOpen(tenant, "/calendar")
-                ? { venue: venues.picked?.id }
-                : undefined
-            }
+            onWalkIn={canBook ? () => openWalkIn() : undefined}
             checkIn={canOpen(tenant, "/check-ins") && hasGym}
             onSell={
               can(tenant, "memberships:create") && sellAt?.length
@@ -145,7 +150,8 @@ function Today({ tenant }: { tenant: MyTenant }) {
               now={now}
               venueCards={live.venueCards}
               onBooking={(booking) => openBooking(booking)}
-              onFree={(_, venue) => void navigate({ to: "/calendar", search: { venue: venue.id } })}
+              onFree={canBook ? openWalkIn : undefined}
+              landed={landed}
             />
           )
         }
@@ -183,6 +189,28 @@ function Today({ tenant }: { tenant: MyTenant }) {
           />
         )}
       </FormModal>
+      {canBook && shown && (
+        <FormModal
+          isOpen={walkInWindow.isOpen}
+          onOpenChange={walkInWindow.setOpen}
+          hue="booking"
+          icon={CalendarPlus}
+          title={walkIns.title}
+        >
+          {walkInWindow.shown && (
+            <QuickWalkIn
+              key={walkInWindow.shown.opening}
+              venues={shown}
+              today={onVenueClock(now, shown[0]!.timeZone).date}
+              from={walkInWindow.shown.from}
+              onBooked={(booking) => {
+                walkInWindow.setOpen(false);
+                setLanded(booking);
+              }}
+            />
+          )}
+        </FormModal>
+      )}
       {membershipNow && membershipVenue && (
         <FormModal
           isOpen={membershipWindow.isOpen}

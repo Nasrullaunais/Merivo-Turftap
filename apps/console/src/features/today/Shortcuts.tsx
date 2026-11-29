@@ -8,7 +8,7 @@ import m from "../../i18n/en/today";
 
 type Props = {
   /** Each is left out when the person's role or venues don't allow it. */
-  walkIn?: { venue?: number };
+  onWalkIn?: () => void;
   checkIn: boolean;
   onSell?: () => void;
 };
@@ -24,15 +24,15 @@ const SHORTCUT =
   "group flex h-full w-full cursor-pointer flex-col items-center justify-center gap-2 tt-card p-3 text-center text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-focus active:scale-[0.985] sm:flex-row sm:justify-start sm:gap-3 sm:p-4 sm:text-start sm:text-base";
 
 /** TOD-02: the counter's common jobs, one press away. */
-export function Shortcuts({ walkIn, checkIn, onSell }: Props) {
+export function Shortcuts({ onWalkIn, checkIn, onSell }: Props) {
   const shortcuts: { key: string; shortcut: ReactNode }[] = [];
-  if (walkIn)
+  if (onWalkIn)
     shortcuts.push({
       key: "walkIn",
       shortcut: (
-        <Link to="/calendar" search={walkIn} className={SHORTCUT}>
+        <button type="button" onClick={onWalkIn} className={SHORTCUT}>
           <Inside hue="booking" icon={CalendarPlus} label={m.walkIn} />
-        </Link>
+        </button>
       ),
     });
   if (checkIn)
