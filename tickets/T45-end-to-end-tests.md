@@ -1,6 +1,6 @@
 # T45 End-to-end journeys (Playwright + axe)
 
-Status: todo · Stories: `POR-05` · Depends on: T30, T20
+Status: done · Stories: `POR-05` · Depends on: T30, T20
 
 ## Goal
 A few key journeys are tested in a real browser at phone width, with axe checking contrast and accessibility.

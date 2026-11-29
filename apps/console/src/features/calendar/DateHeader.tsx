@@ -157,9 +157,9 @@ function StripDay({
       onClick={onPick}
       className={`relative grid w-9 cursor-pointer sm:w-12 justify-items-center gap-1 rounded-xl pt-1.5 pb-2 outline-none transition-[background-color,color,scale] duration-(--tt-dur-2) ease-(--tt-ease) focus-visible:ring-2 focus-visible:ring-focus active:scale-95 ${isFilled ? "bg-accent text-accent-foreground shadow-sm" : isShown ? "bg-accent-soft text-accent-soft-foreground hover:bg-accent-soft-hover" : "hover:bg-[var(--tt-hover)]"} ${day.isClosed && !isFilled ? "tt-striped tt-tone-off text-muted" : ""}`}
     >
-      <span aria-hidden className={`text-xs ${isFilled ? "opacity-85" : "text-muted"}`}>
+      <span aria-hidden className={`text-xs ${isFilled ? "" : "text-muted"}`}>
         {m.weekday(day.date)}
-      </span>
+      </span>{" "}
       <span
         aria-hidden
         className={`text-base leading-none font-semibold tabular-nums sm:text-lg ${isToday && !isFilled ? "text-accent" : ""}`}

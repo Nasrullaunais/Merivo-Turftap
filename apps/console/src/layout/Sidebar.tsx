@@ -238,7 +238,6 @@ function WhoAndWhere({
   return (
     <Dropdown>
       <Dropdown.Trigger
-        aria-label={m.whoAndWhere(name, role)}
         className={`${rowBase} w-full gap-2.5 border border-[var(--tt-line)] p-1.5 text-start ${collapsed ? "justify-center border-transparent" : ""}`}
       >
         <span
@@ -247,15 +246,12 @@ function WhoAndWhere({
         >
           {name.charAt(0).toUpperCase()}
         </span>
-        {!collapsed && (
-          <>
-            <span className="grid min-w-0 flex-1">
-              <span className="truncate font-medium text-foreground">{name}</span>
-              <span className="truncate text-xs text-muted">{role}</span>
-            </span>
-            <ChevronsUpDown aria-hidden size={16} className="shrink-0 text-muted" />
-          </>
-        )}
+        <span className={collapsed ? "sr-only" : "grid min-w-0 flex-1"}>
+          <span className="truncate font-medium text-foreground">{name}</span>{" "}
+          <span className="sr-only">{m.whoSeparator}</span>{" "}
+          <span className="truncate text-xs text-muted">{role}</span>
+        </span>
+        {!collapsed && <ChevronsUpDown aria-hidden size={16} className="shrink-0 text-muted" />}
       </Dropdown.Trigger>
       <Dropdown.Popover placement={collapsed ? "end bottom" : "top start"} className="min-w-56">
         <Dropdown.Menu

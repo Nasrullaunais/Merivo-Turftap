@@ -42,12 +42,12 @@ export function CopyRow({
     <button
       type="button"
       onClick={copy}
-      aria-label={m.pay.copy(label)}
+      aria-label={m.pay.copy(label, value)}
       data-copied={copied}
       className={`tt-t1 group flex min-w-0 items-center justify-between gap-2 rounded-xl px-3 py-2 text-left active:scale-[0.98] ${onCard ? "hover:bg-white/12 data-[copied=true]:bg-white/16" : "hover:bg-[color-mix(in_oklab,var(--tt-hue)_10%,var(--tt-panel))]"} ${className}`}
     >
       <span className="grid min-w-0">
-        <span className={`text-xs ${onCard ? "text-white/70" : "text-muted"}`}>{label}</span>
+        <span className={`text-xs ${onCard ? "text-white/70" : "text-muted"}`}>{label}</span>{" "}
         <span className={`truncate font-semibold tabular-nums ${valueClassName}`}>{value}</span>
       </span>
       <span

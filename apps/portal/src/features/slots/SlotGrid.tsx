@@ -99,7 +99,7 @@ export function SlotGrid({ slots, timeZone, slotMs, choice, block, onPick }: Pro
                       className={`text-base font-semibold tabular-nums ${slot.free ? "" : "line-through decoration-1"}`}
                     >
                       {m.clock(slot.startsAt, timeZone)}
-                    </span>
+                    </span>{" "}
                     <span
                       key={slot.free ? slot.price.amount : m.taken}
                       className="animate-tt-fade text-xs text-muted tabular-nums"

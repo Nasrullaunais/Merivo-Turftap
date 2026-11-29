@@ -10,7 +10,7 @@
 | Port contract tests | `bun test` | Every adapter of a port passes the same suite (`ports/<port>.contract-test.ts`). The S3 adapter's run needs SeaweedFS and runs only when `TEST_S3_ENDPOINT` is set. The Gemini receipt reader's run calls Google with 3 made-up receipts and runs only when `TEST_GEMINI_API_KEY` is set. The WhatsApp adapter's run sends real messages and runs only when the `TEST_WHATSAPP_*` settings are set. |
 | Architecture tests | `archunit` (npm) under `bun test` and Vitest | The rules below |
 | Component tests | Vitest + Testing Library | Pages with a mocked API |
-| End-to-end | Playwright + axe | A few key journeys per app, phone width, accessibility |
+| End-to-end | Playwright + axe (`e2e/`) | A few key journeys in a real browser, with an accessibility check on every page they visit ([below](#end-to-end-journeys)) |
 
 - Test names describe behaviour: `cancel_refusesAfterCutOff`.
 - Every bug fix starts with a failing test.
@@ -18,6 +18,16 @@
 - API tests use the `turftap_test` database (`TEST_DATABASE_URL`), never the development one.
 - Each API test run starts from empty tables. `uniquePhone()` counts up within the run, so two tests never pick the same phone number by chance.
 - Story IDs (`BKG-06`) appear in the `describe` name of the tests that cover them.
+
+## End-to-end journeys
+
+`bun run e2e` runs the journeys in `e2e/journeys/` in Chromium. The first time, install the browser with `cd e2e && bunx playwright install chromium`. CI runs them as their own `e2e` job beside `check`.
+
+- **Journeys:** a customer browses, signs in, books and sends a receipt on the portal at 360px; Front Desk accepts a receipt and finds the booking confirmed on the calendar; Front Desk books a walk-in from the calendar. Console journeys run twice, at 390px (phone) and 1280px (desktop).
+- **Own servers and data:** each run starts the API and both apps on ports 3100, 5273 and 5274, so `bun run dev` can keep running. The API uses every `fake` adapter, whatever `.env` says. The `turftap_e2e` database (`E2E_DATABASE_URL`) is dropped, rebuilt and seeded at the start of every run.
+- **Shared database:** the phone and desktop runs share it, so each picks its own customer and time. Retries are off, because a retry would find its own booking from the first try.
+- **Accessibility:** `expectAccessible(page)` runs axe for WCAG 2.2 AA after each step. It turns on reduced motion just for the check, so colours are read once a fade has finished. It skips React Aria's hidden announcer, which points at messages it has already removed. A problem doesn't stop the journey: the run lists every page's problems, then fails.
+- **Receipt images:** the fake file storage hands out links to `fake-storage.local`; the journeys answer those with a real receipt image.
 
 ## Architecture rules: API (`apps/api/src/architecture.test.ts`)
 

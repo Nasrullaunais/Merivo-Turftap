@@ -5,7 +5,8 @@
   "workspaces": [
     "apps/*",
     "packages/*",
-    "tools/*"
+    "tools/*",
+    "e2e"
   ],
   "scripts": {
     "dev": "bun run --filter '@turftap/api' --filter '@turftap/portal' --filter '@turftap/console' dev",
@@ -30,7 +31,8 @@
     "assistant:setup": "bun n8n/setup.ts",
     "emulator": "bun run --filter '@turftap/chat-emulator' dev",
     "assistant:export": "bun n8n/export.ts",
-    "assistant:check": "bun n8n/check-prompt.ts"
+    "assistant:check": "bun n8n/check-prompt.ts",
+    "e2e": "bun run --filter '@turftap/e2e' e2e"
   },
   "devDependencies": {
     "oxlint": "^1.94.0",

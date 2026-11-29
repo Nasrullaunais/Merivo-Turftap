@@ -88,12 +88,14 @@ describe("PAY-01 see how to pay", () => {
       await screen.findByRole("heading", { name: "Send LKR 4,500 to confirm" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("timer")).toHaveAccessibleName("18:00 left to pay");
-    expect(screen.getByRole("button", { name: "Copy account number" })).toHaveTextContent(
+    expect(screen.getByRole("button", { name: /^Copy account number,/ })).toHaveTextContent(
       "8001 2345 6789",
     );
-    expect(screen.getByRole("button", { name: "Copy bank" })).toHaveTextContent("Commercial Bank");
-    expect(screen.getByRole("button", { name: "Copy branch" })).toHaveTextContent("Kollupitiya");
-    expect(screen.getByRole("button", { name: "Copy account name" })).toHaveTextContent(
+    expect(screen.getByRole("button", { name: /^Copy bank,/ })).toHaveTextContent(
+      "Commercial Bank",
+    );
+    expect(screen.getByRole("button", { name: /^Copy branch,/ })).toHaveTextContent("Kollupitiya");
+    expect(screen.getByRole("button", { name: /^Copy account name,/ })).toHaveTextContent(
       "Kick Off Sports (Pvt) Ltd",
     );
     expect(screen.getByText("The other LKR 4,500 is paid at the venue.")).toBeInTheDocument();
@@ -113,7 +115,7 @@ describe("PAY-01 see how to pay", () => {
     api();
     renderPortal(PAY_PAGE);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Copy account number" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Copy account number,/ }));
 
     expect(await screen.findByText("Copied")).toBeInTheDocument();
     expect(writeText).toHaveBeenCalledWith("800123456789");

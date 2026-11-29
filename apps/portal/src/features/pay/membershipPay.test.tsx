@@ -74,7 +74,7 @@ describe("MEM-02 pay for a membership", () => {
       await screen.findByRole("heading", { name: "Send LKR\u00a02,500 to confirm" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("timer")).toHaveAccessibleName("18:00 left to pay");
-    expect(screen.getByRole("button", { name: "Copy account number" })).toHaveTextContent(
+    expect(screen.getByRole("button", { name: /^Copy account number,/ })).toHaveTextContent(
       "8001 2345 6789",
     );
     expect(screen.getByText("Tue 1 Dec to Thu 10 Dec")).toBeInTheDocument();

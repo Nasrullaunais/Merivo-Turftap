@@ -171,7 +171,7 @@ export function SlotPicker({ resource, venue, date: asked, onDateChange, onBook 
       >
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <h2 className="text-lg font-semibold tracking-tight">
-            {m.timeTitle}
+            {m.timeTitle}{" "}
             <span className="ml-2 text-sm font-normal text-muted">{m.fullDate(date)}</span>
           </h2>
           {upcoming && upcoming.length > 0 && !closed.data?.has(date) && (

@@ -77,7 +77,7 @@ Status: `todo`, `doing`, `done`, `blocked` (waiting on a decision or an outside 
 | [T42](T42-auth0-in-frontends.md) | Auth0 sign-in in console and portal | SIG-01 | T29 | blocked (Auth0 tenant) |
 | [T43](T43-production-deployment.md) | Production deployment | | | doing (pipeline done; go-live waits on the domain and T40–T42) |
 | [T44](T44-backups.md) | Backups and restore drill | | T43 | todo |
-| [T45](T45-end-to-end-tests.md) | End-to-end journeys (Playwright + axe) | POR-05 | T30, T20 | todo |
+| [T45](T45-end-to-end-tests.md) | End-to-end journeys (Playwright + axe) | POR-05 | T30, T20 | done |
 
 ## Open decisions
 
@@ -137,6 +137,11 @@ Settled in a grilling session with the user. Each answer is written here, then i
 | D-50 | Bank apps often share receipts as PDF files: take those in chat too? | Yes, like photos | Yes: a JPG, PNG or PDF sent as a file counts, up to 5 MB, as on the portal |
 | D-51 | Meta files "you now have access" WhatsApp messages (staff invite, new Owner welcome) under Marketing and rejected them as Utility twice. How do new staff hear about it? | Register them as Marketing | No WhatsApp message from TurfTap. After adding staff, the console offers to send the sign-in link from the Owner's own WhatsApp; the tenant script prints it for the first Owner (T50) |
 | D-52 | Meta won't create the login-code template, and blocks every message to customers, until "Merivo's Business" passes Business Verification. Can Merivo pass it? | (a fact only you know) | Not yet: Merivo isn't registered. Real WhatsApp sending waits for the registration; until then login codes can only go by SMS (T41). Also needed: a payment method on the WhatsApp Business Account and a full business profile (legal name, country, website) |
+| D-53 | When do the browser journeys (T45) run? They take minutes and need a browser | Their own `bun run e2e` and their own CI job | Yes: `bun run check` stays as fast as before, and a broken journey blocks the pull request |
+| D-54 | Which database do the journeys use? | Their own, rebuilt every run | Yes: `turftap_e2e`, dropped, migrated and seeded at the start of each run |
+| D-55 | At what widths do the console journeys run? | Phone and desktop | Yes: 390px and 1280px. The portal journey runs at 360px |
+| D-56 | How strict is the accessibility check? | Any WCAG AA problem fails; fix what it finds now | Yes. Design changes go to the user first (D-57) |
+| D-57 | Teal text on light teal (4.3:1) and grey text on a selected row (4.4:1) were under 4.5:1 | Darken the teal and the grey by 2% | Yes: `--accent` and `--muted` go from `oklch` lightness 0.52 to 0.50 |
 
 ## Open questions for venue owners
 

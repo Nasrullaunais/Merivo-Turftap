@@ -137,9 +137,10 @@ describe("MEM-02 buy a membership", () => {
     api();
     renderPortal(BUY_PAGE);
 
-    expect(
-      await screen.findByRole("button", { name: "Today, Saturday 28 November" }),
-    ).toHaveAttribute("aria-pressed", "true");
+    expect(await screen.findByRole("button", { name: "Today 28 Nov" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     expect(screen.getByText("Sat 28 Nov to Mon 7 Dec")).toBeInTheDocument();
     expect(screen.getByText("LKR 2,500")).toBeInTheDocument();
   });
@@ -155,7 +156,7 @@ describe("MEM-02 buy a membership", () => {
     const fetch = api();
     const router = renderPortal(BUY_PAGE);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Tuesday 1 December" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Tue 1 Dec" }));
     expect(await screen.findByText("Tue 1 Dec to Thu 10 Dec")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Buy membership/ }));
 
@@ -174,7 +175,7 @@ describe("MEM-02 buy a membership", () => {
     });
     const router = renderPortal(BUY_PAGE);
 
-    await screen.findByRole("button", { name: "Today, Saturday 28 November" });
+    await screen.findByRole("button", { name: "Today 28 Nov" });
     fireEvent.click(screen.getByRole("button", { name: /Buy membership/ }));
 
     await waitFor(() => expect(requestsTo(fetch, "POST", "/v1/memberships")).toHaveLength(1));
@@ -247,8 +248,6 @@ describe("MEM-04 renew", () => {
     expect(
       await screen.findByRole("heading", { name: "Start your membership" }),
     ).toBeInTheDocument();
-    expect(
-      await screen.findByRole("button", { name: "Today, Saturday 28 November" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Today 28 Nov" })).toBeInTheDocument();
   });
 });

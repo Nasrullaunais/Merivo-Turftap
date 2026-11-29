@@ -71,4 +71,5 @@ Code shared by **both** apps goes in `packages/ui` (theme, components, `ApiError
 - The Staff Console's look, motion and loading rules are in [console-design.md](console-design.md): neutral backgrounds, teal accent, a hue per kind of thing and a tone per state. Booking states always show colour **and** an icon: waiting for payment, waiting for check, confirmed, blocked.
 - Icons come from `lucide-react` only.
 - WCAG AA contrast (4.5:1). The end-to-end tests run axe to check it.
+- Words in separate `<span>`s inside one button or link need a `{" "}` between them. Flex and grid layouts show the gap, but the text a screen reader reads would run together ("6:00 AMLKR 4,500"). An `aria-label` must contain the words shown, in the same order.
 - Pages over about 300 lines are split: a hook owns the data and state, and small components own each section.

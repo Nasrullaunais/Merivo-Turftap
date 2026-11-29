@@ -101,7 +101,7 @@ Each state has one tone and one icon, the same everywhere:
 
 ### 3.4 Teal is the accent
 
-Teal (`--accent`, `oklch(0.52 0.1 186)`, white text at 5:1) does two jobs only:
+Teal (`--accent`, `oklch(0.5 0.1 186)`, white text at 5.7:1, and still 4.5:1 as text on its own light tint) does two jobs only:
 
 - **Actions**: the one primary button in a view, links, the focus ring, selected controls.
 - **Where you are**: the current page in the sidebar (a teal tint). (The accent mark beside the page title was dropped for gen-ui V2's plain top row.)

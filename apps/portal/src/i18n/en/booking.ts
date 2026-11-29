@@ -69,7 +69,7 @@ export default {
     branch: "Branch",
     accountName: "Account name",
     accountNumber: "Account number",
-    copy: (what: string) => `Copy ${what.toLowerCase()}`,
+    copy: (what: string, value: string) => `Copy ${what.toLowerCase()}, ${value}`,
     copied: "Copied",
     restAtVenue: (amount: string) => `The other ${amount} is paid at the venue.`,
     tapToCopy: "Tap any line to copy it",
