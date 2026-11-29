@@ -198,6 +198,7 @@ for (const member of members) {
       status: "ACTIVE",
       priceAmount: plan.priceAmount,
       priceCurrency: plan.priceCurrency,
+      channel: "CONSOLE",
       amountDue: 0,
       createdBy: owner!.id,
     })
@@ -268,7 +269,7 @@ for (let daysAgo = PAST_DAYS; daysAgo >= 1; daysAgo--) {
         startsAt,
         endsAt: new Date(startsAt.getTime() + court!.slotMinutes * 60_000),
         status: "CONFIRMED",
-        source: "WALK_IN",
+        channel: "CONSOLE",
         ...price,
         amountDue: 0,
         cancellationCutOffHours: CANCELLATION_CUT_OFF_HOURS,
