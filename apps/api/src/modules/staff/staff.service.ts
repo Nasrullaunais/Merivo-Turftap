@@ -16,6 +16,7 @@ type VenueAccess = { allVenues: boolean; venueIds: number[] };
 
 const toStaff = (row: StaffRow, person: Person, venueIds: number[]): Staff => ({
   id: row.id,
+  userId: row.userId,
   phone: person.phone,
   name: person.name,
   role: row.role,

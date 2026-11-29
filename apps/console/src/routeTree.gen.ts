@@ -17,6 +17,7 @@ import { Route as SignedInNoAccessRouteImport } from './routes/_signedIn/no-acce
 import { Route as SignedInTenantIndexRouteImport } from './routes/_signedIn/_tenant/index'
 import { Route as SignedInTenantCalendarRouteImport } from './routes/_signedIn/_tenant/calendar'
 import { Route as SignedInTenantCheckInsRouteImport } from './routes/_signedIn/_tenant/check-ins'
+import { Route as SignedInTenantHistoryRouteImport } from './routes/_signedIn/_tenant/history'
 import { Route as SignedInTenantMembershipPlansRouteImport } from './routes/_signedIn/_tenant/membership-plans'
 import { Route as SignedInTenantMembershipsRouteImport } from './routes/_signedIn/_tenant/memberships'
 import { Route as SignedInTenantReceiptChecksRouteImport } from './routes/_signedIn/_tenant/receipt-checks'
@@ -61,6 +62,11 @@ const SignedInTenantCalendarRoute = SignedInTenantCalendarRouteImport.update({
 const SignedInTenantCheckInsRoute = SignedInTenantCheckInsRouteImport.update({
   id: '/check-ins',
   path: '/check-ins',
+  getParentRoute: () => SignedInTenantRoute,
+} as any)
+const SignedInTenantHistoryRoute = SignedInTenantHistoryRouteImport.update({
+  id: '/history',
+  path: '/history',
   getParentRoute: () => SignedInTenantRoute,
 } as any)
 const SignedInTenantMembershipPlansRoute =
@@ -112,6 +118,7 @@ export interface FileRoutesByFullPath {
   '/no-access': typeof SignedInNoAccessRoute
   '/calendar': typeof SignedInTenantCalendarRoute
   '/check-ins': typeof SignedInTenantCheckInsRoute
+  '/history': typeof SignedInTenantHistoryRoute
   '/membership-plans': typeof SignedInTenantMembershipPlansRoute
   '/memberships': typeof SignedInTenantMembershipsRoute
   '/receipt-checks': typeof SignedInTenantReceiptChecksRoute
@@ -127,6 +134,7 @@ export interface FileRoutesByTo {
   '/no-access': typeof SignedInNoAccessRoute
   '/calendar': typeof SignedInTenantCalendarRoute
   '/check-ins': typeof SignedInTenantCheckInsRoute
+  '/history': typeof SignedInTenantHistoryRoute
   '/membership-plans': typeof SignedInTenantMembershipPlansRoute
   '/memberships': typeof SignedInTenantMembershipsRoute
   '/receipt-checks': typeof SignedInTenantReceiptChecksRoute
@@ -144,6 +152,7 @@ export interface FileRoutesById {
   '/_signedIn/no-access': typeof SignedInNoAccessRoute
   '/_signedIn/_tenant/calendar': typeof SignedInTenantCalendarRoute
   '/_signedIn/_tenant/check-ins': typeof SignedInTenantCheckInsRoute
+  '/_signedIn/_tenant/history': typeof SignedInTenantHistoryRoute
   '/_signedIn/_tenant/membership-plans': typeof SignedInTenantMembershipPlansRoute
   '/_signedIn/_tenant/memberships': typeof SignedInTenantMembershipsRoute
   '/_signedIn/_tenant/receipt-checks': typeof SignedInTenantReceiptChecksRoute
@@ -162,6 +171,7 @@ export interface FileRouteTypes {
     | '/no-access'
     | '/calendar'
     | '/check-ins'
+    | '/history'
     | '/membership-plans'
     | '/memberships'
     | '/receipt-checks'
@@ -177,6 +187,7 @@ export interface FileRouteTypes {
     | '/no-access'
     | '/calendar'
     | '/check-ins'
+    | '/history'
     | '/membership-plans'
     | '/memberships'
     | '/receipt-checks'
@@ -193,6 +204,7 @@ export interface FileRouteTypes {
     | '/_signedIn/no-access'
     | '/_signedIn/_tenant/calendar'
     | '/_signedIn/_tenant/check-ins'
+    | '/_signedIn/_tenant/history'
     | '/_signedIn/_tenant/membership-plans'
     | '/_signedIn/_tenant/memberships'
     | '/_signedIn/_tenant/receipt-checks'
@@ -266,6 +278,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignedInTenantCheckInsRouteImport
       parentRoute: typeof SignedInTenantRoute
     }
+    '/_signedIn/_tenant/history': {
+      id: '/_signedIn/_tenant/history'
+      path: '/history'
+      fullPath: '/history'
+      preLoaderRoute: typeof SignedInTenantHistoryRouteImport
+      parentRoute: typeof SignedInTenantRoute
+    }
     '/_signedIn/_tenant/membership-plans': {
       id: '/_signedIn/_tenant/membership-plans'
       path: '/membership-plans'
@@ -321,6 +340,7 @@ declare module '@tanstack/react-router' {
 interface SignedInTenantRouteChildren {
   SignedInTenantCalendarRoute: typeof SignedInTenantCalendarRoute
   SignedInTenantCheckInsRoute: typeof SignedInTenantCheckInsRoute
+  SignedInTenantHistoryRoute: typeof SignedInTenantHistoryRoute
   SignedInTenantMembershipPlansRoute: typeof SignedInTenantMembershipPlansRoute
   SignedInTenantMembershipsRoute: typeof SignedInTenantMembershipsRoute
   SignedInTenantReceiptChecksRoute: typeof SignedInTenantReceiptChecksRoute
@@ -334,6 +354,7 @@ interface SignedInTenantRouteChildren {
 const SignedInTenantRouteChildren: SignedInTenantRouteChildren = {
   SignedInTenantCalendarRoute: SignedInTenantCalendarRoute,
   SignedInTenantCheckInsRoute: SignedInTenantCheckInsRoute,
+  SignedInTenantHistoryRoute: SignedInTenantHistoryRoute,
   SignedInTenantMembershipPlansRoute: SignedInTenantMembershipPlansRoute,
   SignedInTenantMembershipsRoute: SignedInTenantMembershipsRoute,
   SignedInTenantReceiptChecksRoute: SignedInTenantReceiptChecksRoute,

@@ -80,9 +80,10 @@ Status: `todo`, `doing`, `done`, `blocked` (waiting on a decision or an outside 
 | [T45](T45-end-to-end-tests.md) | End-to-end journeys (Playwright + axe) | POR-05 | T30, T20 | done |
 | **J. History and summaries** |||||
 | [T51](T51-history-recorded.md) | Record every change in History | HIS-01 | | done |
-| [T52](T52-history-api-and-console.md) | History in the API and the console | HIS-02, HIS-03 | T51 | todo |
+| [T52](T52-history-api-and-console.md) | History in the API and the console | HIS-02, HIS-03 | T51 | done |
 | [T53](T53-summaries-api.md) | Summaries API | SUM-01 to SUM-04 | T51 | todo |
 | [T54](T54-summaries-console.md) | Summaries screen | SUM-01 to SUM-04 | T53 | todo |
+| [T55](T55-history-names-the-record.md) | Each History entry names its record and opens it | HIS-03 | T52 | todo |
 
 ## Open decisions
 
@@ -162,6 +163,10 @@ Settled in a grilling session with the user. Each answer is written here, then i
 | D-70 | What does "how full" mean? | Held time ÷ opening hours minus Closed Dates and Blocked Times | Yes |
 | D-71 | How much to prepare for OpenTelemetry now? | Keep it separate; only the request id on History | Yes |
 | D-72 | How is the work split? | Four tickets, API first (T51 to T54) | Yes |
+| D-73 | Front Desk has no `history:read`, but must see the History of records they can open. How? | The History service checks the permission itself (`serviceChecksPermission` on `defineResource`) | Yes (2026-11-29, T52) |
+| D-74 | Memberships have no page of their own. Where does their History show? | Pressing a membership card opens it in a window, with its History | Yes |
+| D-75 | Who writes "who did it" ("Assistant", "TurfTap")? | The API sends the kind of person and their name; the console words the rest | Yes, so every word on screen can be translated |
+| D-76 | The tenant's History list doesn't say which booking, payment or membership an entry is about. How? | Each entry shows a short label (customer, resource, time) and opens its record when pressed | Yes, as a follow-up ticket (T55), 2026-11-29 |
 
 ## Open questions for venue owners
 

@@ -57,6 +57,7 @@ These are still resources, with only the operations that make sense:
 | `tenant` | get (`/v1/tenant`) | The caller's tenant: `{ slug, name }`, for the portal's top bar (`POR-01`). Declared with `defineSingleton({ about: "tenant" })`: one GET with no id, open without sign-in, that needs a tenant like every other call ([tickets D-37](../../tickets/README.md#open-decisions)). |
 | `files` | create | Uploads one file as a multipart form (`file`, `purpose`) and returns its id, which another resource then points at (`POST /v1/photos { fileId }`, `POST /v1/payments { kind: "TRANSFER", fileId }`). The resource declares `upload: { maxBytes }`; a body much larger is cut off with 413 before it is read. The API checks the file's first bytes, not the name or type the browser sends: photos are JPG or PNG, receipts JPG, PNG or PDF. Customers and the Assistant may upload receipts only. There is no get: download links come with the resource that uses the file, such as a photo's `url` or a payment's `receiptUrl`. |
 | `whatsapp-numbers` | list | The Assistant finds which tenant a chat belongs to (`?phoneNumberId=`), before it knows the tenant. Declared with `forAssistantWithoutTenant: ["list"]`: nobody else may call it, no tenant header is needed, and the service receives a `Caller` without a tenant. Platform Admins link numbers with scripts, not the API. |
+| `history` | list | Who changed what, newest first ([ADR 0013](../adr/0013-history-in-one-locked-table.md)). With `?subjectType=booking&subjectId=42` (bookings, payments and memberships only) it is that record's History, open to anyone who may `get` the record: the service checks the record's read permission and asks the record's own service, so venue limits apply as there (`HIS-02`). Without a subject it is the tenant's History and needs `history:read` (`HIS-03`). Filters: `venueId`, `userId`, `action`, `from`, `to` (`to` left out). Staff limited to some venues see only their venues' entries, and none of the tenant-wide ones (`venueId` null). Each entry says who did it as `actorType` plus `actorName`, the staff member's or customer's name looked up when read; it is null for the Assistant and TurfTap, which the console names itself. Declared with `serviceChecksPermission: ["list"]`, the one resource whose permission depends on the request. |
 | `events` | list | A Server-Sent Events stream (the server keeps the connection open and pushes events), so the console updates without refreshing. Events carry only a type and an id; the screen refetches. See [Live updates](#live-updates-events). |
 
 ## Live updates (`events`)
@@ -101,6 +102,7 @@ Platform Admins manage tenants and WhatsApp numbers with scripts on the server i
 | `check-ins` | memberships | list, get, create, delete (undo, only in the first 5 minutes) | |
 | `files` | files | create | |
 | `events` | notifications | list | |
+| `history` | history | list | |
 
 "Open without sign-in" still needs `X-Tenant-Slug`, so the portal only ever sees one tenant's data.
 
@@ -117,6 +119,9 @@ Permission names are `<resource>:<action>`, where action is `read`, `create`, `u
 | `customers`, `bookings`, `payments`, `memberships` | ✓ | ✓ | read, create, update |
 | `check-ins` | ✓ | ✓ | read, create, delete |
 | `repeat-series` | ✓ | ✓ | read |
+| `history` (the tenant's list) | ✓ | read | |
+
+A record's History needs no `history` permission: it follows the record's own read permission (`HIS-02`).
 
 Customers and the Assistant don't use this table. Their access is fixed in code: they see only their own bookings, memberships and payments, plus whatever the portal can open without sign-in. Of files and payments they may only upload a receipt and send it as a `TRANSFER` payment.
 

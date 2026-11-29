@@ -49,6 +49,8 @@ For each route it: checks who may call it, parses the id, query and body with Zo
 
 Resources that customers or the Assistant may call list those operations in `forCustomers`; the service then limits them to the customer's own rows.
 
+A resource whose permission depends on the request lists the operation in `serviceChecksPermission`; the route then lets any staff member through, and the service checks with `hasPermission(auth, "history:read")` from `lib/auth/permissions.ts`. `history` is the one user: a record's History follows that record's permission, the tenant's History needs `history:read`. Keep it rare.
+
 ## Services
 
 ```ts

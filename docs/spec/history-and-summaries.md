@@ -21,6 +21,7 @@ As **Staff**, I want to see the History of a booking, payment or membership I'm 
 As an **Owner** or **Manager**, I want one list of every change in the tenant, so that I can see what my staff and customers did.
 - I can narrow it by person, kind of change, venue and dates.
 - A Manager limited to some venues sees only those venues' changes, and none of the tenant-wide ones (staff, tenant settings).
+- Each entry says which record it is about (for a booking: customer, resource and time), and pressing a booking, payment or membership opens it.
 - Front Desk doesn't have this list.
 
 ## Summaries

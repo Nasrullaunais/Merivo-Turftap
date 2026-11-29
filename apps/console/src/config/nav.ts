@@ -2,6 +2,7 @@ import {
   BadgeCheck,
   CalendarDays,
   DoorOpen,
+  History,
   type LucideIcon,
   MapPin,
   ReceiptText,
@@ -82,5 +83,6 @@ export const NAV_GROUPS: NavSection[][] = [
       isIn: under("/venues", "/resources"),
     },
     { label: m.nav.staff, icon: Users, hue: "people", to: "/staff", isIn: under("/staff") },
+    { label: m.nav.history, icon: History, hue: "plain", to: "/history", isIn: under("/history") },
   ],
 ];

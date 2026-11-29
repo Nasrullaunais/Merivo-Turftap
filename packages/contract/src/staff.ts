@@ -12,6 +12,8 @@ export type StaffRole = z.infer<typeof StaffRole>;
 export const Staff = z
   .object({
     id: Id,
+    /** The person's id across tenants; History names who made a change by it. */
+    userId: Id,
     phone: PhoneNumber,
     name: z.string().nullable(),
     role: StaffRole,

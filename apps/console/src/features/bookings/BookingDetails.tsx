@@ -24,9 +24,11 @@ import { type FormEvent, type ReactNode, useState } from "react";
 
 import { BOOKING_ICONS, BOOKING_TONES } from "../../components/bookingLook";
 import { Collapse } from "../../components/Collapse";
-import { TONE_CLASS, type Tone } from "../../components/look";
+import type { Tone } from "../../components/look";
 import { LoadingButton } from "../../components/LoadingButton";
+import { MoneyLine } from "../../components/MoneyLine";
 import { PriceField } from "../../components/PriceField";
+import { RecordHistory } from "../../components/RecordHistory";
 import { Row, ROW_LINK, Rows } from "../../components/Rows";
 import { EmptyLine } from "../../components/Section";
 import { SkeletonRows } from "../../components/SkeletonRows";
@@ -142,7 +144,7 @@ export function BookingDetails({
             </span>
           )}
         </div>
-        <MoneyLine booking={booking} />
+        <MoneyLine {...booking} labels={m} />
       </div>
       {booking.cancelReason && (
         <p className="grid gap-0.5 animate-tt-rise text-sm">
@@ -208,31 +210,8 @@ export function BookingDetails({
           </div>
         </div>
       )}
+      <RecordHistory record={{ type: "booking", id: booking.id }} timeZone={timeZone} />
     </div>
-  );
-}
-
-function MoneyLine({ booking }: { booking: Booking }) {
-  const balanceTone = booking.balance.amount > 0 ? `${TONE_CLASS.watch} tt-tone-text` : "";
-  const amounts = [
-    [m.price, booking.price, ""],
-    [m.paid, booking.paid, ""],
-    [m.balance, booking.balance, balanceTone],
-  ] as const;
-  return (
-    <dl className="grid grid-cols-3 gap-2 border-t border-[var(--tt-line)] pt-3">
-      {amounts.map(([label, money, tone]) => (
-        <div key={label} className="grid gap-0.5">
-          <dt className="text-xs text-muted">{label}</dt>
-          <dd
-            key={money.amount}
-            className={`animate-tt-pop text-lg font-semibold tabular-nums ${tone}`}
-          >
-            {formatMoney(money)}
-          </dd>
-        </div>
-      ))}
-    </dl>
   );
 }
 
