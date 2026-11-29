@@ -2,7 +2,6 @@ import {
   type AvailabilityFilters,
   BOOKING_HORIZON_DAYS,
   CENTS_PER_RUPEE,
-  MAX_PAGE_SIZE,
   minuteOfDay,
   type Money,
   type Page,
@@ -12,7 +11,7 @@ import {
 } from "@turftap/contract";
 
 import type { AuthContext } from "../../lib/auth/context";
-import type { PageRequest } from "../../lib/db";
+import { everyPage, pageOfList } from "../../lib/db";
 import type { ListQuery } from "../../lib/resource";
 import { addDays, instantAt, todayIn, weekdayOf } from "../../lib/time";
 import * as blockedTimesService from "../venues/blocked-times.service";
@@ -143,19 +142,6 @@ export function quote(day: Day, start: number, end: number, now = new Date()): S
   return { resourceId: day.resourceId, startsAt, endsAt, price: priceOf(day, start, end), free };
 }
 
-async function everyPage<T>(list: (page: PageRequest<"createdAt">) => Promise<Page<T>>) {
-  const items: T[] = [];
-  for (let page = 0; ; page++) {
-    const result = await list({
-      page,
-      size: MAX_PAGE_SIZE,
-      sort: { field: "createdAt", direction: "asc" },
-    });
-    items.push(...result.content);
-    if (page + 1 >= result.totalPages) return items;
-  }
-}
-
 /** With `resourceId`, that resource as before; otherwise every bookable one the caller may see. */
 async function resourcesFor(
   auth: AuthContext,
@@ -205,12 +191,5 @@ export async function list(
     .flatMap((day) => slotsOf(day, filters, now))
     .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.resourceId - b.resourceId);
   if (page.sort.direction === "desc") slots.reverse();
-  const first = page.page * page.size;
-  return {
-    content: slots.slice(first, first + page.size),
-    page: page.page,
-    size: page.size,
-    totalElements: slots.length,
-    totalPages: Math.ceil(slots.length / page.size),
-  };
+  return pageOfList(page, slots);
 }

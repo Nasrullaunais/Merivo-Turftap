@@ -1,6 +1,16 @@
 import { type Currency, PAYMENT_KINDS, PAYMENT_STATUSES } from "@turftap/contract";
 import { sql } from "drizzle-orm";
-import { bigint, boolean, check, date, index, pgEnum, pgTable, text } from "drizzle-orm/pg-core";
+import {
+  bigint,
+  boolean,
+  check,
+  date,
+  index,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+} from "drizzle-orm/pg-core";
 
 import { idColumn, timestampColumns } from "../../lib/db/columns";
 import { bookings } from "../bookings/bookings.tables";
@@ -35,10 +45,14 @@ export const payments = pgTable(
       .references(() => files.id)
       .unique("payments_file_unique"),
     createdBy: bigint("created_by", { mode: "number" }).references(() => users.id),
+    /** When the money counts (SUM-01): a receipt's Receipt Check, or cash or a refund being recorded. */
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    decidedBy: bigint("decided_by", { mode: "number" }).references(() => users.id),
     ...timestampColumns(),
   },
   (table) => [
     index("payments_tenant_idx").on(table.tenantId),
+    index("payments_venue_decided_at_idx").on(table.venueId, table.decidedAt),
     index("payments_booking_idx").on(table.bookingId),
     index("payments_venue_idx").on(table.venueId),
     index("payments_membership_idx").on(table.membershipId),

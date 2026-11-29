@@ -16,6 +16,7 @@ import { db, transaction } from "../lib/db";
 import { bookings } from "../modules/bookings/bookings.tables";
 import { historyEntries } from "../modules/history/history.tables";
 import { memberships } from "../modules/memberships/memberships.tables";
+import { payments } from "../modules/payments/payments.tables";
 import { type MessageData, sendMessage } from "../modules/notifications/notifications.jobs";
 import { tenants, users } from "../modules/platform/platform.tables";
 import * as whatsappNumbersService from "../modules/platform/whatsapp-numbers.service";
@@ -286,6 +287,14 @@ export async function passMembershipTimeLimit(membershipId: number) {
 /** Moves a membership's days, so one sold today can be made to have started and ended earlier. */
 export async function moveMembershipDays(membershipId: number, startsOn: string, endsOn: string) {
   await db().update(memberships).set({ startsOn, endsOn }).where(eq(memberships.id, membershipId));
+}
+
+/** Moves when a payment was sent or decided, so Summaries can be tested on chosen days. */
+export async function movePaymentTimes(
+  paymentId: number,
+  times: { createdAt?: Date; decidedAt?: Date },
+) {
+  await db().update(payments).set(times).where(eq(payments.id, paymentId));
 }
 
 /** HIS-01: the History of one record, oldest first. */

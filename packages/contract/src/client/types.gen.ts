@@ -378,7 +378,11 @@ export const Permission = {
     HISTORY_READ: 'history:read',
     HISTORY_CREATE: 'history:create',
     HISTORY_UPDATE: 'history:update',
-    HISTORY_DELETE: 'history:delete'
+    HISTORY_DELETE: 'history:delete',
+    SUMMARIES_READ: 'summaries:read',
+    SUMMARIES_CREATE: 'summaries:create',
+    SUMMARIES_UPDATE: 'summaries:update',
+    SUMMARIES_DELETE: 'summaries:delete'
 } as const;
 
 export type Permission = typeof Permission[keyof typeof Permission];
@@ -526,6 +530,8 @@ export type Payment = {
     receiptUrl: string | null;
     receiptReading: ReceiptReading | null;
     createdBy: number | null;
+    decidedAt: string | null;
+    decidedBy: number | null;
     createdAt: string;
     updatedAt: string;
 };
@@ -634,6 +640,56 @@ export type UpdateRepeatSeries = {
     status: 'ACTIVE' | 'CANCELLED';
     cancelReason?: string;
 };
+
+export type MoneyTakenSummary = {
+    measure: 'moneyTaken';
+    period?: string;
+    venueId?: number;
+    kind?: 'TRANSFER' | 'CASH' | 'REFUND';
+    amount: Money;
+};
+
+export type BookingsSummary = {
+    measure: 'bookings';
+    period?: string;
+    venueId?: number;
+    status?: 'AWAITING_PAYMENT' | 'AWAITING_CHECK' | 'CONFIRMED' | 'EXPIRED' | 'CANCELLED';
+    resourceId?: number;
+    count: number;
+};
+
+export type FillSummary = {
+    measure: 'fill';
+    period?: string;
+    venueId?: number;
+    resourceId?: number;
+    sellableMinutes: number;
+    heldMinutes: number;
+};
+
+export type MembershipsSummary = {
+    measure: 'memberships';
+    period?: string;
+    venueId?: number;
+    planId?: number;
+    active: number;
+    endingSoon: number;
+    started: number;
+    renewed: number;
+};
+
+export type ReceiptChecksSummary = {
+    measure: 'receiptChecks';
+    period?: string;
+    venueId?: number;
+    userId?: number;
+    checked: number;
+    rejected: number;
+    averageWaitMinutes: number | null;
+    waiting: number | null;
+};
+
+export type Summary = MoneyTakenSummary | BookingsSummary | FillSummary | MembershipsSummary | ReceiptChecksSummary;
 
 export type Tenant = {
     slug: string;
@@ -3000,3 +3056,47 @@ export type ListHistoryResponses = {
 };
 
 export type ListHistoryResponse = ListHistoryResponses[keyof ListHistoryResponses];
+
+export type ListSummariesData = {
+    body?: never;
+    path?: never;
+    query: {
+        page?: number;
+        size?: number;
+        sort?: 'period,asc' | 'period,desc';
+        measures: string;
+        groupBy?: string;
+        from: string;
+        to: string;
+        venueId?: number;
+    };
+    url: '/v1/summaries';
+};
+
+export type ListSummariesErrors = {
+    /**
+     * Error
+     */
+    default: ErrorReply;
+};
+
+export type ListSummariesError = ListSummariesErrors[keyof ListSummariesErrors];
+
+export type ListSummariesResponses = {
+    /**
+     * One page
+     */
+    200: {
+        status: number;
+        message: string;
+        data: {
+            content: Array<Summary>;
+            page: number;
+            size: number;
+            totalElements: number;
+            totalPages: number;
+        };
+    };
+};
+
+export type ListSummariesResponse = ListSummariesResponses[keyof ListSummariesResponses];

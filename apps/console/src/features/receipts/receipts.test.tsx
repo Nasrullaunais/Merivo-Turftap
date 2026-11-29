@@ -126,6 +126,8 @@ const transfer = (
   receiptUrl: `http://storage.local/1/receipts/${id}.jpg?sig=abc`,
   receiptReading,
   createdBy: null,
+  decidedAt: null,
+  decidedBy: null,
   createdAt,
   updatedAt: createdAt,
 });

@@ -38,6 +38,8 @@ export async function recordWalkInCash(
     currency: sale.price.currency,
     note: null,
     createdBy: auth.userId ?? null,
+    decidedAt: new Date(),
+    decidedBy: auth.userId ?? null,
   });
   await historyService.record(auth, {
     action: "payment.cash-recorded",

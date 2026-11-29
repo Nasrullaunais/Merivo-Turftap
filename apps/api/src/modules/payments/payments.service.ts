@@ -15,10 +15,12 @@ import type { AuthContext } from "../../lib/auth/context";
 import { transaction } from "../../lib/db";
 import { httpErrors } from "../../lib/errors";
 import { type ListQuery, statusChangedMeanwhile } from "../../lib/resource";
+import { daysWindow } from "../../lib/time";
 import * as bookingsService from "../bookings/bookings.service";
 import * as filesService from "../files/files.service";
 import * as membershipsService from "../memberships/memberships.service";
 import * as historyService from "../history/history.service";
+import * as venuesService from "../venues/venues.service";
 import { paymentErrors } from "./payments.errors";
 import { readReceiptJob } from "./payments.jobs";
 import * as paymentsRepository from "./payments.repository";
@@ -193,6 +195,8 @@ async function record(auth: AuthContext, input: RecordPayment) {
       currency,
       note: input.note,
       createdBy: auth.userId ?? null,
+      decidedAt: new Date(),
+      decidedBy: auth.userId ?? null,
     });
     const action = input.kind === "REFUND" ? "payment.refund-recorded" : "payment.cash-recorded";
     await recordChange(auth, action, null, payment);
@@ -217,7 +221,7 @@ export async function update(auth: AuthContext, id: number, input: UpdatePayment
       id,
       payment.status,
       input.status,
-      { rejectReason: rejectReason ?? null },
+      { rejectReason: rejectReason ?? null, decidedAt: new Date(), decidedBy: auth.userId ?? null },
     );
     if (!checked) throw statusChangedMeanwhile();
     const action = rejectReason === undefined ? "payment.accepted" : "payment.rejected";
@@ -235,4 +239,23 @@ export async function update(auth: AuthContext, id: number, input: UpdatePayment
     const [withUrl] = await withReceipts(auth, [checked]);
     return withUrl!;
   });
+}
+
+/** SUM-01: accepted money per day on the venue's clock it was decided, kind and currency. */
+export async function takenPerDay(auth: AuthContext, venueId: number, from: string, to: string) {
+  const { timeZone } = await venuesService.get(auth, venueId);
+  const window = daysWindow(from, to, timeZone);
+  return paymentsRepository.takenPerDay(auth.tenantId, venueId, timeZone, window);
+}
+
+/** SUM-04: transfers still waiting for a Receipt Check, or checked from `from` to `to`. */
+export async function transfersDuring(
+  auth: AuthContext,
+  venueId: number,
+  from: string,
+  to: string,
+) {
+  const { timeZone } = await venuesService.get(auth, venueId);
+  const window = daysWindow(from, to, timeZone);
+  return paymentsRepository.transfersDuring(auth.tenantId, venueId, timeZone, window);
 }

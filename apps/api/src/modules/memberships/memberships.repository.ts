@@ -248,3 +248,52 @@ export async function markEndingSoon(
     .returning();
   return Promise.all(rows.map((row) => withPlan(tenantId, row).then((found) => found!)));
 }
+
+/** Memberships that kept their days: paid, or still waiting for payment or a Receipt Check. */
+const NOT_LAPSED: MembershipStatus[] = ["AWAITING_PAYMENT", "AWAITING_CHECK", "ACTIVE", "ENDED"];
+const PAID: MembershipStatus[] = ["ACTIVE", "ENDED"];
+
+/**
+ * SUM-03: memberships at the venue whose days overlap `from` to `to`, not lapsed. `renewed` means
+ * it was bought before the same customer's paid membership of that plan ended.
+ */
+export function listOverlapping(
+  tenantId: number,
+  venueId: number,
+  timeZone: string,
+  { from, to }: { from: string; to: string },
+) {
+  const paid = sql.join(
+    PAID.map((status) => sql`${status}`),
+    sql`, `,
+  );
+  // Raw SQL, as Drizzle leaves table names off columns, which a query on the same table needs.
+  const renewed = sql<boolean>`exists (
+    select 1 from memberships earlier
+    where earlier.tenant_id = memberships.tenant_id
+      and earlier.customer_id = memberships.customer_id
+      and earlier.plan_id = memberships.plan_id
+      and earlier.id <> memberships.id
+      and earlier.status in (${paid})
+      and earlier.starts_on < memberships.starts_on
+      and earlier.ends_on >= (memberships.created_at at time zone ${timeZone})::date
+  )`;
+  return db()
+    .select({
+      planId: memberships.planId,
+      startsOn: memberships.startsOn,
+      endsOn: memberships.endsOn,
+      paid: sql<boolean>`${inArray(memberships.status, PAID)}`,
+      renewed,
+    })
+    .from(memberships)
+    .where(
+      and(
+        eq(memberships.tenantId, tenantId),
+        eq(memberships.venueId, venueId),
+        inArray(memberships.status, NOT_LAPSED),
+        lte(memberships.startsOn, to),
+        gte(memberships.endsOn, from),
+      ),
+    );
+}

@@ -315,6 +315,8 @@ for (const member of demoMembers) {
       amount: plan.priceAmount,
       currency: plan.priceCurrency,
       createdBy: owner.id,
+      decidedAt: new Date(),
+      decidedBy: owner.id,
     });
 }
 

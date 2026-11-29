@@ -218,3 +218,58 @@ export async function countStartingBetweenAcrossTenants(from: Date, to: Date) {
     .groupBy(bookings.tenantId);
   return new Map(rows.map((row) => [row.tenantId, row.count]));
 }
+
+/** SUM-02: bookings per resource, status and venue-local day they start on (D-77). */
+export function countPerDay(
+  tenantId: number,
+  venueId: number,
+  timeZone: string,
+  window: { startsAt: Date; endsAt: Date },
+) {
+  const day = sql<string>`to_char(${bookings.startsAt} at time zone ${timeZone}, 'YYYY-MM-DD')`;
+  return (
+    db()
+      .select({
+        date: day,
+        resourceId: bookings.resourceId,
+        status: bookings.status,
+        count: sql<string>`count(*)`.mapWith(Number),
+      })
+      .from(bookings)
+      .where(
+        and(
+          eq(bookings.tenantId, tenantId),
+          eq(bookings.venueId, venueId),
+          gte(bookings.startsAt, window.startsAt),
+          lt(bookings.startsAt, window.endsAt),
+        ),
+      )
+      // By position: the time zone goes in again as a new parameter, so Postgres can't match the day.
+      .groupBy(sql`1`, bookings.resourceId, bookings.status)
+  );
+}
+
+/** SUM-02: every booking at the venue that holds time inside the window. */
+export function listHoldingAtVenue(
+  tenantId: number,
+  venueId: number,
+  window: { startsAt: Date; endsAt: Date },
+) {
+  return db()
+    .select({
+      resourceId: bookings.resourceId,
+      startsAt: bookings.startsAt,
+      endsAt: bookings.endsAt,
+    })
+    .from(bookings)
+    .where(
+      and(
+        eq(bookings.tenantId, tenantId),
+        eq(bookings.venueId, venueId),
+        inArray(bookings.status, HOLDING_STATUSES),
+        lt(bookings.startsAt, window.endsAt),
+        gt(bookings.endsAt, window.startsAt),
+      ),
+    )
+    .orderBy(bookings.startsAt);
+}

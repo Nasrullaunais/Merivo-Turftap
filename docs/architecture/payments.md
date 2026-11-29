@@ -72,6 +72,7 @@ A **Receipt Check** (`PAY-04`, `PAY-05`) is staff PATCHing a `PENDING_CHECK` pay
 - Rejected while the customer already has another booking waiting for payment (D-07 allows one): the booking is cancelled instead, with the reason as its `cancelReason`, and the customer gets `booking_cancelled`.
 - A booking cancelled before the check stays cancelled. Only the payment changes and no message is sent; an accepted transfer counts as paid, so it can be refunded.
 - The payment's status change is one conditional UPDATE, so of two staff checking at once, the second gets 409 (`tt_sts_002`).
+- The check sets `decidedAt` and `decidedBy` (who checked). Cash and refunds get them when recorded. Summaries count money on `decidedAt` (`SUM-01`, D-69). Payments from before these columns existed have them empty, so they're left out of Summaries.
 - The booking calls live in `bookingsService.receiptAccepted` and `receiptRejected`; memberships have their own pair in `membershipsService`, picked by what the payment points at.
 
 ## Memberships

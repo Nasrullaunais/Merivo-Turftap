@@ -56,6 +56,10 @@ export const Payment = z
     /** A transfer's Receipt Reading; `null` until the AI has read it. */
     receiptReading: ReceiptReading.nullable(),
     createdBy: Id.nullable(),
+    /** When the money counted: the Receipt Check, or when cash or a refund was recorded. */
+    decidedAt: Timestamp.nullable(),
+    /** The staff member who checked the receipt or recorded the cash or refund. */
+    decidedBy: Id.nullable(),
     createdAt: Timestamp,
     updatedAt: Timestamp,
   })

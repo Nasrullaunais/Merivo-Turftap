@@ -1,6 +1,6 @@
 # T53 Summaries API
 
-Status: todo · Stories: `SUM-01`, `SUM-02`, `SUM-03`, `SUM-04` · Depends on: T51
+Status: done · Stories: `SUM-01`, `SUM-02`, `SUM-03`, `SUM-04` · Depends on: T51
 
 ## Goal
 Owners and Managers ask for any mix of summary numbers, grouped and over a period, from one read-only resource.
