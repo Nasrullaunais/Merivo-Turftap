@@ -80,6 +80,8 @@ export default {
   moneyTaken: "Money taken",
   howFull: "How full",
   activeMemberships: "Active memberships",
+  whereFrom: "Where bookings came from",
+  share: (percent: number) => `${percent}% of this week's bookings`,
   loadingWeek: "Loading this week",
   /** "↑ 12%" is shown; this is what screen readers hear with it. */
   change: (direction: "up" | "down" | "same", percent: number) =>

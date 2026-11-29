@@ -68,7 +68,7 @@ function Today({ tenant }: { tenant: MyTenant }) {
   const receipts = useReceiptsToCheck(shown, tenant);
   const owing = useMembershipsOwing(shown, tenant);
   const checkIns = useCheckInCount(shown, tenant, now);
-  const { week, withGym } = useWeek(shown, venues.picked, tenant, now);
+  const { week, channels, withGym } = useWeek(shown, venues.picked, tenant, now);
   const places = usePlansOnSale();
   const bookingWindow = useWindow<OpenedBooking>();
   const membershipWindow = useWindow<Membership>();
@@ -156,7 +156,7 @@ function Today({ tenant }: { tenant: MyTenant }) {
               checkIns={can(tenant, "check-ins:read") && hasGym ? checkIns : null}
               full={readable.week ? week && (week.fillToday ?? 0) : null}
             />
-            {readable.week && <ThisWeek week={week} withGym={withGym} />}
+            {readable.week && <ThisWeek week={week} channels={channels} withGym={withGym} />}
           </>
         }
       />

@@ -28,7 +28,9 @@ import {
   balancesToday,
   bookingRange,
   bookingsToday,
+  channelsFrom,
   membershipsOwing,
+  mondayOf,
   OPEN_DAY_LOOKAHEAD,
   resourceNow,
   venueDay,
@@ -235,8 +237,8 @@ export function useCheckInCount(
 }
 
 /**
- * TOD-04: this week against last from Summaries, for Owners and Managers only; Front Desk
- * would be refused, so it is never asked.
+ * TOD-04, SUM-05: this week against last, and where this week's bookings came from, from
+ * Summaries for Owners and Managers only; Front Desk would be refused, so it is never asked.
  */
 export function useWeek(
   venues: Venue[] | undefined,
@@ -248,15 +250,31 @@ export function useWeek(
   const { from, to } = today ? weeksAround(today) : { from: "", to: "" };
   const withGym = venues?.some((venue) => venue.hasGym) ?? false;
   const measures = ["moneyTaken", "fill", ...(withGym ? ["memberships"] : [])].join(",");
+  const enabled = today !== undefined && can(tenant, "summaries:read");
   const week = useQuery({
     ...listSummariesOptions({
       query: { measures, groupBy: "day", from, to, venueId: picked?.id, size: MAX_PAGE_SIZE },
     }),
-    enabled: today !== undefined && can(tenant, "summaries:read"),
+    enabled,
     select: (reply) => reply.data.content,
+  });
+  const channels = useQuery({
+    ...listSummariesOptions({
+      query: {
+        measures: "bookings",
+        groupBy: "channel,status",
+        from: today ? mondayOf(today) : "",
+        to: today ?? "",
+        venueId: picked?.id,
+        size: MAX_PAGE_SIZE,
+      },
+    }),
+    enabled,
+    select: (reply) => channelsFrom(reply.data.content),
   });
   return {
     week: week.data && today ? weekFrom(week.data, today) : undefined,
+    channels: channels.data,
     withGym,
   };
 }

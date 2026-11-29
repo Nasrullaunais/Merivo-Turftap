@@ -7,21 +7,24 @@ import {
   Gauge,
   type LucideIcon,
   Wallet,
+  Waypoints,
 } from "lucide-react";
 import { useId } from "react";
 
+import { ChannelLabel } from "../../components/ChannelLabel";
+import { CHANNEL_LOOK } from "../../components/channelLook";
 import { CountUp } from "../../components/CountUp";
 import { HUE_CLASS, type Hue, TONE_CLASS, type Tone } from "../../components/look";
 import { SkeletonCards } from "../../components/SkeletonRows";
 import { TopicTile } from "../../components/TopicTile";
 import m from "../../i18n/en/today";
-import type { Change, DayBar, Week, WeekNumber } from "./todayModel";
+import type { Change, ChannelCount, DayBar, Week, WeekNumber } from "./todayModel";
 
 const BAR_DELAY_MS = 260;
 const BAR_STAGGER_MS = 40;
 const PERCENT = 100;
 
-type Props = { week: Week | undefined; withGym: boolean };
+type Props = { week: Week | undefined; channels: ChannelCount[] | undefined; withGym: boolean };
 
 type Tile = {
   label: string;
@@ -33,8 +36,8 @@ type Tile = {
   isShare?: boolean;
 };
 
-/** TOD-04: this week against the same days last week, for Owners and Managers. */
-export function ThisWeek({ week, withGym }: Props) {
+/** TOD-04, SUM-05: this week against the same days last week, for Owners and Managers. */
+export function ThisWeek({ week, channels, withGym }: Props) {
   const headingId = useId();
   const tiles: Tile[] = week
     ? [
@@ -73,13 +76,14 @@ export function ThisWeek({ week, withGym }: Props) {
       <h2 id={headingId} className="text-lg font-semibold tracking-tight">
         {m.thisWeek}
       </h2>
-      {!week ? (
-        <SkeletonCards label={m.loadingWeek} cards={withGym ? 3 : 2} min="16rem" />
+      {!week || !channels ? (
+        <SkeletonCards label={m.loadingWeek} cards={tiles.length + 1} min="16rem" />
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
           {tiles.map((tile, index) => (
             <WeekTile key={tile.label} tile={tile} index={index} />
           ))}
+          <ChannelsTile channels={channels} index={tiles.length} />
         </div>
       )}
     </section>
@@ -170,5 +174,48 @@ function DayBars({ days, hue, isShare, delay }: BarsProps) {
         );
       })}
     </div>
+  );
+}
+
+/** SUM-05: a row per Channel with its count and a bar of its share, in the booking hue. */
+function ChannelsTile({ channels, index }: { channels: ChannelCount[]; index: number }) {
+  return (
+    <article
+      aria-label={m.whereFrom}
+      style={{ animationDelay: `${index * BAR_STAGGER_MS}ms` }}
+      className="grid animate-tt-card-in gap-3 tt-panel p-4"
+    >
+      <div className="flex items-center gap-2.5">
+        <TopicTile hue="booking" icon={Waypoints} size={28} />
+        <h3 className="text-sm font-medium">{m.whereFrom}</h3>
+      </div>
+      <ul className={`grid gap-2.5 text-sm ${HUE_CLASS.booking}`}>
+        {channels.map(({ channel, count, percent }, row) => (
+          <li key={channel} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
+            <span className="truncate text-muted">
+              <ChannelLabel channel={channel} />
+            </span>
+            <CountUp value={count} className="text-right font-semibold" />
+            <span
+              role="meter"
+              aria-label={CHANNEL_LOOK[channel].label}
+              aria-valuemin={0}
+              aria-valuemax={PERCENT}
+              aria-valuenow={percent}
+              aria-valuetext={m.share(percent)}
+              className="col-span-2 mt-1 h-1.5 overflow-hidden rounded-full bg-[var(--tt-field)]"
+            >
+              <span
+                className="block h-full origin-left animate-tt-grow rounded-full bg-[var(--tt-hue)]"
+                style={{
+                  width: `${percent}%`,
+                  animationDelay: `${BAR_DELAY_MS + (index + row) * BAR_STAGGER_MS}ms`,
+                }}
+              />
+            </span>
+          </li>
+        ))}
+      </ul>
+    </article>
   );
 }

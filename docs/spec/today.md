@@ -51,6 +51,7 @@ As an **Owner**, I want the day's and the week's headline numbers on the first p
 - **Today so far**, for every role: today's bookings and today's check-ins (the check-ins only with a gym). Owners and Managers also see how full today is (`SUM-02`).
 - **This week**, for Owners and Managers only: Money taken (`SUM-01`), How full (`SUM-02`) and Active memberships (`SUM-03`, only with a gym). Each shows this week's number so far, the change from the same days of last week (so a Tuesday is compared with last Monday and Tuesday, not a whole week), and one small bar per day.
 - Weeks start on Monday, as in Summaries.
+- **This week** also shows **Where bookings came from**: this week's bookings so far per Channel (`SUM-05`), each with its count and share. Only bookings that hold their time count: waiting for payment, waiting for a Receipt Check, or confirmed.
 - Pressing a number opens that part of the Summaries page.
 
 ## TOD-05 Get set up
