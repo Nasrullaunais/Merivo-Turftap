@@ -11,7 +11,17 @@ import { nowStamp, uid } from "./lib/util";
 import type { ChatMessage, Choice, Choices, Settings } from "./types";
 
 const POLL_INTERVAL_MS = 1500;
-const REPLY_WAIT_MS = 20_000;
+// The first answer after n8n starts can take half a minute.
+const REPLY_WAIT_MS = 60_000;
+
+// `bun run demo` opens ?business=…&phone=…&name=Riders: set up, and shown like a business chat.
+const link = new URLSearchParams(location.search);
+const linkedSettings: Settings | undefined =
+  link.get("business") && link.get("phone")
+    ? { businessNumberId: link.get("business")!, phone: link.get("phone")! }
+    : undefined;
+const contactName = link.get("name") ?? undefined;
+if (contactName) document.title = `${contactName} · WhatsApp`;
 
 const greeting = (): ChatMessage => ({
   id: uid(),
@@ -21,11 +31,17 @@ const greeting = (): ChatMessage => ({
 });
 
 export default function App() {
-  const [settings, setSettings] = useLocalStorage<Settings>("settings", {
+  const [savedSettings, setSettings] = useLocalStorage<Settings>("settings", {
     businessNumberId: "",
     phone: "",
   });
-  const [messages, setMessages] = useState<ChatMessage[]>(() => [greeting()]);
+  const [settings, setLinkedSettings] = useState(linkedSettings ?? savedSettings);
+  const changeSettings = (next: Settings) => {
+    setLinkedSettings(next);
+    setSettings(next);
+  };
+  const firstMessages = () => (contactName ? [] : [greeting()]);
+  const [messages, setMessages] = useState<ChatMessage[]>(firstMessages);
   const [draft, setDraft] = useState("");
   const [waiting, setWaiting] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -159,12 +175,13 @@ export default function App() {
     <div className="app">
       <Header
         settings={settings}
+        contactName={contactName}
         live={live}
         panelOpen={panelOpen}
         onTogglePanel={() => setPanelOpen((open) => !open)}
-        onNewChat={() => setMessages([greeting()])}
+        onNewChat={() => setMessages(firstMessages())}
       />
-      <ControlPanel open={panelOpen} settings={settings} onChange={setSettings} />
+      <ControlPanel open={panelOpen} settings={settings} onChange={changeSettings} />
       <main className="stream" ref={scrollRef}>
         <div className="stream__inner">
           {messages.map((m) => (
