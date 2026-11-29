@@ -32,6 +32,7 @@ import {
   membershipsOwing,
   mondayOf,
   OPEN_DAY_LOOKAHEAD,
+  dayParts,
   resourceNow,
   venueDay,
   weekFrom,
@@ -154,7 +155,10 @@ export function useNowAndNext(
       day,
       resources: resources.data
         .filter((resource) => resource.venueId === day.venue.id)
-        .map((resource) => resourceNow(resource, day, bookings, blocks.data, now)),
+        .map((resource) => ({
+          ...resourceNow(resource, day, bookings, blocks.data, now),
+          parts: dayParts(resource, day, bookings, blocks.data),
+        })),
     }));
   }, [days, bookings, resources.data, blocks.data, now]);
 

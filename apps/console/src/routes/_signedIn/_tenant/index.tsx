@@ -18,6 +18,7 @@ import { NeedsYou } from "../../../features/today/NeedsYou";
 import { NowAndNext } from "../../../features/today/NowAndNext";
 import { Shortcuts } from "../../../features/today/Shortcuts";
 import { ThisWeek } from "../../../features/today/ThisWeek";
+import { TodayHero } from "../../../features/today/TodayHero";
 import { TodayLayout } from "../../../features/today/TodayLayout";
 import { TodaySoFar } from "../../../features/today/TodaySoFar";
 import {
@@ -40,14 +41,15 @@ import { can } from "../../../lib/tenant/activeTenant";
 
 export const Route = createFileRoute("/_signedIn/_tenant/")({ component: TodayPage });
 
-/** Tailwind's `xl`: wide enough for the venue pills to sit in the top row beside the title. */
-const PILLS_IN_TOP_ROW = "(min-width: 80rem)";
+/** Tailwind's `lg`: wide enough for the shortcuts to sit in a row inside the greeting. */
+const SHORTCUTS_IN_HERO = "(min-width: 64rem)";
 
 /** TOD-01 to TOD-05: the first page staff see, read top to bottom in order of importance. */
 function TodayPage() {
-  const { tenant } = Route.useRouteContext();
+  const { tenant, me } = Route.useRouteContext();
   if (!tenant) return <PageLayout title={m.title}>{null}</PageLayout>;
-  return <Today key={tenant.id} tenant={tenant} />;
+  const name = me.name?.split(" ")[0] || tenant.name;
+  return <Today key={tenant.id} tenant={tenant} name={name} />;
 }
 
 /** A window that keeps showing what it last opened while it fades out after closing. */
@@ -65,9 +67,9 @@ type OpenedBooking = { booking: Booking; resource: Resource; timeZone: string; r
 /** `opening` counts the times it opened, so each opening starts with nothing answered. */
 type OpenedWalkIn = { from?: Resource; opening: number };
 
-function Today({ tenant }: { tenant: MyTenant }) {
+function Today({ tenant, name }: { tenant: MyTenant; name: string }) {
   const navigate = useNavigate();
-  const pillsInTopRow = useMediaQuery(PILLS_IN_TOP_ROW);
+  const shortcutsInHero = useMediaQuery(SHORTCUTS_IN_HERO);
   const now = useNow();
   const setUp = useGetSetUp(tenant);
   const venues = useTodayVenues();
@@ -118,12 +120,42 @@ function Today({ tenant }: { tenant: MyTenant }) {
     memberships: can(tenant, "memberships:read"),
     week: can(tenant, "summaries:read"),
   };
+  const needGroups = [
+    readable.receipts && receipts.data,
+    readable.bookings && live.balances,
+    readable.memberships && owing,
+  ].filter((group) => group !== false);
+  const needCount =
+    needGroups.length === 0
+      ? null
+      : needGroups.some((group) => group === undefined)
+        ? undefined
+        : needGroups.reduce((sum, group) => sum + (group?.length ?? 0), 0);
+
+  const shortcuts = (
+    <Shortcuts
+      onWalkIn={canBook ? () => openWalkIn() : undefined}
+      checkIn={canOpen(tenant, "/check-ins") && hasGym}
+      onSell={
+        can(tenant, "memberships:create") && sellAt?.length ? () => setSelling(true) : undefined
+      }
+    />
+  );
 
   return (
-    <PageLayout title={m.title} actions={pillsInTopRow && pills}>
-      {!pillsInTopRow && pills}
+    <PageLayout title={m.title}>
       <TodayLayout
         isReady={setUp.isReady}
+        hero={
+          <TodayHero
+            now={now}
+            timeZone={shown?.[0]?.timeZone}
+            name={name}
+            needCount={setUp.nothingYet ? null : needCount}
+            pills={pills}
+            shortcuts={shortcutsInHero && !setUp.nothingYet ? shortcuts : undefined}
+          />
+        }
         top={
           setUp.panel ? (
             <GetSetUp panel={setUp.panel} />
@@ -150,17 +182,7 @@ function Today({ tenant }: { tenant: MyTenant }) {
             />
           )
         }
-        shortcuts={
-          <Shortcuts
-            onWalkIn={canBook ? () => openWalkIn() : undefined}
-            checkIn={canOpen(tenant, "/check-ins") && hasGym}
-            onSell={
-              can(tenant, "memberships:create") && sellAt?.length
-                ? () => setSelling(true)
-                : undefined
-            }
-          />
-        }
+        shortcuts={!shortcutsInHero && shortcuts}
         nowAndNext={
           readable.bookings && (
             <NowAndNext

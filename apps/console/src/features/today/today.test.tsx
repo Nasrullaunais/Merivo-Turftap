@@ -357,11 +357,22 @@ describe("TOD-01 Needs you", () => {
     expect(owed.queryByText("Kasun Jayawardena")).toBeNull();
   });
 
+  it("greeting_countsEverythingWaitingInNeedsYou", async () => {
+    mockTodayApi();
+    renderApp("/");
+
+    const greeting = await screen.findByRole("region", {
+      name: /^Good (morning|afternoon|evening)/,
+    });
+    expect(await within(greeting).findByText("4 things need you")).toBeInTheDocument();
+  });
+
   it("nothingWaiting_showsAllClear", async () => {
     mockTodayApi({ bookings: [kasun], receipts: [], memberships: [paidUp] });
     renderApp("/");
 
     expect(await screen.findByText("All clear")).toBeInTheDocument();
+    expect(screen.queryByText(/need(s)? you$/)).toBeNull();
     expect(screen.queryByRole("region", { name: "Receipts to check" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Balances to collect today" })).toBeNull();
   });
@@ -436,6 +447,18 @@ describe("TOD-03 Now and next", () => {
     expect(second.getByText("Free until 11:00")).toBeInTheDocument();
     expect(second.getByText("Kasun Jayawardena")).toBeInTheDocument();
     expect(second.getByText("in 40 min")).toBeInTheDocument();
+  });
+
+  it("eachCard_drawsItsDaysBookingsOnATimeline", async () => {
+    mockTodayApi();
+    renderApp("/");
+
+    const first = within(await card("Futsal Court 1"));
+    expect(first.getByRole("img", { name: "2 bookings that day" })).toBeInTheDocument();
+    const second = within(await card("Futsal Court 2"));
+    expect(second.getByRole("img", { name: "3 bookings that day" })).toBeInTheDocument();
+    const closed = within(await card("Table Tennis 1"));
+    expect(closed.getByRole("img", { name: "1 booking that day" })).toBeInTheDocument();
   });
 
   it("closedVenue_saysWhenItOpens_andShowsTheNextOpenDaysFirstBooking", async () => {
