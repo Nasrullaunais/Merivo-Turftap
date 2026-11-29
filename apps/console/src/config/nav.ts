@@ -6,6 +6,7 @@ import {
   type LucideIcon,
   MapPin,
   ReceiptText,
+  Sun,
   Users,
 } from "lucide-react";
 
@@ -38,6 +39,7 @@ const under =
 /** Sidebar groups, in order: desk work, selling, then setting up (console-design.md §5.1). */
 export const NAV_GROUPS: NavSection[][] = [
   [
+    { label: m.nav.today, icon: Sun, hue: "plain", to: "/", isIn: (pathname) => pathname === "/" },
     {
       label: m.nav.calendar,
       icon: CalendarDays,

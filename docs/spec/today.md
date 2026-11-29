@@ -49,7 +49,7 @@ As **Staff**, I want to see who is playing now and who comes next on each resour
 ## TOD-04 Today's numbers
 As an **Owner**, I want the day's and the week's headline numbers on the first page, so that I see how things are going without opening reports.
 - **Today so far**, for every role: today's bookings and today's check-ins (the check-ins only with a gym). Owners and Managers also see how full today is (`SUM-02`).
-- **This week**, for Owners and Managers only: Money taken (`SUM-01`), How full (`SUM-02`) and Active memberships (`SUM-03`, only with a gym). Each shows this week's number, the change from last week, and one small bar per day.
+- **This week**, for Owners and Managers only: Money taken (`SUM-01`), How full (`SUM-02`) and Active memberships (`SUM-03`, only with a gym). Each shows this week's number so far, the change from the same days of last week (so a Tuesday is compared with last Monday and Tuesday, not a whole week), and one small bar per day.
 - Weeks start on Monday, as in Summaries.
 - Pressing a number opens that part of the Summaries page.
 

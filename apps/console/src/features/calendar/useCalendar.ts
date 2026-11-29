@@ -10,18 +10,8 @@ import {
 } from "@turftap/contract/client/react-query";
 import { instantInZone } from "@turftap/ui";
 
+import { everyPage } from "../../lib/api/everyPage";
 import { addDays } from "./calendarGrid";
-
-type Page<T> = { content: T[]; totalPages: number };
-
-async function everyPage<T>(fetchPage: (page: number) => Promise<Page<T>>) {
-  const items: T[] = [];
-  for (let page = 0; ; page++) {
-    const reply = await fetchPage(page);
-    items.push(...reply.content);
-    if (page + 1 >= reply.totalPages) return items;
-  }
-}
 
 export function useCalendarVenues() {
   return useQuery({

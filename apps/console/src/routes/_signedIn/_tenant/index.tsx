@@ -1,35 +1,220 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { ChevronRight } from "lucide-react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import type { MyTenant } from "@turftap/contract";
+import type { Booking, Membership, Resource } from "@turftap/contract/client";
+import { onVenueClock } from "@turftap/ui";
+import { BadgeCheck, CalendarDays } from "lucide-react";
+import { useMemo, useState } from "react";
 
-import { sweepIndex } from "../../../components/look";
-import { TopicTile } from "../../../components/TopicTile";
-import { NAV_GROUPS } from "../../../config/nav";
+import { FormModal } from "../../../components/FormModal";
+import { useMediaQuery } from "../../../components/useMediaQuery";
 import { canOpen } from "../../../config/routePermissions";
-import m from "../../../i18n/en/shell";
+import { BookingDetails } from "../../../features/bookings/BookingDetails";
+import { MembershipDetails } from "../../../features/memberships/MembershipDetails";
+import { SellMembershipForm } from "../../../features/memberships/SellMembershipForm";
+import { useMembership, usePlansOnSale } from "../../../features/memberships/useMemberships";
+import { NeedsYou } from "../../../features/today/NeedsYou";
+import { NowAndNext } from "../../../features/today/NowAndNext";
+import { Shortcuts } from "../../../features/today/Shortcuts";
+import { ThisWeek } from "../../../features/today/ThisWeek";
+import { TodayLayout } from "../../../features/today/TodayLayout";
+import { TodaySoFar } from "../../../features/today/TodaySoFar";
+import {
+  useCheckInCount,
+  useMembershipsOwing,
+  useNow,
+  useNowAndNext,
+  useReceiptsToCheck,
+  useTodayVenues,
+  useWeek,
+} from "../../../features/today/useToday";
+import { VenuePills } from "../../../features/today/VenuePills";
+import memberships from "../../../i18n/en/memberships";
+import m from "../../../i18n/en/today";
 import { PageLayout } from "../../../layout/PageLayout";
+import { can } from "../../../lib/tenant/activeTenant";
 
-export const Route = createFileRoute("/_signedIn/_tenant/")({ component: HomePage });
+export const Route = createFileRoute("/_signedIn/_tenant/")({ component: TodayPage });
 
-/** Where each section of the console starts, in the sidebar's order and colours. */
-function HomePage() {
+/** Tailwind's `xl`: wide enough for the venue pills to sit in the top row beside the title. */
+const PILLS_IN_TOP_ROW = "(min-width: 80rem)";
+
+/** TOD-01 to TOD-04: the first page staff see, read top to bottom in order of importance. */
+function TodayPage() {
   const { tenant } = Route.useRouteContext();
-  const sections = NAV_GROUPS.flat().filter((section) => canOpen(tenant, section.to));
+  if (!tenant) return <PageLayout title={m.title}>{null}</PageLayout>;
+  return <Today tenant={tenant} />;
+}
+
+/** A window that keeps showing what it last opened while it fades out after closing. */
+function useWindow<T>() {
+  const [shown, setShown] = useState<T>();
+  const [isOpen, setOpen] = useState(false);
+  const open = (pressed: T) => {
+    setShown(pressed);
+    setOpen(true);
+  };
+  return { shown, isOpen, setOpen, open };
+}
+
+type OpenedBooking = { booking: Booking; resource: Resource; timeZone: string; ready?: "cash" };
+
+function Today({ tenant }: { tenant: MyTenant }) {
+  const navigate = useNavigate();
+  const pillsInTopRow = useMediaQuery(PILLS_IN_TOP_ROW);
+  const now = useNow();
+  const venues = useTodayVenues();
+  const shown = venues.shown;
+  const live = useNowAndNext(shown, tenant, now);
+  const receipts = useReceiptsToCheck(shown, tenant);
+  const owing = useMembershipsOwing(shown, tenant);
+  const checkIns = useCheckInCount(shown, tenant, now);
+  const { week, withGym } = useWeek(shown, venues.picked, tenant, now);
+  const places = usePlansOnSale();
+  const bookingWindow = useWindow<OpenedBooking>();
+  const membershipWindow = useWindow<Membership>();
+  const [isSelling, setSelling] = useState(false);
+
+  const venueOf = useMemo(
+    () => new Map(venues.all?.map((venue) => [venue.id, venue])),
+    [venues.all],
+  );
+  const resources = useMemo(
+    () => new Map(live.resources?.map((resource) => [resource.id, resource])),
+    [live.resources],
+  );
+  const timeZoneOf = (venueId: number) => venueOf.get(venueId)?.timeZone ?? "UTC";
+  const shownIds = new Set(shown?.map((venue) => venue.id));
+  const sellAt = places?.filter((place) => shownIds.has(place.venue.id));
+  const hasGym = shown?.some((venue) => venue.hasGym) ?? false;
+
+  const openBooking = (booking: Booking, ready?: "cash") => {
+    const resource = resources.get(booking.resourceId);
+    if (resource)
+      bookingWindow.open({ booking, resource, timeZone: timeZoneOf(booking.venueId), ready });
+  };
+  const opened = bookingWindow.shown;
+  const { data: membershipNow } = useMembership(membershipWindow.shown);
+  const membershipVenue = membershipNow && venueOf.get(membershipNow.venueId);
+
+  const pills = venues.all && (
+    <VenuePills venues={venues.all} picked={venues.picked} onPick={venues.pick} />
+  );
+  const readable = {
+    receipts: can(tenant, "payments:read"),
+    bookings: can(tenant, "bookings:read"),
+    memberships: can(tenant, "memberships:read"),
+    week: can(tenant, "summaries:read"),
+  };
+
   return (
-    <PageLayout title={tenant?.name ?? m.brand}>
-      <ul className="grid gap-3 tt-sweep sm:grid-cols-2 lg:grid-cols-3">
-        {sections.map((section, index) => (
-          <li key={section.to} style={sweepIndex(index)}>
-            <Link
-              to={section.to}
-              className="group flex items-center gap-4 tt-panel p-4 outline-none tt-t1 hover:bg-[var(--tt-hover)] focus-visible:ring-2 focus-visible:ring-focus"
-            >
-              <TopicTile hue={section.hue} icon={section.icon} size={44} className="rounded-xl" />
-              <span className="flex-1 font-medium">{section.label}</span>
-              <ChevronRight aria-hidden size={18} className="text-muted" />
-            </Link>
-          </li>
-        ))}
-      </ul>
+    <PageLayout title={m.title} actions={pillsInTopRow && pills}>
+      {!pillsInTopRow && pills}
+      <TodayLayout
+        needsYou={
+          (readable.receipts || readable.bookings || readable.memberships) && (
+            <NeedsYou
+              now={now}
+              receipts={readable.receipts ? receipts.data : null}
+              balances={readable.bookings ? live.balances : null}
+              memberships={readable.memberships ? owing : null}
+              resources={resources}
+              timeZoneOf={timeZoneOf}
+              onBalance={(booking) => openBooking(booking, "cash")}
+              onMembership={membershipWindow.open}
+            />
+          )
+        }
+        shortcuts={
+          <Shortcuts
+            walkIn={
+              can(tenant, "bookings:create") && canOpen(tenant, "/calendar")
+                ? { venue: venues.picked?.id }
+                : undefined
+            }
+            checkIn={canOpen(tenant, "/check-ins") && hasGym}
+            onSell={
+              can(tenant, "memberships:create") && sellAt?.length
+                ? () => setSelling(true)
+                : undefined
+            }
+          />
+        }
+        nowAndNext={
+          readable.bookings && (
+            <NowAndNext
+              now={now}
+              venueCards={live.venueCards}
+              onBooking={(booking) => openBooking(booking)}
+              onFree={(_, venue) => void navigate({ to: "/calendar", search: { venue: venue.id } })}
+            />
+          )
+        }
+        side={
+          <>
+            <TodaySoFar
+              bookings={readable.bookings ? live.bookingCount : null}
+              checkIns={can(tenant, "check-ins:read") && hasGym ? checkIns : null}
+              full={readable.week ? week && (week.fillToday ?? 0) : null}
+            />
+            {readable.week && <ThisWeek week={week} withGym={withGym} />}
+          </>
+        }
+      />
+
+      <FormModal
+        isOpen={bookingWindow.isOpen}
+        onOpenChange={bookingWindow.setOpen}
+        hue="booking"
+        icon={CalendarDays}
+        title={opened?.booking.customerName ?? ""}
+        size="lg"
+      >
+        {opened && (
+          <BookingDetails
+            key={`${opened.booking.id}-${opened.ready}`}
+            booking={opened.booking}
+            resource={opened.resource}
+            timeZone={opened.timeZone}
+            tenant={tenant}
+            ready={opened.ready}
+            onOpenReceipt={(id) =>
+              void navigate({ to: "/receipt-checks", search: { receipt: id } })
+            }
+          />
+        )}
+      </FormModal>
+      {membershipNow && membershipVenue && (
+        <FormModal
+          isOpen={membershipWindow.isOpen}
+          onOpenChange={membershipWindow.setOpen}
+          hue="membership"
+          icon={BadgeCheck}
+          title={membershipNow.customerName}
+          size="lg"
+        >
+          <MembershipDetails
+            key={membershipNow.id}
+            membership={membershipNow}
+            venueName={(venues.all?.length ?? 0) > 1 ? membershipVenue.name : undefined}
+            timeZone={membershipVenue.timeZone}
+            today={onVenueClock(now, membershipVenue.timeZone).date}
+            canTakeCash={can(tenant, "payments:create")}
+            ready="cash"
+          />
+        </FormModal>
+      )}
+      {sellAt && sellAt.length > 0 && (
+        <FormModal
+          isOpen={isSelling}
+          onOpenChange={setSelling}
+          hue="membership"
+          icon={BadgeCheck}
+          title={memberships.sell}
+          size="lg"
+        >
+          <SellMembershipForm places={sellAt} onSold={() => setSelling(false)} />
+        </FormModal>
+      )}
     </PageLayout>
   );
 }

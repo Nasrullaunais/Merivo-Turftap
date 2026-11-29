@@ -1,15 +1,12 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MAX_PAGE_SIZE } from "@turftap/contract";
-import type { Money } from "@turftap/contract/client";
 import {
   createCheckInMutation,
-  createPaymentMutation,
   deleteCheckInMutation,
   listCheckInsOptions,
   listCheckInsQueryKey,
   listCustomersOptions,
   listMembershipsOptions,
-  listMembershipsQueryKey,
   listVenuesOptions,
 } from "@turftap/contract/client/react-query";
 import { useEffect, useState } from "react";
@@ -88,20 +85,4 @@ export function useUndoCheckIn() {
     ...deleteCheckInMutation(),
     onSettled: () => queryClient.invalidateQueries({ queryKey: listCheckInsQueryKey() }),
   });
-}
-
-/** PAY-08: cash for a membership's Balance, so the customer can come in. */
-export function useTakeCash(membershipId: number, onDone: () => void) {
-  const queryClient = useQueryClient();
-  const mutation = useMutation({
-    ...createPaymentMutation(),
-    meta: { silent: true },
-    onSuccess: onDone,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: listMembershipsQueryKey() }),
-  });
-  return {
-    ...mutation,
-    take: (amount: Money) =>
-      mutation.mutate({ body: { kind: "CASH", membershipId, amount, note: null } }),
-  };
 }
