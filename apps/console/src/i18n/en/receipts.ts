@@ -27,6 +27,7 @@ export default {
   today: "Today",
   earlier: "Earlier",
   backToList: "Back to the list",
+  backToBooking: "Back to booking",
   /** The AI's reading in two words, so a row says which receipts need a closer look. */
   hints: {
     reading: "AI still reading",
@@ -38,6 +39,7 @@ export default {
     checksPass: "Checks pass",
   },
   decided: { ACCEPTED: "Accepted", REJECTED: "Rejected" },
+  rejectReason: "Reason for rejecting",
   loading: "Loading receipts",
   empty: "No receipts waiting.",
   waited: (since: string, now: Date) => `Waiting ${waited(since, now)}`,

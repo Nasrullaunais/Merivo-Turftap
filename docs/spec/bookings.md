@@ -33,6 +33,7 @@ As **Front Desk**, I want to book for someone at the desk or on the phone, so th
 As **Staff**, I want a day and week calendar per venue, so that I can see what's happening at a glance.
 - Each booking's state shows by colour and icon: waiting for payment, waiting for receipt check, confirmed, blocked.
 - New bookings appear without refreshing the page.
+- Given a booking's receipt waits for a check, when I open the booking, then I can check the receipt there without leaving the calendar. Receipts already accepted or rejected open there too, to look at, with the reason for a rejection.
 
 ## BKG-06 Customer cancels
 As a **Customer**, I want to cancel my booking before the cut-off, so that someone else can use the slot.

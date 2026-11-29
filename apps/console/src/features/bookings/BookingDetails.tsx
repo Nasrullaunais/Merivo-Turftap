@@ -10,6 +10,7 @@ import { ApiError, formatMoney, lkr, rupeesOf } from "@turftap/ui";
 import {
   Banknote,
   CalendarX,
+  ChevronRight,
   CircleCheck,
   CircleX,
   Phone,
@@ -26,7 +27,7 @@ import { Collapse } from "../../components/Collapse";
 import { TONE_CLASS, type Tone } from "../../components/look";
 import { LoadingButton } from "../../components/LoadingButton";
 import { PriceField } from "../../components/PriceField";
-import { Row, Rows } from "../../components/Rows";
+import { Row, ROW_LINK, Rows } from "../../components/Rows";
 import { EmptyLine } from "../../components/Section";
 import { SkeletonRows } from "../../components/SkeletonRows";
 import { StateDot, StatePill } from "../../components/StatePill";
@@ -62,12 +63,22 @@ type Props = {
   resource: Resource;
   timeZone: string;
   tenant: MyTenant | undefined;
+  /** Opens a bank transfer's receipt; without it the transfers can't be opened. */
+  onOpenReceipt?: (paymentId: number) => void;
 };
 
 /** BKG-07, PAY-08, BKG-08, BKG-09: one booking's state and money, and what staff can do with it. */
-export function BookingDetails({ booking: pressed, resource, timeZone, tenant }: Props) {
+export function BookingDetails({
+  booking: pressed,
+  resource,
+  timeZone,
+  tenant,
+  onOpenReceipt,
+}: Props) {
   const { data: booking = pressed } = useBooking(pressed);
   const { data: series } = useSeries(booking.repeatSeriesId);
+  const { data: payments } = usePayments(booking.id);
+  const waitingReceipt = onOpenReceipt && payments?.find((p) => p.status === "PENDING_CHECK");
   const [action, setAction] = useState<Action>();
   const actions: Record<Action, boolean> = {
     cash:
@@ -142,12 +153,18 @@ export function BookingDetails({ booking: pressed, resource, timeZone, tenant }:
       <section aria-label={m.payments} className="grid gap-2">
         <h3 className="text-sm font-semibold">{m.payments}</h3>
         <div className="overflow-hidden rounded-xl border border-[var(--tt-line)]">
-          <PaymentRows bookingId={booking.id} timeZone={timeZone} />
+          <PaymentRows bookingId={booking.id} timeZone={timeZone} onOpenReceipt={onOpenReceipt} />
         </div>
       </section>
-      {Object.values(actions).some(Boolean) && (
+      {(waitingReceipt || Object.values(actions).some(Boolean)) && (
         <div className="grid">
           <div role="group" aria-label={m.actions} className="flex flex-wrap gap-2">
+            {waitingReceipt && (
+              <Button variant="primary" onPress={() => onOpenReceipt?.(waitingReceipt.id)}>
+                <ScanSearch aria-hidden size={16} />
+                {m.checkReceipt}
+              </Button>
+            )}
             {actions.cash && (
               <ActionButton action="cash" open={shownAction} onPress={toggle} icon={Banknote}>
                 {m.recordCash}
@@ -219,7 +236,13 @@ function MoneyLine({ booking }: { booking: Booking }) {
   );
 }
 
-function PaymentRows({ bookingId, timeZone }: { bookingId: number; timeZone: string }) {
+type PaymentRowsProps = {
+  bookingId: number;
+  timeZone: string;
+  onOpenReceipt: Props["onOpenReceipt"];
+};
+
+function PaymentRows({ bookingId, timeZone, onOpenReceipt }: PaymentRowsProps) {
   const { data: payments, isPending } = usePayments(bookingId);
   const shown = usePresence(payments ?? [], (payment) => payment.id);
 
@@ -239,7 +262,21 @@ function PaymentRows({ bookingId, timeZone }: { bookingId: number; timeZone: str
           landed={isNew}
           leaving={isLeaving}
           lead={<TopicTile hue="money" icon={KIND_ICONS[payment.kind]} />}
-          title={m.kinds[payment.kind]}
+          title={
+            onOpenReceipt && payment.kind === "TRANSFER" ? (
+              <button
+                type="button"
+                data-row-link
+                className={`${ROW_LINK} inline-flex cursor-pointer items-center gap-1`}
+                onClick={() => onOpenReceipt(payment.id)}
+              >
+                {m.kinds[payment.kind]}
+                <ChevronRight aria-hidden size={16} className="text-muted" />
+              </button>
+            ) : (
+              m.kinds[payment.kind]
+            )
+          }
           detail={
             <>
               <span className="tabular-nums">{m.at(payment.createdAt, timeZone)}</span>

@@ -1,5 +1,5 @@
 import type { RecordPayment, StaffRole, UpdateRepeatSeries } from "@turftap/contract";
-import type { Booking, Payment, RepeatSeries } from "@turftap/contract/client";
+import type { Booking, Payment, ReceiptReading, RepeatSeries } from "@turftap/contract/client";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -92,6 +92,18 @@ const transfer: Payment = {
   ...times,
 };
 
+const readWell: ReceiptReading = {
+  unreadable: false,
+  amount: lkr(2_250),
+  paidOn: "2026-12-25",
+  bank: "Bank of Ceylon",
+  reference: "FT0042",
+  amountMatches: true,
+  dateRecent: true,
+  referenceNew: true,
+  duplicateOf: null,
+};
+
 /** Nimal plays every Friday at 19:00 for 8 weeks; booking 21 is the first week. */
 const nimalsSeries: RepeatSeries = {
   id: 40,
@@ -111,10 +123,18 @@ const nimalsSeries: RepeatSeries = {
   ...times,
 };
 
-type Options = { refuse?: () => Response; inSeries?: boolean };
+type Options = {
+  refuse?: () => Response;
+  inSeries?: boolean;
+  /** Nimal's transfer still waits for a check, so the booking does too. */
+  receiptWaits?: boolean;
+  /** Someone else accepts the waiting receipt just before this check is sent. */
+  checkedMeanwhile?: boolean;
+};
 
 type Fake = {
   patches: unknown[];
+  receiptPatches: unknown[];
   seriesPatches: UpdateRepeatSeries[];
   posts: unknown[];
   calendarFetches: () => number;
@@ -124,19 +144,35 @@ type Fake = {
  * Works out paid and Balance the way the API does: accepted payments added up, and no Balance
  * once cancelled. `refuse` answers a payment instead of saving it.
  */
-function mockBookingApi(role: StaffRole, { refuse, inSeries = false }: Options = {}): Fake {
-  let booking = { ...nimalsBooking, repeatSeriesId: inSeries ? nimalsSeries.id : null };
+function mockBookingApi(
+  role: StaffRole,
+  { refuse, inSeries = false, receiptWaits = false, checkedMeanwhile = false }: Options = {},
+): Fake {
+  let booking: Booking = {
+    ...nimalsBooking,
+    repeatSeriesId: inSeries ? nimalsSeries.id : null,
+    ...(receiptWaits && { status: "AWAITING_CHECK", paid: lkr(0), balance: lkr(4_500) }),
+  };
   let series = { ...nimalsSeries };
-  const payments = [transfer];
+  const receipt: Payment = {
+    ...transfer,
+    status: receiptWaits ? "PENDING_CHECK" : "ACCEPTED",
+    receiptUrl: "http://storage.local/1/receipts/31.jpg?sig=abc",
+    receiptReading: readWell,
+  };
+  const payments = [receipt];
   let calendarFetches = 0;
   const fake: Fake = {
     patches: [],
+    receiptPatches: [],
     seriesPatches: [],
     posts: [],
     calendarFetches: () => calendarFetches,
   };
   const settle = () => {
-    const paid = payments.reduce((sum, payment) => sum + payment.amount.amount, 0);
+    const paid = payments
+      .filter((payment) => payment.status === "ACCEPTED")
+      .reduce((sum, payment) => sum + payment.amount.amount, 0);
     const owed = booking.status === "CANCELLED" ? 0 : booking.price.amount - paid;
     booking = {
       ...booking,
@@ -182,6 +218,25 @@ function mockBookingApi(role: StaffRole, { refuse, inSeries = false }: Options =
       return ok(series);
     },
     "GET /v1/payments": () => ok(page(payments)),
+    "GET /v1/payments/31": () => ok(receipt),
+    // As the API does: an accepted receipt confirms the booking, a rejected one leaves it waiting.
+    "PATCH /v1/payments/31": async (request: Request) => {
+      const body = (await request.json()) as { status: Payment["status"]; rejectReason?: string };
+      fake.receiptPatches.push(body);
+      const decided = checkedMeanwhile ? "ACCEPTED" : body.status;
+      receipt.status = decided;
+      receipt.rejectReason = checkedMeanwhile ? null : (body.rejectReason ?? null);
+      if (decided === "ACCEPTED") booking = { ...booking, status: "CONFIRMED" };
+      else booking = { ...booking, status: "AWAITING_PAYMENT" };
+      settle();
+      if (checkedMeanwhile)
+        return apiError(
+          409,
+          "tt_sts_002",
+          "This was changed by someone else. Reload and try again.",
+        );
+      return ok(receipt);
+    },
     "POST /v1/payments": async (request: Request) => {
       const body = (await request.json()) as RecordPayment;
       fake.posts.push(body);
@@ -250,6 +305,7 @@ describe("BKG-07, PAY-08, BKG-08 booking details", () => {
     expect(amountOf(details, "Price")).toHaveTextContent("LKR 4,500");
     expect(amountOf(details, "Paid")).toHaveTextContent("LKR 2,250");
     expect(amountOf(details, "Balance")).toHaveTextContent("LKR 2,250");
+    expect(details.queryByRole("button", { name: "Check receipt" })).toBeNull();
   });
 
   it("cancel_needsAReason_thenShowsCancelled_andTheCalendarRefetches", async () => {
@@ -290,6 +346,7 @@ describe("BKG-07, PAY-08, BKG-08 booking details", () => {
     expect(fake.posts).toEqual([{ bookingId: 21, kind: "CASH", amount: lkr(2_250), note: null }]);
     expect(amountOf(details, "Paid")).toHaveTextContent("LKR 4,500");
     expect(details.getByText("Cash")).toBeInTheDocument();
+    expect(details.queryByRole("button", { name: "Cash" })).toBeNull();
     expect(details.queryByRole("button", { name: "Record cash" })).toBeNull();
   });
 
@@ -394,5 +451,98 @@ describe("BKG-09 repeat series in booking details", () => {
 
     expect(details.queryByText(/Every week/)).toBeNull();
     expect(details.queryByRole("button", { name: "Cancel the rest of the series" })).toBeNull();
+  });
+});
+
+describe("PAY-04, PAY-05 a booking's receipts from the calendar", () => {
+  async function openItsReceipt(button = "Check receipt") {
+    const details = await openNimalsBooking();
+    fireEvent.click(details.getByRole("button", { name: button }));
+    return receiptWindow();
+  }
+
+  async function receiptWindow() {
+    const dialog = await screen.findByRole("dialog", { name: "Transfer Receipt" });
+    await within(dialog).findByRole("article", { name: "Transfer Receipt" });
+    return within(dialog);
+  }
+
+  it("acceptedReceipt_opensFromItsPayment_toLookAtOnly", async () => {
+    mockBookingApi("FRONT_DESK");
+    const receipt = await openItsReceipt("Bank transfer");
+
+    expect(await receipt.findByText("Accepted")).toBeInTheDocument();
+    expect(receipt.getByRole("img", { name: "Transfer Receipt" })).toHaveAttribute(
+      "src",
+      "http://storage.local/1/receipts/31.jpg?sig=abc",
+    );
+    expect(receipt.getByText("FT0042")).toBeInTheDocument();
+    expect(receipt.queryByRole("button", { name: "Accept" })).toBeNull();
+    expect(receipt.queryByRole("button", { name: "Reject" })).toBeNull();
+  });
+
+  it("waitingReceipt_opensInTheSameWindow_andAcceptConfirmsTheBooking", async () => {
+    const fake = mockBookingApi("FRONT_DESK", { receiptWaits: true });
+    const check = await openItsReceipt();
+
+    expect(check.getByRole("img", { name: "Transfer Receipt" })).toHaveAttribute(
+      "src",
+      "http://storage.local/1/receipts/31.jpg?sig=abc",
+    );
+    expect(check.getByText("Amount read").nextElementSibling).toHaveTextContent("LKR 2,250");
+    fireEvent.click(check.getByRole("button", { name: "Accept" }));
+
+    const details = within(await screen.findByRole("dialog", { name: "Nimal Perera" }));
+    expect(fake.receiptPatches).toEqual([{ status: "ACCEPTED" }]);
+    expect(await details.findByText("Confirmed")).toBeInTheDocument();
+    await waitFor(() => expect(amountOf(details, "Paid")).toHaveTextContent("LKR 2,250"));
+    expect(details.queryByRole("button", { name: "Check receipt" })).toBeNull();
+  });
+
+  it("reject_thenTheBookingShowsAgain_andItsReceiptSaysWhy", async () => {
+    const fake = mockBookingApi("FRONT_DESK", { receiptWaits: true });
+    const check = await openItsReceipt();
+
+    fireEvent.click(check.getByRole("button", { name: "Reject", expanded: false }));
+    fireEvent.change(check.getByRole("textbox", { name: "Reason" }), {
+      target: { value: "The amount is wrong" },
+    });
+    fireEvent.click(check.getByRole("button", { name: "Reject receipt" }));
+
+    const details = within(await screen.findByRole("dialog", { name: "Nimal Perera" }));
+    expect(fake.receiptPatches).toEqual([
+      { status: "REJECTED", rejectReason: "The amount is wrong" },
+    ]);
+    expect(await details.findByText("Rejected")).toBeInTheDocument();
+
+    fireEvent.click(details.getByRole("button", { name: "Bank transfer" }));
+    const rejected = await receiptWindow();
+    expect(rejected.getByText("Reason for rejecting").parentElement).toHaveTextContent(
+      "The amount is wrong",
+    );
+    expect(rejected.queryByRole("button", { name: "Accept" })).toBeNull();
+  });
+
+  it("back_returnsToTheBooking_withoutDeciding", async () => {
+    const fake = mockBookingApi("FRONT_DESK", { receiptWaits: true });
+    const check = await openItsReceipt();
+
+    fireEvent.click(check.getByRole("button", { name: "Back to booking" }));
+
+    const details = within(await screen.findByRole("dialog", { name: "Nimal Perera" }));
+    expect(details.getByText("Waiting for receipt check")).toBeInTheDocument();
+    expect(details.getByRole("button", { name: "Check receipt" })).toBeInTheDocument();
+    expect(fake.receiptPatches).toEqual([]);
+  });
+
+  it("accept_checkedMeanwhile_saysSo_andOffersNoDecision", async () => {
+    mockBookingApi("FRONT_DESK", { receiptWaits: true, checkedMeanwhile: true });
+    const check = await openItsReceipt();
+
+    fireEvent.click(check.getByRole("button", { name: "Accept" }));
+
+    expect(await check.findByRole("alert")).toHaveTextContent("changed by someone else");
+    expect(await check.findByText("Accepted")).toBeInTheDocument();
+    await waitFor(() => expect(check.queryByRole("button", { name: "Accept" })).toBeNull());
   });
 });
