@@ -191,7 +191,7 @@ function DecidedNote({ payment, status }: { payment: Payment; status: Decision }
         tone={status === "ACCEPTED" ? "good" : "bad"}
         icon={status === "ACCEPTED" ? CircleCheck : CircleX}
         label={m.decided[status]}
-      />
+      />{" "}
       <span className="min-w-0 truncate font-medium">
         <CustomerName payment={payment} />
       </span>

@@ -66,7 +66,7 @@ describe("POR-02, BKG-01 free slots of a resource", () => {
     renderPortal("/resources/2");
 
     expect(await timeButton(/^6:00\u00a0PM/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Today, Saturday 28 November" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Today 28 Nov" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
@@ -118,16 +118,14 @@ describe("POR-02, BKG-01 free slots of a resource", () => {
     expect(await screen.findByRole("heading", { name: "Closed" })).toBeInTheDocument();
     expect(screen.getByText("Poya day")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^6:00\u00a0PM/ })).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Today, Saturday 28 November, Closed" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Today 28 Nov, Closed" })).toBeInTheDocument();
   });
 
   it("pickingAnotherDay_loadsThatDaysSlots", async () => {
     const fetch = api();
     const router = renderPortal("/resources/2");
 
-    fireEvent.click(await screen.findByRole("button", { name: "Sunday 29 November" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Sun 29 Nov" }));
 
     await waitFor(() =>
       expect(queryOf(fetch, "/v1/availability").map((query) => query.date)).toContain("2026-11-29"),

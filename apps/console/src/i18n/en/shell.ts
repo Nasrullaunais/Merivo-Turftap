@@ -5,7 +5,7 @@ export default {
   signOut: "Sign out",
   platformAdmin: "Platform Admin",
   /** The name of the button at the bottom of the sidebar. */
-  whoAndWhere: (tenant: string, role: string) => `${tenant} · ${role}`,
+  whoSeparator: "·",
   mainNav: "Main",
   menu: "Menu",
   closeMenu: "Close menu",

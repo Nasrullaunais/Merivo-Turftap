@@ -1,0 +1,16 @@
+{
+  "name": "@turftap/e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "e2e": "playwright test",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.1",
+    "@types/bun": "latest",
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.1"
+  }
+}

@@ -15,6 +15,7 @@ const DEMO_SLUG = "demo";
 const PLATFORM_ADMIN_PHONE = "+94770000000";
 const OWNER_PHONE = "+94770000001";
 const KANDY_MANAGER_PHONE = "+94770000002";
+const FRONT_DESK_PHONE = "+94770000003";
 
 await db().insert(tenants).values({ slug: DEMO_SLUG, name: "Demo Sports" }).onConflictDoNothing();
 const [tenant] = await db().select().from(tenants).where(eq(tenants.slug, DEMO_SLUG));
@@ -26,6 +27,7 @@ await db()
     { phone: PLATFORM_ADMIN_PHONE, name: "Platform Admin", isPlatformAdmin: true },
     { phone: OWNER_PHONE, name: "Demo Owner" },
     { phone: KANDY_MANAGER_PHONE, name: "Kandy Manager" },
+    { phone: FRONT_DESK_PHONE, name: "Front Desk" },
   ])
   .onConflictDoNothing();
 const [owner] = await db().select().from(users).where(eq(users.phone, OWNER_PHONE));
@@ -130,6 +132,13 @@ const [kandyManagerStaff] = await db()
 await db()
   .insert(staffVenues)
   .values({ tenantId: tenant.id, staffId: kandyManagerStaff!.id, venueId: cueClub })
+  .onConflictDoNothing();
+
+// Front Desk at every venue: walk-ins, check-ins and receipt checks.
+const [frontDesk] = await db().select().from(users).where(eq(users.phone, FRONT_DESK_PHONE));
+await db()
+  .insert(staff)
+  .values({ tenantId: tenant.id, userId: frontDesk!.id, role: "FRONT_DESK" })
   .onConflictDoNothing();
 
 const RUPEES = 100;
@@ -311,4 +320,5 @@ for (const member of demoMembers) {
 
 console.log(`Seeded tenant "${DEMO_SLUG}". Sign in as owner with: Bearer fake:${OWNER_PHONE}`);
 console.log(`Kandy-only Manager: Bearer fake:${KANDY_MANAGER_PHONE}`);
+console.log(`Front Desk: Bearer fake:${FRONT_DESK_PHONE}`);
 await closeDb();

@@ -48,7 +48,6 @@ export function DateStrip({ dates, value, stateOf = alwaysOpen, onChange }: Prop
               key={date}
               type="button"
               aria-pressed={on}
-              aria-label={`${index === 0 ? `${m.today}, ` : ""}${m.fullDate(date)}${state === "open" ? "" : `, ${m.closedChip}`}`}
               onClick={() => onChange(date)}
               data-state={state}
               className={`tt-t1 relative grid w-15 shrink-0 snap-start justify-items-center gap-0.5 rounded-2xl border py-2.5 transition-[background-color,color,border-color,scale,box-shadow] active:scale-95 ${
@@ -61,17 +60,25 @@ export function DateStrip({ dates, value, stateOf = alwaysOpen, onChange }: Prop
                 className={`text-[11px] font-medium uppercase tracking-wide ${on ? "" : "text-muted"}`}
               >
                 {index === 0 ? m.today : m.weekday(date)}
-              </span>
+              </span>{" "}
               <span
                 className={`text-xl leading-6 font-semibold tabular-nums ${
                   state === "open" || on ? "" : "text-muted line-through decoration-1"
                 }`}
               >
                 {m.dayOfMonth(date)}
-              </span>
+              </span>{" "}
               <span className={`text-[11px] ${on ? "" : "text-muted"}`}>
-                {showMonth ? m.month(date) : " "}
+                {showMonth ? (
+                  m.month(date)
+                ) : (
+                  <>
+                    {"\u00a0"}
+                    <span className="sr-only">{m.month(date)}</span>
+                  </>
+                )}
               </span>
+              {state !== "open" && <span className="sr-only">, {m.closedChip}</span>}
               {state === "closed" && (
                 <span
                   aria-hidden

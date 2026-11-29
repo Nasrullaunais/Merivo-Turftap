@@ -25,6 +25,7 @@ bun run db:migrate       # apply migrations
 bun run db:seed          # demo tenant "demo"; sign in as its Owner with "Bearer fake:+94770000001"
 bun run dev              # API :3000, portal :5173 (?tenant=demo), console :5174
 bun run check            # lint, format, type check, all tests including architecture tests
+bun run e2e              # browser journeys + accessibility (docs/architecture/testing.md#end-to-end-journeys)
 bun run gen              # after a contract or resource change: openapi.json + frontend client
 bun run db:generate      # after a *.tables.ts change: writes a migration to read and commit
 bun run assistant:setup  # load the Assistant into local n8n; bun run emulator to chat with it
