@@ -1,6 +1,6 @@
 # T58 Get set up
 
-Status: todo · Stories: `TOD-05` · Depends on: T56
+Status: done · Stories: `TOD-05` · Depends on: T56
 
 ## Goal
 A new Owner sees the steps to a first booking at the top of Today, and each ticks itself off.

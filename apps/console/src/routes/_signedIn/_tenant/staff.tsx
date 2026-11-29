@@ -17,7 +17,12 @@ import m from "../../../i18n/en/staff";
 import { PageLayout } from "../../../layout/PageLayout";
 import { can } from "../../../lib/tenant/activeTenant";
 
+/** `add=staff` opens the add form on arrival, as Today's Get set up does. */
+type Search = { add?: "staff" };
+
 export const Route = createFileRoute("/_signedIn/_tenant/staff")({
+  validateSearch: (search: Record<string, unknown>): Search =>
+    search.add === "staff" ? { add: "staff" } : {},
   beforeLoad: ({ context }) => {
     if (!canOpen(context.tenant, "/staff")) throw redirect({ to: "/" });
   },
@@ -40,7 +45,13 @@ function StaffPage() {
   const { data: staff, isPending } = useStaff();
   const [role, setRole] = useState<StaffRole>();
   const [search, setSearch] = useState("");
-  const [isAdding, setAdding] = useState(false);
+  const { add } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const [isAdding, setAdding] = useState(add === "staff");
+  const showAdding = (isOpen: boolean) => {
+    setAdding(isOpen);
+    if (!isOpen && add) void navigate({ search: {}, replace: true });
+  };
   const all = staff ?? [];
   const shown = all.filter((person) => !role || person.role === role).filter(matches(search));
   const countOf = (which?: StaffRole) =>
@@ -106,7 +117,7 @@ function StaffPage() {
       {canAdd && tenant && (
         <FormModal
           isOpen={isAdding}
-          onOpenChange={setAdding}
+          onOpenChange={showAdding}
           hue="people"
           icon={UserPlus}
           title={m.addTitle}

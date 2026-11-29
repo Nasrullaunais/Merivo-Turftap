@@ -22,7 +22,14 @@ import m from "../../../../i18n/en/venues";
 import { PageLayout, TwoColumns } from "../../../../layout/PageLayout";
 import { can } from "../../../../lib/tenant/activeTenant";
 
+/** Today's Get set up opens the add-resource form, or brings the payment settings into view. */
+type Search = { add?: "resource"; show?: "payment" };
+
 export const Route = createFileRoute("/_signedIn/_tenant/venues/$venueId")({
+  validateSearch: (search: Record<string, unknown>): Search => ({
+    ...(search.add === "resource" && { add: "resource" }),
+    ...(search.show === "payment" && { show: "payment" }),
+  }),
   params: {
     parse: ({ venueId }) => ({ venueId: Id.parse(Number(venueId)) }),
     stringify: ({ venueId }) => ({ venueId: String(venueId) }),
@@ -37,7 +44,14 @@ function VenuePage() {
   const { tenant } = Route.useRouteContext();
   const { venueId } = Route.useParams();
   const canAddResource = can(tenant, "resources:create");
-  const [isAdding, setAdding] = useState(false);
+  const { add, show } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const [isAdding, setAdding] = useState(add === "resource" && canAddResource);
+  const showAdding = (isOpen: boolean) => {
+    setAdding(isOpen);
+    if (!isOpen && add)
+      void navigate({ search: (search) => ({ ...search, add: undefined }), replace: true });
+  };
 
   return (
     <PageLayout title={m.title} back={<BackLink to="/venues" label={m.backToVenues} />}>
@@ -56,7 +70,11 @@ function VenuePage() {
               canMove={can(tenant, "photos:update")}
               canDelete={can(tenant, "photos:delete")}
             />
-            <PaymentSettings venueId={venueId} canChange={can(tenant, "venues:update")} />
+            <PaymentSettings
+              venueId={venueId}
+              canChange={can(tenant, "venues:update")}
+              isAsked={show === "payment"}
+            />
           </>
         }
         side={
@@ -80,12 +98,12 @@ function VenuePage() {
       {canAddResource && (
         <FormModal
           isOpen={isAdding}
-          onOpenChange={setAdding}
+          onOpenChange={showAdding}
           hue="place"
           icon={LayoutGrid}
           title={resources.addTitle}
         >
-          <AddResourceForm venueId={venueId} onAdded={() => setAdding(false)} />
+          <AddResourceForm venueId={venueId} onAdded={() => showAdding(false)} />
         </FormModal>
       )}
     </PageLayout>

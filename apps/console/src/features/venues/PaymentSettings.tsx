@@ -2,31 +2,50 @@ import { FieldError, Form, Input, Label, Switch, TextField } from "@heroui/react
 import { BankAccountInput, CreateVenue, FULL_AMOUNT_PERCENT } from "@turftap/contract";
 import type { Venue } from "@turftap/contract/client";
 import { CircleCheck, Landmark, Wallet } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import { LoadingButton } from "../../components/LoadingButton";
+import { HUE_CLASS } from "../../components/look";
 import { ChoicePills } from "../../components/Pills";
 import { Section } from "../../components/Section";
 import m from "../../i18n/en/paymentSettings";
 import { useChangeVenue } from "./useChangeVenue";
 import { useVenue } from "./useVenue";
 
-type Props = { venueId: number; canChange: boolean };
+type Props = {
+  venueId: number;
+  canChange: boolean;
+  /** Someone came here to set it (Today's Get set up): it scrolls into view and flashes. */
+  isAsked?: boolean;
+};
 
 /** VEN-03: Owners change how customers pay; other staff see it so they can tell customers. */
-export function PaymentSettings({ venueId, canChange }: Props) {
+export function PaymentSettings({ venueId, canChange, isAsked = false }: Props) {
   const { data: venue } = useVenue(venueId);
+  const box = useRef<HTMLDivElement>(null);
+  const isShown = !!venue;
+  useEffect(() => {
+    if (isAsked && isShown) box.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  }, [isAsked, isShown]);
   if (!venue) return null;
   return (
-    <Section hue="money" icon={Wallet} title={m.title}>
-      <div className="p-4">
-        {canChange ? (
-          <PaymentSettingsForm venue={venue} />
-        ) : (
-          <PaymentSettingsSummary venue={venue} />
-        )}
-      </div>
-    </Section>
+    <div ref={box} className="relative scroll-mt-4">
+      <Section hue="money" icon={Wallet} title={m.title}>
+        <div className="p-4">
+          {canChange ? (
+            <PaymentSettingsForm venue={venue} />
+          ) : (
+            <PaymentSettingsSummary venue={venue} />
+          )}
+        </div>
+      </Section>
+      {isAsked && (
+        <span
+          aria-hidden
+          className={`pointer-events-none absolute inset-0 rounded-xl tt-flash ${HUE_CLASS.money}`}
+        />
+      )}
+    </div>
   );
 }
 
