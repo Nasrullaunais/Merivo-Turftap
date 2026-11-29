@@ -3,6 +3,7 @@ import { MAX_PAGE_SIZE } from "@turftap/contract";
 import {
   getBookingOptions,
   getMembershipOptions,
+  getPaymentOptions,
   getResourceOptions,
   getVenueOptions,
   listBookingsQueryKey,
@@ -29,6 +30,14 @@ export function useWaitingReceipts() {
       query: { ...WAITING, sort: "createdAt,asc", size: MAX_PAGE_SIZE },
     }),
     select: (reply) => reply.data.content,
+  });
+}
+
+/** One receipt as it is now, such as the one a booking on the calendar is waiting on. */
+export function useReceipt(paymentId: number) {
+  return useQuery({
+    ...getPaymentOptions({ path: { id: paymentId } }),
+    select: (reply) => reply.data,
   });
 }
 
@@ -77,6 +86,7 @@ export function useCheckReceipt() {
     meta: { silent: true },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: listPaymentsQueryKey() });
+      void queryClient.invalidateQueries({ queryKey: [{ _id: "getPayment" }] });
       void queryClient.invalidateQueries({ queryKey: listBookingsQueryKey() });
       void queryClient.invalidateQueries({ queryKey: [{ _id: "getBooking" }] });
       void queryClient.invalidateQueries({ queryKey: listMembershipsQueryKey() });

@@ -55,6 +55,7 @@ export default {
     REJECTED: "Rejected",
   },
   actions: "What to do",
+  checkReceipt: "Check receipt",
   recordCash: "Record cash",
   recordRefund: "Record refund",
   cancel: "Cancel booking",

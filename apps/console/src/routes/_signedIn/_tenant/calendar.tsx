@@ -1,14 +1,17 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { CalendarDays, CalendarPlus } from "lucide-react";
+import { CalendarDays, CalendarPlus, ReceiptText } from "lucide-react";
 import { useState } from "react";
 
 import { FormModal } from "../../../components/FormModal";
+import { SmoothHeight } from "../../../components/SmoothHeight";
 import { canOpen } from "../../../config/routePermissions";
 import { BookingDetails } from "../../../features/bookings/BookingDetails";
 import { BookingCalendar } from "../../../features/calendar/BookingCalendar";
 import type { BookingPress, SlotPress } from "../../../features/calendar/CalendarGrid";
+import { ReceiptReview } from "../../../features/receipts/ReceiptReview";
 import { WalkInForm } from "../../../features/walk-ins/WalkInForm";
 import m from "../../../i18n/en/calendar";
+import receipts from "../../../i18n/en/receipts";
 import walkIns from "../../../i18n/en/walkIns";
 import { PageLayout } from "../../../layout/PageLayout";
 import { can } from "../../../lib/tenant/activeTenant";
@@ -40,12 +43,24 @@ function CalendarPage() {
   const details = useWindow<PressedBooking>();
   const slot = walkIn.shown;
   const pressed = details.shown;
+  // A booking's receipts open in the same window, so staff check them without leaving.
+  const [checking, setChecking] = useState<number>();
+  const [wasChecking, setWasChecking] = useState(false);
+  const openBooking = (booking: PressedBooking) => {
+    setChecking(undefined);
+    setWasChecking(false);
+    details.open(booking);
+  };
+  const backToBooking = () => {
+    setChecking(undefined);
+    setWasChecking(true);
+  };
 
   return (
     <PageLayout title={m.title} width="fill">
       <BookingCalendar
         onSlotPress={can(tenant, "bookings:create") ? walkIn.open : undefined}
-        onBookingPress={details.open}
+        onBookingPress={openBooking}
       />
       <FormModal
         isOpen={walkIn.isOpen}
@@ -66,12 +81,30 @@ function CalendarPage() {
       <FormModal
         isOpen={details.isOpen}
         onOpenChange={details.setOpen}
-        hue="booking"
-        icon={CalendarDays}
-        title={pressed?.booking.customerName ?? ""}
+        hue={checking === undefined ? "booking" : "money"}
+        icon={checking === undefined ? CalendarDays : ReceiptText}
+        title={checking === undefined ? (pressed?.booking.customerName ?? "") : receipts.receipt}
         size="lg"
       >
-        {pressed && <BookingDetails key={pressed.booking.id} {...pressed} tenant={tenant} />}
+        <SmoothHeight>
+          {pressed && checking !== undefined && (
+            <ReceiptReview
+              key={checking}
+              paymentId={checking}
+              tenant={tenant}
+              onBack={backToBooking}
+              onDecided={backToBooking}
+            />
+          )}
+          {pressed && checking === undefined && (
+            <div
+              key={pressed.booking.id}
+              className={wasChecking ? "animate-tt-from-previous" : undefined}
+            >
+              <BookingDetails {...pressed} tenant={tenant} onOpenReceipt={setChecking} />
+            </div>
+          )}
+        </SmoothHeight>
       </FormModal>
     </PageLayout>
   );
