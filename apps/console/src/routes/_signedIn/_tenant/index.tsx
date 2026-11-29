@@ -2,9 +2,10 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import type { MyTenant } from "@turftap/contract";
 import type { Booking, Membership, Resource } from "@turftap/contract/client";
 import { onVenueClock } from "@turftap/ui";
-import { BadgeCheck, CalendarDays, CalendarPlus } from "lucide-react";
+import { BadgeCheck, CalendarDays, CalendarPlus, LayoutGrid } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { EmptyState } from "../../../components/EmptyState";
 import { FormModal } from "../../../components/FormModal";
 import { useMediaQuery } from "../../../components/useMediaQuery";
 import { canOpen } from "../../../config/routePermissions";
@@ -12,6 +13,7 @@ import { BookingDetails } from "../../../features/bookings/BookingDetails";
 import { MembershipDetails } from "../../../features/memberships/MembershipDetails";
 import { SellMembershipForm } from "../../../features/memberships/SellMembershipForm";
 import { useMembership, usePlansOnSale } from "../../../features/memberships/useMemberships";
+import { GetSetUp } from "../../../features/today/GetSetUp";
 import { NeedsYou } from "../../../features/today/NeedsYou";
 import { NowAndNext } from "../../../features/today/NowAndNext";
 import { Shortcuts } from "../../../features/today/Shortcuts";
@@ -27,6 +29,7 @@ import {
   useTodayVenues,
   useWeek,
 } from "../../../features/today/useToday";
+import { useGetSetUp } from "../../../features/today/useGetSetUp";
 import { VenuePills } from "../../../features/today/VenuePills";
 import { QuickWalkIn } from "../../../features/walk-ins/QuickWalkIn";
 import memberships from "../../../i18n/en/memberships";
@@ -40,11 +43,11 @@ export const Route = createFileRoute("/_signedIn/_tenant/")({ component: TodayPa
 /** Tailwind's `xl`: wide enough for the venue pills to sit in the top row beside the title. */
 const PILLS_IN_TOP_ROW = "(min-width: 80rem)";
 
-/** TOD-01 to TOD-04: the first page staff see, read top to bottom in order of importance. */
+/** TOD-01 to TOD-05: the first page staff see, read top to bottom in order of importance. */
 function TodayPage() {
   const { tenant } = Route.useRouteContext();
   if (!tenant) return <PageLayout title={m.title}>{null}</PageLayout>;
-  return <Today tenant={tenant} />;
+  return <Today key={tenant.id} tenant={tenant} />;
 }
 
 /** A window that keeps showing what it last opened while it fades out after closing. */
@@ -66,6 +69,7 @@ function Today({ tenant }: { tenant: MyTenant }) {
   const navigate = useNavigate();
   const pillsInTopRow = useMediaQuery(PILLS_IN_TOP_ROW);
   const now = useNow();
+  const setUp = useGetSetUp(tenant);
   const venues = useTodayVenues();
   const shown = venues.shown;
   const live = useNowAndNext(shown, tenant, now);
@@ -119,6 +123,19 @@ function Today({ tenant }: { tenant: MyTenant }) {
     <PageLayout title={m.title} actions={pillsInTopRow && pills}>
       {!pillsInTopRow && pills}
       <TodayLayout
+        isReady={setUp.isReady}
+        top={
+          setUp.panel ? (
+            <GetSetUp panel={setUp.panel} />
+          ) : (
+            setUp.nothingYet && (
+              <EmptyState hue="place" icon={LayoutGrid}>
+                {m.noResources}
+              </EmptyState>
+            )
+          )
+        }
+        onlyTop={setUp.nothingYet}
         needsYou={
           (readable.receipts || readable.bookings || readable.memberships) && (
             <NeedsYou

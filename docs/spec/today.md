@@ -57,6 +57,8 @@ As an **Owner**, I want the day's and the week's headline numbers on the first p
 ## TOD-05 Get set up
 As a new **Owner**, I want to be walked through setting up my tenant, so that I can take my first booking.
 - Steps: add a venue; add its resources; add bank details or turn on Pay at Venue at every venue (`VEN-03`); invite staff (optional).
-- Each step shows whether it's done and has a button that goes to where it's done. A step ticks itself off when it's done.
+- Each step shows whether it's done and has a button that goes to where it's done, with the form already open. A step ticks itself off when it's done.
 - Given every required step is done, then the card folds away and doesn't come back.
+- Given a tenant was already set up before its Owner first opened Today, then the card never shows.
 - Only Owners see it, at the top of Today.
+- Given nothing can be booked yet and no venue has a gym, then Today shows only the card (or, for other staff, one "No resources to show yet." line), not a page of empty sections.
