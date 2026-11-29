@@ -13,6 +13,11 @@ previous="$(cat .version 2>/dev/null || true)"
 step() { printf '\n==> %s\n' "$*"; }
 compose() { TURFTAP_VERSION="$version" docker compose "$@"; }
 
+if grep -qx 'SITE_MODE=demo' .env && ! grep -qE '^DEMO_KEY=[0-9a-f]{32,}$' .env; then
+  echo "SITE_MODE=demo needs a DEMO_KEY in .env; make one with: openssl rand -hex 32" >&2
+  exit 1
+fi
+
 step "Pulling $version"
 compose pull api migrate web
 

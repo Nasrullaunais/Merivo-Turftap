@@ -1,0 +1,59 @@
+# The real apps with demo data and test sign-in, open only to people given the demo link.
+# Opening any address with ?demo=<DEMO_KEY> sets a cookie; without it, "coming soon".
+{
+	acme_dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+}
+
+(coming-soon) {
+	encode
+	root * /srv/coming-soon
+	try_files {path} /index.html
+	file_server
+}
+
+(gate) {
+	@enter query demo={$DEMO_KEY}
+	handle @enter {
+		header Set-Cookie "turftap_demo={$DEMO_KEY}; Domain={$BASE_DOMAIN}; Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Lax"
+		redir {path} 302
+	}
+	@locked not header Cookie *turftap_demo={$DEMO_KEY}*
+	handle @locked {
+		import coming-soon
+	}
+}
+
+(app) {
+	encode
+	handle /v1/* {
+		reverse_proxy api:3000
+	}
+	handle {
+		root * {args[0]}
+		@assets path /assets/*
+		@pages not path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		header @pages Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+{$BASE_DOMAIN}, api.{$BASE_DOMAIN} {
+	import coming-soon
+}
+
+console.{$BASE_DOMAIN} {
+	import gate
+	handle {
+		import app /srv/console
+	}
+}
+
+# Every other name is a tenant's portal; the names above win over this one.
+*.{$BASE_DOMAIN} {
+	import gate
+	handle {
+		import app /srv/portal
+	}
+}
