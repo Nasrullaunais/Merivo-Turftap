@@ -131,3 +131,20 @@
   );
   box-shadow: 0 0 0 2px var(--tt-panel);
 }
+
+/* Receipt checks: the AI's verdict as a band in its tone (console-design.md §9 "Queue"). */
+@utility tt-verdict {
+  background-image: linear-gradient(
+    100deg,
+    color-mix(in oklab, var(--tt-tone) 14%, var(--tt-panel)),
+    color-mix(in oklab, var(--tt-tone) 5%, var(--tt-panel)) 70%
+  );
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tt-tone) 26%, transparent);
+}
+
+/* A WhatsApp message as the customer will see it; set the tone to good for its green. */
+@utility tt-bubble {
+  color: var(--foreground);
+  background: color-mix(in oklab, var(--tt-tone) 16%, var(--tt-panel));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tt-tone) 22%, transparent);
+}

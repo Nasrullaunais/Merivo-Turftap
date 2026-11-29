@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { EmptyState } from "../../components/EmptyState";
 import { HUE_COLOUR, TONE_COLOUR } from "../../components/look";
+import { type StateChip, StateChips } from "../../components/StateChips";
 import m from "../../i18n/en/calendar";
 import {
   addDays,
@@ -18,7 +19,6 @@ import {
 import { type BookingPress, CalendarGrid, type SlotPress } from "./CalendarGrid";
 import { CalendarSkeleton } from "./CalendarSkeleton";
 import { type CalendarState, STATE_ICONS, STATE_TONES } from "./calendarStates";
-import { type StateChip, StateChips } from "./StateChips";
 import { CalendarToolbar } from "./CalendarToolbar";
 import { DateHeader, type DayLoad } from "./DateHeader";
 import { useCalendar, useCalendarVenues } from "./useCalendar";
@@ -243,8 +243,9 @@ function StateFilter({
   ];
   return (
     <StateChips
+      label={m.byState}
       chips={chips}
-      share={isPending ? undefined : open === 0 ? 0 : taken / open}
+      share={isPending ? undefined : { value: open === 0 ? 0 : taken / open, label: m.booked }}
       show={filter}
       onShow={onFilter}
     />

@@ -1,12 +1,13 @@
 import {
-  Alert,
   Button,
   FieldError,
   Form,
+  Kbd,
   Label,
   Skeleton,
   TextArea,
   TextField,
+  Tooltip,
 } from "@heroui/react";
 import { MAX_REJECT_REASON_LENGTH } from "@turftap/contract";
 import type { Payment, ReceiptReading } from "@turftap/contract/client";
@@ -14,33 +15,58 @@ import { formatMoney } from "@turftap/ui";
 import {
   ArrowLeft,
   BadgeCheck,
+  ChevronLeft,
+  ChevronRight,
   CircleCheck,
   CircleX,
+  Equal,
+  EqualNot,
   ExternalLink,
   type LucideIcon,
+  MessageCircle,
   Phone,
   ReceiptText,
+  Sparkles,
   TriangleAlert,
+  ZoomIn,
 } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type PointerEvent, type ReactNode, useState } from "react";
 
+import { Avatar } from "../../components/Avatar";
 import { BOOKING_ICONS, BOOKING_TONES } from "../../components/bookingLook";
 import { Collapse } from "../../components/Collapse";
-import type { Tone } from "../../components/look";
+import { IconAction } from "../../components/IconAction";
+import { HUE_CLASS, type Hue, TONE_CLASS, type Tone } from "../../components/look";
 import { LoadingButton } from "../../components/LoadingButton";
-import { ChoicePills } from "../../components/Pills";
-import { SmoothHeight } from "../../components/SmoothHeight";
 import { MEMBERSHIP_ICONS, MEMBERSHIP_TONES } from "../../components/membershipLook";
+import { ChoicePills } from "../../components/Pills";
 import { RecordHistory } from "../../components/RecordHistory";
 import { TYPE_ICONS } from "../../components/resourceLook";
+import { SmoothHeight } from "../../components/SmoothHeight";
 import { StatePill } from "../../components/StatePill";
-import { TopicTile } from "../../components/TopicTile";
 import bookings from "../../i18n/en/bookings";
 import memberships from "../../i18n/en/memberships";
 import m from "../../i18n/en/receipts";
+import {
+  differenceOf,
+  type RejectReason,
+  SUGGESTED_REASON,
+  type Verdict,
+  VERDICT_LOOK,
+  verdictOf,
+} from "./receiptVerdict";
 import { usePaidMembership, useReceiptBooking, useVenueTimeZones } from "./useReceiptChecks";
+import { useReceiptKeys } from "./useReceiptKeys";
 
 type Decision = "ACCEPTED" | "REJECTED";
+
+/** Where the open receipt sits in the queue, with steps to its neighbours. */
+export type Place = {
+  place: number;
+  total: number;
+  onPrevious: (() => void) | undefined;
+  onNext: (() => void) | undefined;
+};
 
 type Props = {
   payment: Payment;
@@ -48,30 +74,41 @@ type Props = {
   onDecide?: (decision: Decision, rejectReason?: string) => void;
   deciding?: Decision;
   onOpenBooking?: (bookingId: number) => void;
+  /** In the queue: steps through it, and the keys work. */
+  place?: Place;
 };
 
-/** PAY-03 to PAY-06: one receipt beside what the AI read from it, and the decision. */
-export function ReceiptCheck({ payment, onDecide, deciding, onOpenBooking }: Props) {
+/** PAY-03 to PAY-06: one receipt, what the AI made of it in one line, and the decision. */
+export function ReceiptCheck({ payment, onDecide, deciding, onOpenBooking, place }: Props) {
   const reading = payment.receiptReading;
+  const verdict = verdictOf(reading);
   const timeZone = useVenueTimeZones([payment.venueId]).get(payment.venueId);
+  const customer = useCustomerOf(payment);
+  useReceiptKeys({ ArrowLeft: place?.onPrevious, ArrowRight: place?.onNext }, place !== undefined);
   return (
     <div className="@container">
       <article aria-label={m.receipt} className="grid animate-tt-from-next gap-4">
         {payment.membershipId === null ? (
-          <BookingSummary bookingId={payment.bookingId} />
+          <BookingSummary bookingId={payment.bookingId} place={place} />
         ) : (
-          <MembershipSummary membershipId={payment.membershipId} />
+          <MembershipSummary membershipId={payment.membershipId} place={place} />
         )}
-        {/* When narrow, both columns melt into one: the AI's reading first, the decision pinned low. */}
-        <div className="grid gap-4 @max-2xl:contents @2xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+        <VerdictBanner payment={payment} verdict={verdict} onOpenBooking={onOpenBooking} />
+        {/* When narrow, both columns melt into one: the amounts first, the decision pinned low. */}
+        <div className="grid gap-4 @max-2xl:contents @2xl:grid-cols-[minmax(0,1fr)_minmax(0,23rem)]">
           <ReceiptFile url={payment.receiptUrl} />
           <div className="grid content-start gap-4 @max-2xl:contents">
             <Amounts payment={payment} reading={reading} />
             <Reading reading={reading} />
-            {reading?.duplicateOf && (
-              <Reused bookingId={reading.duplicateOf.bookingId} onOpenBooking={onOpenBooking} />
+            {onDecide && (
+              <Decide
+                onDecide={onDecide}
+                deciding={deciding}
+                verdict={verdict}
+                customerName={customer?.name}
+                withKeys={place !== undefined}
+              />
             )}
-            {onDecide && <Decide onDecide={onDecide} deciding={deciding} />}
           </div>
         </div>
         {timeZone && (
@@ -82,139 +119,327 @@ export function ReceiptCheck({ payment, onDecide, deciding, onOpenBooking }: Pro
   );
 }
 
+function useCustomerOf(payment: Payment) {
+  const { booking } = useReceiptBooking(payment.bookingId);
+  const { data: membership } = usePaidMembership(payment.membershipId);
+  const paidFor = booking ?? membership;
+  return paidFor && { name: paidFor.customerName, phone: paidFor.customerPhone };
+}
+
 const SummarySkeleton = () => (
-  <div role="status" aria-label={m.loading} className="grid gap-2 tt-panel p-4">
-    <Skeleton className="h-7 w-48 rounded-lg" />
-    <Skeleton className="h-4 w-72 rounded-lg" />
+  <div role="status" aria-label={m.loading} className="flex items-center gap-4 tt-surface p-4">
+    <Skeleton className="size-14 rounded-full" />
+    <div className="grid flex-1 gap-2">
+      <Skeleton className="h-7 w-48 rounded-lg" />
+      <Skeleton className="h-4 w-72 max-w-full rounded-lg" />
+    </div>
   </div>
 );
 
-function Customer({ name, phone }: { name: string; phone: string }) {
+type SummaryProps = {
+  hue: Hue;
+  name: string;
+  phone: string;
+  icon: LucideIcon;
+  what: ReactNode;
+  when: ReactNode;
+  pill: ReactNode;
+  place: Place | undefined;
+};
+
+/** Who paid and for what. Its state shows only when it isn't the usual "waiting for a check". */
+function Summary({ hue, name, phone, icon: Icon, what, when, pill, place }: SummaryProps) {
   return (
-    <div className="grid min-w-48 flex-1 gap-1">
-      <h2 className="truncate text-2xl font-semibold tracking-tight">{name}</h2>
-      <span className="inline-flex items-center gap-1.5 text-sm text-muted tabular-nums">
-        <Phone aria-hidden size={14} />
-        {phone}
-      </span>
+    <div
+      className={`relative isolate flex flex-wrap items-center gap-x-5 gap-y-4 overflow-hidden tt-surface tt-glow p-4 sm:p-5 ${HUE_CLASS[hue]}`}
+    >
+      <div className="flex min-w-52 flex-1 items-center gap-3.5">
+        <Avatar name={name} size={56} className="animate-tt-pop" />
+        <div className="grid min-w-0 gap-1">
+          <h2 className="truncate text-2xl leading-tight font-semibold tracking-tight">{name}</h2>
+          <span className="inline-flex items-center gap-1.5 text-sm text-muted tabular-nums">
+            <Phone aria-hidden size={14} />
+            {phone}
+          </span>
+        </div>
+      </div>
+      <div className="flex items-center gap-3">
+        <span aria-hidden className="tt-tile-solid size-11">
+          <Icon size={20} />
+        </span>
+        <div className="grid gap-0.5">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
+            {what}
+            {pill}
+          </span>
+          <span className="text-sm text-muted tabular-nums">{when}</span>
+        </div>
+      </div>
+      {place && <Stepper {...place} />}
     </div>
+  );
+}
+
+/** "2 of 5" with a step either way, so the queue can be walked without the list. */
+function Stepper({ place, total, onPrevious, onNext }: Place) {
+  return (
+    <div className="ms-auto flex items-center gap-1 rounded-full border border-[var(--tt-line)] bg-[var(--tt-panel)]/80 p-0.5 backdrop-blur-sm">
+      <StepButton
+        icon={ChevronLeft}
+        label={m.previous}
+        shortcut={m.keys.previous}
+        onPress={onPrevious}
+      />
+      <span
+        key={place}
+        className="min-w-12 animate-tt-pop text-center text-sm font-medium tabular-nums"
+      >
+        {m.position(place, total)}
+      </span>
+      <StepButton icon={ChevronRight} label={m.next} shortcut={m.keys.next} onPress={onNext} />
+    </div>
+  );
+}
+
+type StepButtonProps = {
+  icon: LucideIcon;
+  label: string;
+  shortcut: string;
+  onPress: (() => void) | undefined;
+};
+
+function StepButton({ icon: Icon, label, shortcut, onPress }: StepButtonProps) {
+  return (
+    <Tooltip delay={300}>
+      <Button
+        isIconOnly
+        size="sm"
+        variant="ghost"
+        aria-label={label}
+        isDisabled={!onPress}
+        onPress={onPress}
+        className="rounded-full"
+      >
+        <Icon aria-hidden size={17} />
+      </Button>
+      <Tooltip.Content placement="bottom" className="flex items-center gap-2">
+        {label}
+        <Kbd>{shortcut}</Kbd>
+      </Tooltip.Content>
+    </Tooltip>
   );
 }
 
 /** PAY-04 for memberships: the plan and its dates take the resource's place. */
-function MembershipSummary({ membershipId }: { membershipId: number }) {
+function MembershipSummary({ membershipId, place }: { membershipId: number; place?: Place }) {
   const { data: membership } = usePaidMembership(membershipId);
   if (!membership) return <SummarySkeleton />;
   return (
-    <div className="flex flex-wrap items-center gap-4 tt-panel p-4">
-      <Customer name={membership.customerName} phone={membership.customerPhone} />
-      <div className="flex items-center gap-3">
-        <TopicTile hue="membership" icon={BadgeCheck} size={40} className="rounded-xl" />
-        <div className="grid">
-          <span className="font-medium">{membership.planName}</span>
-          <span className="text-sm text-muted tabular-nums">
-            {memberships.range(membership.startsOn, membership.endsOn)}
-          </span>
-        </div>
-      </div>
-      <StatePill
-        key={membership.status}
-        className="animate-tt-pop"
-        tone={MEMBERSHIP_TONES[membership.status]}
-        icon={MEMBERSHIP_ICONS[membership.status]}
-        label={memberships.states[membership.status]}
-      />
-    </div>
+    <Summary
+      hue="membership"
+      name={membership.customerName}
+      phone={membership.customerPhone}
+      icon={BadgeCheck}
+      what={membership.planName}
+      when={memberships.range(membership.startsOn, membership.endsOn)}
+      place={place}
+      pill={
+        membership.status !== "AWAITING_CHECK" && (
+          <StatePill
+            key={membership.status}
+            className="animate-tt-pop"
+            tone={MEMBERSHIP_TONES[membership.status]}
+            icon={MEMBERSHIP_ICONS[membership.status]}
+            label={memberships.states[membership.status]}
+          />
+        )
+      }
+    />
   );
 }
 
-function BookingSummary({ bookingId }: { bookingId: number | null }) {
+function BookingSummary({ bookingId, place }: { bookingId: number | null; place?: Place }) {
   const { booking, resource, venue } = useReceiptBooking(bookingId);
   if (!booking) return <SummarySkeleton />;
   return (
-    <div className="flex flex-wrap items-center gap-4 tt-panel p-4">
-      <Customer name={booking.customerName} phone={booking.customerPhone} />
-      {resource && venue && (
-        <div className="flex items-center gap-3">
-          <TopicTile
-            hue="place"
-            icon={TYPE_ICONS[resource.type]}
-            size={40}
-            className="rounded-xl"
+    <Summary
+      hue="place"
+      name={booking.customerName}
+      phone={booking.customerPhone}
+      icon={resource ? TYPE_ICONS[resource.type] : ReceiptText}
+      what={resource?.name ?? <Skeleton className="h-4 w-24 rounded" />}
+      when={
+        venue ? (
+          bookings.when(booking.startsAt, booking.endsAt, venue.timeZone)
+        ) : (
+          <Skeleton className="mt-1 h-3 w-32 rounded" />
+        )
+      }
+      place={place}
+      pill={
+        booking.status !== "AWAITING_CHECK" && (
+          <StatePill
+            key={booking.status}
+            className="animate-tt-pop"
+            tone={BOOKING_TONES[booking.status]}
+            icon={BOOKING_ICONS[booking.status]}
+            label={bookings.states[booking.status]}
           />
-          <div className="grid">
-            <span className="font-medium">{resource.name}</span>
-            <span className="text-sm text-muted tabular-nums">
-              {bookings.when(booking.startsAt, booking.endsAt, venue.timeZone)}
-            </span>
-          </div>
-        </div>
+        )
+      }
+    />
+  );
+}
+
+type VerdictProps = {
+  payment: Payment;
+  verdict: Verdict;
+  onOpenBooking: ((bookingId: number) => void) | undefined;
+};
+
+/** PAY-03, PAY-06: the one thing to know before deciding, in its tone, worst first. */
+function VerdictBanner({ payment, verdict, onOpenBooking }: VerdictProps) {
+  const { tone, icon: Icon } = VERDICT_LOOK[verdict];
+  const reading = payment.receiptReading;
+  const difference = differenceOf(payment.amount, reading?.amount ?? null);
+  const earlierBookingId = reading?.duplicateOf?.bookingId ?? null;
+  return (
+    <div
+      key={verdict}
+      role={verdict === "reading" ? "status" : undefined}
+      className={`flex animate-tt-rise flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl px-4 py-3.5 tt-verdict ${TONE_CLASS[tone]}`}
+    >
+      <span className="relative grid size-10 shrink-0 place-items-center">
+        {(verdict === "checksPass" || verdict === "reading") && (
+          <span
+            aria-hidden
+            className={`absolute inset-0 rounded-full bg-[var(--tt-tone)] ${verdict === "reading" ? "animate-tt-breathe" : "tt-ripple"}`}
+          />
+        )}
+        <span className="relative grid size-10 animate-tt-pop place-items-center rounded-full bg-[var(--tt-tone)] text-white shadow-[0_6px_14px_-6px_var(--tt-tone)]">
+          <Icon aria-hidden size={20} strokeWidth={2.25} />
+        </span>
+      </span>
+      <div className="grid min-w-0 flex-[1_1_13rem] gap-0.5">
+        <p className="text-base font-semibold tt-tone-text">{m.verdicts[verdict]}</p>
+        {verdict === "amountDiffers" && difference && (
+          <p className="text-sm tabular-nums">
+            {difference.amount < 0
+              ? m.short(formatMoney({ ...difference, amount: -difference.amount }))
+              : m.over(formatMoney(difference))}
+          </p>
+        )}
+      </div>
+      {earlierBookingId !== null && onOpenBooking && (
+        <Button size="sm" variant="danger-soft" onPress={() => onOpenBooking(earlierBookingId)}>
+          <ReceiptText aria-hidden size={16} />
+          {m.openEarlier}
+        </Button>
       )}
-      <StatePill
-        key={booking.status}
-        className="animate-tt-pop"
-        tone={BOOKING_TONES[booking.status]}
-        icon={BOOKING_ICONS[booking.status]}
-        label={bookings.states[booking.status]}
-      />
     </div>
   );
 }
 
 const isPdf = (url: string) => new URL(url).pathname.toLowerCase().endsWith(".pdf");
+const ZOOM = 2.2;
+const PERCENT = 100;
 
+/** The receipt, large; a press zooms in where it was pressed, and moving pans around. */
 function ReceiptFile({ url }: { url: string | null }) {
+  const [zoomed, setZoomed] = useState(false);
+  const [origin, setOrigin] = useState("50% 50%");
   if (!url)
     return (
-      <div className="grid min-h-80 place-items-center tt-panel p-6 text-muted @max-2xl:order-1">
+      <div className="grid min-h-80 place-items-center tt-surface p-6 text-muted @max-2xl:order-1">
         {m.noReceipt}
       </div>
     );
+  const aim = (event: PointerEvent<HTMLElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const x = ((event.clientX - box.left) / box.width) * PERCENT;
+    const y = ((event.clientY - box.top) / box.height) * PERCENT;
+    setOrigin(`${x}% ${y}%`);
+  };
   return (
-    <figure className="grid gap-2 @max-2xl:order-1">
-      <div className="grid min-h-80 place-items-center overflow-hidden tt-panel bg-[var(--tt-field)]">
-        {isPdf(url) ? (
-          <object
-            data={url}
-            type="application/pdf"
-            aria-label={m.receipt}
-            className="h-[36rem] w-full"
+    <figure className="group/file relative grid min-h-80 self-start overflow-hidden tt-surface bg-[var(--tt-field)] @max-2xl:order-1">
+      {isPdf(url) ? (
+        <object
+          data={url}
+          type="application/pdf"
+          aria-label={m.receipt}
+          className="h-[36rem] w-full"
+        >
+          <a href={url} target="_blank" rel="noreferrer" className="text-accent underline">
+            {m.openReceipt}
+          </a>
+        </object>
+      ) : (
+        <button
+          type="button"
+          aria-label={zoomed ? m.zoomOut : m.zoomIn}
+          aria-pressed={zoomed}
+          onPointerDown={aim}
+          onPointerMove={(event) => zoomed && aim(event)}
+          onClick={() => setZoomed((on) => !on)}
+          className={`grid min-h-80 place-items-center overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset ${zoomed ? "cursor-zoom-out touch-none" : "cursor-zoom-in"}`}
+        >
+          <img
+            src={url}
+            alt={m.receipt}
+            draggable={false}
+            style={{ transformOrigin: origin, scale: zoomed ? ZOOM : 1 }}
+            className="max-h-[36rem] w-full object-contain transition-[scale] duration-(--tt-dur-3) ease-(--tt-ease) select-none"
+          />
+        </button>
+      )}
+      <div className="pointer-events-none absolute end-3 top-3 flex items-center gap-1.5">
+        {!isPdf(url) && !zoomed && (
+          <span
+            aria-hidden
+            className="grid size-9 place-items-center rounded-full bg-[var(--tt-panel)]/90 text-muted opacity-0 shadow-[var(--tt-shadow-card)] backdrop-blur-sm tt-t1 group-hover/file:opacity-100"
           >
-            <a href={url} target="_blank" rel="noreferrer" className="text-accent underline">
-              {m.openReceipt}
-            </a>
-          </object>
-        ) : (
-          <img src={url} alt={m.receipt} className="max-h-[36rem] w-full object-contain" />
+            <ZoomIn size={17} />
+          </span>
         )}
+        <IconAction
+          icon={ExternalLink}
+          label={m.openReceipt}
+          hint={m.openReceipt}
+          onPress={() => window.open(url, "_blank", "noreferrer")}
+          className="pointer-events-auto size-9 rounded-full bg-[var(--tt-panel)]/90 shadow-[var(--tt-shadow-card)] backdrop-blur-sm hover:bg-[var(--tt-panel)]"
+        />
       </div>
-      <a
-        href={url}
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex items-center gap-1.5 justify-self-start rounded-md text-sm text-accent outline-none hover:underline focus-visible:ring-2 focus-visible:ring-focus"
-      >
-        <ExternalLink aria-hidden size={14} />
-        {m.openReceipt}
-      </a>
     </figure>
   );
 }
 
+/** Due against read, with = or ≠ between them, so a mismatch shows before any number is read. */
 function Amounts({ payment, reading }: { payment: Payment; reading: ReceiptReading | null }) {
-  const read = reading?.amount ? formatMoney(reading.amount) : m.notRead;
-  const amounts = [
-    [m.amountDue, formatMoney(payment.amount)],
-    [m.amountRead, read],
-  ] as const;
+  const read = reading?.amount ?? null;
+  const tone: Tone = !read ? "off" : reading?.amountMatches ? "good" : "watch";
+  const Sign = tone === "watch" ? EqualNot : Equal;
   return (
-    <dl className="grid grid-cols-2 gap-3 tt-panel p-4">
-      {amounts.map(([label, value]) => (
-        <div key={label} className="grid gap-0.5">
-          <dt className="text-xs text-muted">{label}</dt>
-          <dd className="text-xl font-semibold tabular-nums">{value}</dd>
-        </div>
-      ))}
+    <dl
+      className={`grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 tt-surface p-4 ${TONE_CLASS[tone]}`}
+    >
+      <div className="grid gap-0.5">
+        <dt className="text-xs text-muted">{m.amountDue}</dt>
+        <dd className="text-xl font-semibold tabular-nums">{formatMoney(payment.amount)}</dd>
+      </div>
+      <span
+        aria-hidden
+        className={`grid size-9 animate-tt-pop place-items-center rounded-full ${tone === "off" ? "bg-[var(--tt-field)] text-muted" : "bg-[color-mix(in_oklab,var(--tt-tone)_16%,var(--tt-panel))] tt-tone-text"}`}
+      >
+        <Sign size={18} strokeWidth={2.5} />
+      </span>
+      <div className="grid gap-0.5 text-end">
+        <dt className="text-xs text-muted">{m.amountRead}</dt>
+        <dd
+          className={`text-xl font-semibold tabular-nums ${tone === "watch" ? "tt-tone-text" : ""}`}
+        >
+          {read ? formatMoney(read) : m.notRead}
+        </dd>
+      </div>
     </dl>
   );
 }
@@ -226,22 +451,14 @@ const FLAG_TONE_WHEN_NO: Record<keyof typeof m.flags, Tone> = {
 };
 
 function Reading({ reading }: { reading: ReceiptReading | null }) {
+  if (reading?.unreadable) return null;
   if (!reading)
     return (
-      <div role="status" aria-label={m.stillReading} className="grid gap-3 tt-panel p-4">
-        <p className="text-sm text-muted">{m.stillReading}</p>
+      <div className="grid gap-3 tt-surface p-4">
         <Skeleton className="h-4 w-2/3 rounded-lg" />
         <Skeleton className="h-4 w-1/2 rounded-lg" />
+        <Skeleton className="h-4 w-3/5 rounded-lg" />
       </div>
-    );
-  if (reading.unreadable)
-    return (
-      <Alert status="warning" className="animate-tt-rise">
-        <Alert.Indicator />
-        <Alert.Content>
-          <Alert.Title>{m.unreadable}</Alert.Title>
-        </Alert.Content>
-      </Alert>
     );
 
   const details = [
@@ -253,7 +470,11 @@ function Reading({ reading }: { reading: ReceiptReading | null }) {
     (flag) => reading[flag] !== null,
   );
   return (
-    <section aria-label={m.reading} className="grid gap-3 tt-panel p-4">
+    <section aria-label={m.reading} className="grid gap-3 tt-surface p-4">
+      <h3 className="flex items-center gap-1.5 text-sm font-semibold tt-hue-money">
+        <Sparkles aria-hidden size={15} className="text-[var(--tt-hue)]" />
+        {m.reading}
+      </h3>
       <dl className="grid gap-2 text-sm">
         {details.map(([label, value]) => (
           <div key={label} className="flex justify-between gap-3">
@@ -263,14 +484,14 @@ function Reading({ reading }: { reading: ReceiptReading | null }) {
         ))}
       </dl>
       {flags.length > 0 && (
-        <ul className="flex flex-wrap gap-2 border-t border-[var(--tt-line)] pt-3">
-          {flags.map((flag) => {
+        <ul className="flex flex-wrap gap-2 border-t border-[var(--tt-line)] pt-3 tt-sweep">
+          {flags.map((flag, index) => {
             const yes = reading[flag] === true;
             const look: [Tone, LucideIcon] = yes
               ? ["good", CircleCheck]
               : [FLAG_TONE_WHEN_NO[flag], TriangleAlert];
             return (
-              <li key={flag}>
+              <li key={flag} style={{ "--i": index } as React.CSSProperties}>
                 <StatePill
                   tone={look[0]}
                   icon={look[1]}
@@ -285,69 +506,64 @@ function Reading({ reading }: { reading: ReceiptReading | null }) {
   );
 }
 
-type ReusedProps = {
-  bookingId: number | null;
-  onOpenBooking: ((bookingId: number) => void) | undefined;
-};
+type DecideProps = Required<Pick<Props, "onDecide">> &
+  Pick<Props, "deciding"> & {
+    verdict: Verdict;
+    customerName: string | undefined;
+    withKeys: boolean;
+  };
 
-/** PAY-06: a warning only; staff decide. */
-function Reused({ bookingId, onOpenBooking }: ReusedProps) {
-  return (
-    <Alert status="danger" className="animate-tt-rise">
-      <Alert.Indicator />
-      <Alert.Content className="grid gap-2">
-        <Alert.Title>{m.reused}</Alert.Title>
-        {bookingId !== null && onOpenBooking && (
-          <Button
-            size="sm"
-            variant="danger-soft"
-            className="justify-self-start"
-            onPress={() => onOpenBooking(bookingId)}
-          >
-            <ReceiptText aria-hidden size={16} />
-            {m.openEarlier}
-          </Button>
-        )}
-      </Alert.Content>
-    </Alert>
-  );
-}
-
-type DecideProps = Required<Pick<Props, "onDecide">> & Pick<Props, "deciding">;
-
-/** PAY-04, PAY-05: Accept at once; Reject swaps in a reason first, as the customer is sent it. */
-function Decide({ onDecide, deciding }: DecideProps) {
+/** PAY-04, PAY-05: Accept at once; Reject swaps in the reason, as the customer is sent it. */
+function Decide({ onDecide, deciding, verdict, customerName, withKeys }: DecideProps) {
   const [rejecting, setRejecting] = useState(false);
   const busy = deciding !== undefined;
+  const accept = () => onDecide("ACCEPTED");
+  useReceiptKeys(
+    rejecting
+      ? { Escape: busy ? undefined : () => setRejecting(false) }
+      : { a: busy ? undefined : accept, r: busy ? undefined : () => setRejecting(true) },
+    withKeys,
+  );
+  // When every check passes, Accept is the likely press, so it takes the room.
+  const leaning = verdict === "checksPass";
 
   return (
-    <div className="tt-panel p-4 @max-2xl:sticky @max-2xl:bottom-3 @max-2xl:z-10 @max-2xl:order-2 @max-2xl:shadow-lg">
+    <div className="tt-surface p-4 @max-2xl:sticky @max-2xl:bottom-3 @max-2xl:z-10 @max-2xl:order-2 @max-2xl:shadow-[var(--tt-shadow-raised)]">
       <SmoothHeight>
         {rejecting ? (
           <RejectStep
+            suggested={SUGGESTED_REASON[verdict]}
+            customerName={customerName}
             onReject={(reason) => onDecide("REJECTED", reason)}
             onBack={() => setRejecting(false)}
             isPending={deciding === "REJECTED"}
           />
         ) : (
-          <div
-            role="group"
-            aria-label={m.decisions}
-            className="flex animate-tt-rise flex-wrap gap-2"
-          >
-            <LoadingButton
-              icon={CircleCheck}
-              className="tt-accept"
-              isPending={deciding === "ACCEPTED"}
-              isDisabled={busy && deciding !== "ACCEPTED"}
-              onPress={() => onDecide("ACCEPTED")}
-            >
-              {m.accept}
-            </LoadingButton>
-            <Button variant="danger-soft" isDisabled={busy} onPress={() => setRejecting(true)}>
-              <CircleX aria-hidden size={16} />
-              {m.reject}
-            </Button>
+          <div role="group" aria-label={m.decisions} className="flex animate-tt-rise gap-2">
+            <KeyHint shortcut={m.keys.accept} isOn={withKeys}>
+              <LoadingButton
+                size="lg"
+                icon={CircleCheck}
+                className={`tt-accept min-w-0 rounded-full shadow-[0_10px_22px_-12px_var(--tt-tone-good)] ${leaning ? "flex-[2]" : "flex-1"}`}
+                isPending={deciding === "ACCEPTED"}
+                isDisabled={busy && deciding !== "ACCEPTED"}
+                onPress={accept}
+              >
+                {m.accept}
+              </LoadingButton>
+            </KeyHint>
+            <KeyHint shortcut={m.keys.reject} isOn={withKeys}>
+              <Button
+                size="lg"
+                variant="danger-soft"
+                className="min-w-0 flex-1 rounded-full"
+                isDisabled={busy}
+                onPress={() => setRejecting(true)}
+              >
+                <CircleX aria-hidden size={16} />
+                {m.reject}
+              </Button>
+            </KeyHint>
           </div>
         )}
       </SmoothHeight>
@@ -355,22 +571,45 @@ function Decide({ onDecide, deciding }: DecideProps) {
   );
 }
 
-type Reason = keyof typeof m.rejectReasons;
+/** The button's key in a tooltip, where the keys work. */
+function KeyHint({
+  shortcut,
+  isOn,
+  children,
+}: {
+  shortcut: string;
+  isOn: boolean;
+  children: ReactNode;
+}) {
+  if (!isOn) return children;
+  return (
+    <Tooltip delay={600}>
+      {children}
+      <Tooltip.Content placement="bottom">
+        <Kbd>{shortcut}</Kbd>
+      </Tooltip.Content>
+    </Tooltip>
+  );
+}
 
 type RejectStepProps = {
+  suggested: RejectReason | undefined;
+  customerName: string | undefined;
   onReject: (reason: string) => void;
   onBack: () => void;
   isPending: boolean;
 };
 
-function RejectStep({ onReject, onBack, isPending }: RejectStepProps) {
-  const [picked, setPicked] = useState<Reason | "">("");
+/** The likely reason comes picked, and the customer's message shows as it will read. */
+function RejectStep({ suggested, customerName, onReject, onBack, isPending }: RejectStepProps) {
+  const [picked, setPicked] = useState<RejectReason | "">(suggested ?? "");
   const [ownReason, setOwnReason] = useState("");
+  const reason = picked === "other" ? ownReason.trim() : picked && m.rejectReasons[picked];
+  const previewing = !!reason && !!customerName;
 
   const reject = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (picked === "") return;
-    onReject(picked === "other" ? ownReason.trim() : m.rejectReasons[picked]);
+    if (reason) onReject(reason);
   };
 
   return (
@@ -381,9 +620,10 @@ function RejectStep({ onReject, onBack, isPending }: RejectStepProps) {
         value={picked}
         onChange={setPicked}
         required={m.pickReason}
-        choices={(Object.keys(m.rejectReasons) as Reason[]).map((reason) => ({
-          value: reason,
-          label: m.rejectReasons[reason],
+        choices={(Object.keys(m.rejectReasons) as RejectReason[]).map((value) => ({
+          value,
+          label: m.rejectReasons[value],
+          icon: value === suggested ? Sparkles : undefined,
         }))}
       />
       <Collapse isOpen={picked === "other"}>
@@ -399,16 +639,52 @@ function RejectStep({ onReject, onBack, isPending }: RejectStepProps) {
           <FieldError />
         </TextField>
       </Collapse>
-      <div className="flex flex-wrap items-center gap-3">
-        <LoadingButton type="submit" variant="danger" icon={CircleX} isPending={isPending}>
+      <Collapse isOpen={previewing}>
+        {customerName && <MessagePreview to={customerName} reason={reason || ""} />}
+      </Collapse>
+      <div className="flex flex-wrap items-center gap-2">
+        <LoadingButton
+          type="submit"
+          size="lg"
+          variant="danger"
+          icon={CircleX}
+          isPending={isPending}
+          className="rounded-full"
+        >
           {m.rejectReceipt}
         </LoadingButton>
-        <Button variant="tertiary" isDisabled={isPending} onPress={onBack}>
+        <Button
+          size="lg"
+          variant="tertiary"
+          className="rounded-full"
+          isDisabled={isPending}
+          onPress={onBack}
+        >
           <ArrowLeft aria-hidden size={16} />
           {m.back}
         </Button>
-        <span className="text-sm text-muted">{m.customerTold}</span>
+        {!previewing && (
+          <span className="animate-tt-fade text-sm text-muted">{m.customerTold}</span>
+        )}
       </div>
     </Form>
+  );
+}
+
+/** What the customer gets, as a chat bubble, so nobody has to imagine it. */
+function MessagePreview({ to, reason }: { to: string; reason: string }) {
+  return (
+    <figure className="grid gap-1.5">
+      <figcaption className="flex items-center gap-1.5 text-xs font-medium text-muted">
+        <MessageCircle aria-hidden size={13} />
+        {m.whatsAppTo(to)}
+      </figcaption>
+      <blockquote
+        key={reason}
+        className={`max-w-sm animate-tt-fade justify-self-start rounded-2xl rounded-tl-md px-3.5 py-2 text-sm shadow-[var(--tt-shadow-card)] tt-bubble ${TONE_CLASS.good}`}
+      >
+        {reason}
+      </blockquote>
+    </figure>
   );
 }

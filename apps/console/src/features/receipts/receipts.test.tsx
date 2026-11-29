@@ -147,6 +147,7 @@ function mockReceiptApi(payments: Payment[], { checkedMeanwhile = [] as number[]
       bookingFor(22, "Kamal Silva", "AWAITING_CHECK"),
       bookingFor(23, "Sunil Fernando", "AWAITING_CHECK"),
       bookingFor(9, "Ruwan Jayasuriya", "CONFIRMED"),
+      bookingFor(24, "Saman Kumara", "CANCELLED"),
     ].map((booking) => [booking.id, booking]),
   );
 
@@ -324,7 +325,6 @@ describe("PAY-03 to PAY-07 receipt checks", () => {
     ).toBeInTheDocument();
     expect(check.getByText("Gym monthly")).toBeInTheDocument();
     expect(check.getByText("15 Jan – 14 Feb 2027")).toBeInTheDocument();
-    expect(check.getByText("Waiting for receipt check")).toBeInTheDocument();
     await waitFor(() => expect(waitingRows()[0]).toHaveTextContent("Gym monthly"));
     expect(waitingRows()[1]).not.toHaveTextContent("Gym monthly");
 
@@ -418,6 +418,20 @@ describe("PAY-03 to PAY-07 receipt checks", () => {
     fireEvent.click(check.getByRole("button", { name: "Back" }));
     expect(check.getByRole("button", { name: "Accept" })).toBeInTheDocument();
     expect(check.queryByRole("button", { name: "Reject receipt" })).not.toBeInTheDocument();
+  });
+
+  it("reject_saysTheCustomerGetsTheReason_untilThePickedOneShowsAsTheirMessage", async () => {
+    mockReceiptApi([transfer(31, 21, OLDEST)]);
+    const check = await openQueue();
+    await check.findByRole("heading", { name: "Nimal Perera" });
+
+    fireEvent.click(check.getByRole("button", { name: "Reject" }));
+    expect(check.getByText("The customer gets the reason on WhatsApp.")).toBeInTheDocument();
+
+    fireEvent.click(check.getByRole("radio", { name: "The receipt is unclear" }));
+    const message = within(check.getByText("WhatsApp to Nimal").closest("figure")!);
+    expect(message.getByText("The receipt is unclear")).toBeInTheDocument();
+    expect(check.queryByText("The customer gets the reason on WhatsApp.")).not.toBeInTheDocument();
   });
 
   it("reject_withAnotherReason_sendsWhatWasTyped", async () => {
@@ -541,5 +555,138 @@ describe("PAY-03 to PAY-07 receipt checks", () => {
 
     expect(await screen.findByText("No receipts waiting.")).toBeInTheDocument();
     expect(screen.queryByLabelText(/waiting$/)).toBeNull();
+  });
+
+  it("check_showsTheStateOnlyWhenItIsNotTheUsualWait", async () => {
+    mockReceiptApi([transfer(31, 21, OLDEST), transfer(32, 24, NEWEST)]);
+    const check = await openQueue();
+    await check.findByText("Court 2");
+    expect(check.queryByText("Waiting for receipt check")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Saman Kumara" }));
+
+    await screen.findByRole("heading", { name: "Saman Kumara", level: 2 });
+    const cancelled = within(screen.getByRole("article", { name: "Transfer Receipt" }));
+    expect(cancelled.getByText("Cancelled")).toBeInTheDocument();
+  });
+
+  it("check_saysWhatTheAiFoundInOneLine", async () => {
+    const short: ReceiptReading = { ...readWell, amount: lkr(2_000), amountMatches: false };
+    mockReceiptApi([transfer(31, 21, OLDEST, short)]);
+    const check = await openQueue();
+
+    expect(check.getByText("The amount doesn't match")).toBeInTheDocument();
+    expect(check.getByText("LKR 250 short")).toBeInTheDocument();
+    expect(check.getByText("Amount read").nextElementSibling).toHaveTextContent("LKR 2,000");
+  });
+
+  it("reject_picksTheReasonTheAiFound_andShowsWhatTheCustomerGets", async () => {
+    const short: ReceiptReading = { ...readWell, amount: lkr(2_000), amountMatches: false };
+    const fake = mockReceiptApi([transfer(31, 21, OLDEST, short), transfer(32, 22, NEWEST)]);
+    const check = await openQueue();
+    await check.findByRole("heading", { name: "Nimal Perera" });
+
+    fireEvent.click(check.getByRole("button", { name: "Reject" }));
+
+    expect(check.getByRole("radio", { name: "The amount is wrong" })).toBeChecked();
+    const message = within(check.getByText("WhatsApp to Nimal").closest("figure")!);
+    expect(message.getByText("The amount is wrong")).toBeInTheDocument();
+    fireEvent.click(check.getByRole("button", { name: "Reject receipt" }));
+
+    await screen.findByRole("heading", { name: "Kamal Silva", level: 2 });
+    expect(fake.patches).toEqual([
+      { id: 31, body: { status: "REJECTED", rejectReason: "The amount is wrong" } },
+    ]);
+  });
+
+  it("reject_reusedReceipt_picksAlreadyUsed", async () => {
+    const reused: ReceiptReading = { ...readWell, referenceNew: false };
+    mockReceiptApi([transfer(31, 21, OLDEST, reused)]);
+    const check = await openQueue();
+
+    fireEvent.click(check.getByRole("button", { name: "Reject" }));
+
+    expect(check.getByRole("radio", { name: "This receipt was already used" })).toBeChecked();
+  });
+
+  it("keys_aAccepts_rRejects_escapeGoesBack", async () => {
+    const fake = mockReceiptApi([transfer(31, 21, OLDEST), transfer(32, 22, NEWEST)]);
+    const check = await openQueue();
+    await check.findByRole("heading", { name: "Nimal Perera" });
+
+    fireEvent.keyDown(window, { key: "r" });
+    expect(check.getByRole("button", { name: "Reject receipt" })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(check.queryByRole("button", { name: "Reject receipt" })).toBeNull();
+
+    fireEvent.keyDown(window, { key: "a" });
+
+    await screen.findByRole("heading", { name: "Kamal Silva", level: 2 });
+    expect(fake.patches).toEqual([{ id: 31, body: { status: "ACCEPTED" } }]);
+  });
+
+  it("accept_movesOnDownTheList_notBackToTheOldest", async () => {
+    const fake = mockReceiptApi([
+      transfer(31, 21, OLDEST),
+      transfer(32, 22, MIDDLE),
+      transfer(33, 23, NEWEST),
+    ]);
+    await openQueue();
+    fireEvent.click(await screen.findByRole("button", { name: "Kamal Silva" }));
+    await screen.findByRole("heading", { name: "Kamal Silva", level: 2 });
+    const check = within(screen.getByRole("article", { name: "Transfer Receipt" }));
+
+    fireEvent.click(check.getByRole("button", { name: "Accept" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Sunil Fernando", level: 2 }),
+    ).toBeInTheDocument();
+    expect(fake.patches).toEqual([{ id: 32, body: { status: "ACCEPTED" } }]);
+  });
+
+  it("stepper_walksTheListBothWays", async () => {
+    mockReceiptApi([transfer(31, 21, OLDEST), transfer(32, 22, NEWEST)]);
+    const check = await openQueue();
+    await check.findByRole("heading", { name: "Nimal Perera" });
+    expect(check.getByText("1 of 2")).toBeInTheDocument();
+    expect(check.getByRole("button", { name: "Previous receipt" })).toBeDisabled();
+
+    fireEvent.click(check.getByRole("button", { name: "Next receipt" }));
+    expect(
+      await screen.findByRole("heading", { name: "Kamal Silva", level: 2 }),
+    ).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    expect(
+      await screen.findByRole("heading", { name: "Nimal Perera", level: 2 }),
+    ).toBeInTheDocument();
+  });
+
+  it("lanes_checksPass_showsOnlyThoseThatPass_andOpensTheFirst", async () => {
+    const short: ReceiptReading = { ...readWell, amountMatches: false };
+    mockReceiptApi([transfer(31, 21, OLDEST, short), transfer(32, 22, NEWEST)]);
+    const check = await openQueue();
+    await check.findByRole("heading", { name: "Nimal Perera" });
+    const lanes = within(screen.getByRole("group", { name: "Receipts by what the AI found" }));
+
+    fireEvent.click(lanes.getByRole("button", { name: /Checks pass/ }));
+
+    await waitFor(() => expect(waitingRows()).toHaveLength(1));
+    expect(waitingRows()[0]).toHaveTextContent("Kamal Silva");
+    expect(
+      await screen.findByRole("heading", { name: "Kamal Silva", level: 2 }),
+    ).toBeInTheDocument();
+  });
+
+  it("queue_allChecked_saysWhatThisVisitDid", async () => {
+    mockReceiptApi([transfer(31, 21, OLDEST)]);
+    const check = await openQueue();
+    await check.findByRole("heading", { name: "Nimal Perera" });
+
+    fireEvent.click(check.getByRole("button", { name: "Accept" }));
+
+    expect(await screen.findByRole("heading", { name: "All caught up" })).toBeInTheDocument();
+    expect(screen.getByText("You checked 1 receipt")).toBeInTheDocument();
+    expect(screen.getByText("1 accepted")).toBeInTheDocument();
   });
 });

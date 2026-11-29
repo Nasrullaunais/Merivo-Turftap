@@ -21,9 +21,35 @@ const longDate = (localDate: string) =>
     year: "numeric",
   }).format(new Date(`${localDate}T00:00:00Z`));
 
+const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
+
 export default {
   title: "Receipt checks",
   waiting: "Waiting for a check",
+  /** The header's big line: "4 receipts to check". */
+  toCheck: (count: number) => plural(count, "receipt to check", "receipts to check"),
+  oldestWaited: (since: string, now: Date) => `Oldest waiting ${waited(since, now)}`,
+  /** The header's bar: how far through the queue this visit has got. */
+  progress: (checked: number, total: number) => `${checked} of ${total} checked`,
+  progressLabel: "Checked so far",
+  accepted: (count: number) => `${count} accepted`,
+  rejected: (count: number) => `${count} rejected`,
+  byLane: "Receipts by what the AI found",
+  lanes: { all: "All", checksPass: "Checks pass", needsALook: "Needs a look" },
+  noneInLane: "None here right now.",
+  showAll: "Show all",
+  /** "2 of 5": where the open receipt sits in the list. */
+  position: (place: number, total: number) => `${place} of ${total}`,
+  previous: "Previous receipt",
+  next: "Next receipt",
+  keys: { accept: "A", reject: "R", previous: "←", next: "→", back: "Esc" },
+  zoomIn: "Zoom in",
+  zoomOut: "Zoom out",
+  turn: "Turn the receipt",
+  allDone: "All caught up",
+  checkedThisVisit: (count: number) =>
+    `You checked ${count} ${plural(count, "receipt", "receipts")}`,
+  checkNext: "Check next",
   today: "Today",
   earlier: "Earlier",
   backToList: "Back to the list",
@@ -47,8 +73,18 @@ export default {
   openReceipt: "Open full size",
   noReceipt: "The receipt file is missing.",
   reading: "What the AI read",
-  stillReading: "The AI is still reading this receipt.",
-  unreadable: "Couldn't read this receipt",
+  /** The one line at the top of a check that says what to look at. */
+  verdicts: {
+    reading: "The AI is still reading this receipt",
+    unreadable: "Couldn't read this receipt",
+    usedBefore: "This receipt was used before",
+    amountDiffers: "The amount doesn't match",
+    oldDate: "The date isn't recent",
+    partlyRead: "Only partly read",
+    checksPass: "Everything matches",
+  },
+  short: (money: string) => `${money} short`,
+  over: (money: string) => `${money} over`,
   amountDue: "Amount due",
   amountRead: "Amount read",
   paidOn: "Paid on",
@@ -61,7 +97,6 @@ export default {
     dateRecent: { yes: "Recent date", no: "Date isn't recent" },
     referenceNew: { yes: "New reference", no: "Reference used before" },
   },
-  reused: "This receipt was used before",
   openEarlier: "Open the earlier booking",
   earlierBooking: "Earlier booking",
   accept: "Accept",
@@ -76,9 +111,14 @@ export default {
     wrongAmount: "The amount is wrong",
     notReceived: "The payment isn't in our account",
     unclear: "The receipt is unclear",
+    usedBefore: "This receipt was already used",
     other: "Other reason",
   },
+  suggested: "Suggested",
   reasonLabel: "Reason",
+  /** Until a picked reason shows as the message the customer gets. */
   customerTold: "The customer gets the reason on WhatsApp.",
+  /** Over the preview of what the customer is sent. */
+  whatsAppTo: (name: string) => `WhatsApp to ${name.split(/\s+/)[0]}`,
   decisions: "Decision",
 };

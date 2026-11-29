@@ -26,7 +26,7 @@ As **Staff**, I want to accept a receipt, so that the booking or membership is c
 ## PAY-05 Reject a receipt
 As **Staff**, I want to reject a receipt with a reason, so that the customer can send a correct one.
 - Given I reject, when it's saved, then the booking goes back to waiting for payment with a fresh time limit, and the customer gets the reason on WhatsApp.
-- A rejection needs a reason.
+- A rejection needs a reason. Staff pick one of a few ready reasons, the one that fits what the AI found already picked, or type their own.
 - Given the customer already has another booking waiting for payment (only one is allowed), when I reject, then this booking is cancelled instead, and the customer gets the reason on WhatsApp.
 - Given the booking was cancelled before I checked its receipt, when I accept or reject, then only the payment changes. The booking stays cancelled and no message is sent. An accepted receipt counts as paid, so a refund can be recorded.
 
