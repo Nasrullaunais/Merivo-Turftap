@@ -123,6 +123,7 @@ For the photo: any screenshot as `receipt.png` works, and any PDF as `receipt.pd
 | 45 | A voice note: change `type` to `audio` in `photo`'s body | Says it can't open voice notes, with the venue's phone |
 | 46 | Chat emulator: tap the paperclip and pick a photo | The photo shows as your message and gets the same answer as row 35 |
 | 47 | Make **Read Answer** get text with no JSON: in its code, put `const raw = 'I will call find_free_times';` in place of the line that reads the agent's output, run setup, send `hi`. Put it back and run setup | The fixed "Sorry, something went wrong" message with the venue's phone; the text itself is never sent |
+| 48 | New number: `say 94779990005 "I'm Nimal. Any court free tomorrow 6pm to 11pm, 5 hours?"`, then `say 94779990005 "2"` | Other free times as a numbered list "1.", "2.", …; the "2" gets a Chat Offer for the second one |
 
 ## Afterwards
 
