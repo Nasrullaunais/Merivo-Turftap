@@ -14,7 +14,7 @@ COPY infra/web/*.Caddyfile /etc/caddy/
 COPY infra/web/coming-soon /srv/coming-soon
 COPY --from=frontends /app/apps/portal/dist /srv/portal
 COPY --from=frontends /app/apps/console/dist /srv/console
-RUN for mode in hidden live; do \
-      BASE_DOMAIN=example.com CLOUDFLARE_API_TOKEN=validate-only-not-a-real-token-000000000 \
+RUN for mode in hidden demo live; do \
+      BASE_DOMAIN=example.com CLOUDFLARE_API_TOKEN=validate-only-not-a-real-token-000000000 DEMO_KEY=validate-only \
       caddy validate --adapter caddyfile --config /etc/caddy/$mode.Caddyfile || exit 1; \
     done

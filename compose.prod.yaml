@@ -67,6 +67,7 @@ services:
     environment:
       BASE_DOMAIN: ${BASE_DOMAIN:?set BASE_DOMAIN in .env}
       CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
+      DEMO_KEY: ${DEMO_KEY:-}
     ports:
       - "80:80"
       - "443:443"

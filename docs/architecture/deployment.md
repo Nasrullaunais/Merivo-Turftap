@@ -20,14 +20,15 @@ Uploaded files are not on the server: they live in a Cloudflare R2 bucket ([ADR 
 - The production project is named `turftap-prod`, so it can never take over the local `turftap` containers.
 - `compose.yaml` in the repo is for local development: Postgres (`127.0.0.1:5433`, with `turftap`, `turftap_test` and `n8n` databases), SeaweedFS (`127.0.0.1:8334`) and n8n (`127.0.0.1:5679`). These ports avoid clashing with other projects on the default ones; each can be changed in `.env`.
 
-### Hidden and live
+### Hidden, demo and live
 
-`SITE_MODE` in the server's `.env` picks one of two Caddy setups in [`infra/web/`](../../infra/web/):
+`SITE_MODE` in the server's `.env` picks one of three Caddy setups in [`infra/web/`](../../infra/web/):
 
-- **`hidden`** (now): every address shows a "coming soon" page, and the API can't be reached from the internet. Releases still run in full, so the pipeline is tested on every tag. The API runs with `NODE_ENV=development` and the fake adapters, which is safe only because nobody outside can reach it.
+- **`hidden`**: every address shows a "coming soon" page, and the API can't be reached from the internet. Releases still run in full, so the pipeline is tested on every tag. The API runs with `NODE_ENV=development` and the fake adapters, which is safe only because nobody outside can reach it.
+- **`demo`** (now): the real portal and console with the demo tenant and test sign-in, for showing TurfTap to venue owners on their own phones. Only people given the demo link get in: opening any address with `?demo=<DEMO_KEY>` sets a cookie for 30 days, and without it every address, `/v1` included, shows "coming soon". `api.<domain>` stays closed. Anyone with the link can sign in as anyone, so the database must hold demo data only (see [Demo](#demo)).
 - **`live`**: the real apps on the real addresses. Needs `NODE_ENV=production`, so every fake must be replaced first (see [Going live](#going-live)).
 
-Until `turftap.lk` is bought, `BASE_DOMAIN` is `167-114-120-81.sslip.io`, a free name that points at the server's IP. The portal reads the tenant from the first part of its address, so the same image works on any domain.
+For the demo, `BASE_DOMAIN` is `turftap.online` (DNS on Cloudflare). `turftap.lk` is still the planned address for go-live. The portal reads the tenant from the first part of its address, so the same image works on any domain.
 
 ## Config and secrets
 
@@ -103,6 +104,15 @@ In v1 a Platform Admin creates tenants (`bun run tenant:create <slug> <name> <ow
 1. Log in as `ubuntu` with an SSH key, copy [`infra/deploy/setup-server.sh`](../../infra/deploy/setup-server.sh) over and run `sudo bash setup-server.sh "<deploy public key>" 167-114-120-81.sslip.io`. It installs Docker and automatic security updates, adds 2 GB of swap, opens only SSH/80/443, turns off password logins, creates the `deploy` user and writes `/opt/turftap/.env` with new secrets.
 2. Copy `/opt/turftap/.env` into a password manager. It exists nowhere else.
 3. In GitHub, the `production` environment (usable only by `v*` tags) holds the secrets `DEPLOY_SSH_KEY` (the deploy key's private half) and `DEPLOY_KNOWN_HOSTS` (the server's SSH host key line), and the variable `DEPLOY_HOST`.
+
+### Demo
+
+1. Point the domain's DNS at the server as in [Going live](#going-live) steps 1 and 2.
+2. In `/opt/turftap/.env`: `SITE_MODE=demo`, `BASE_DOMAIN`, `CLOUDFLARE_API_TOKEN`, `DEMO_KEY=$(openssl rand -hex 32)`, and `CONSOLE_URL`/`CORS_ORIGINS` set to `https://console.<domain>`. The release refuses to start demo mode without a `DEMO_KEY`.
+3. Run the release again for the current tag (Run workflow), then load the demo data: `TURFTAP_VERSION=$(cat .version) docker compose run --rm migrate bun scripts/seed.ts`.
+4. Share `https://demo.<domain>/?demo=<DEMO_KEY>` (portal) and `https://console.<domain>/?demo=<DEMO_KEY>` (console). To shut everyone out, change `DEMO_KEY` and recreate `web`.
+
+Before going live, the demo data comes out: start from an empty database.
 
 ### Going live
 
