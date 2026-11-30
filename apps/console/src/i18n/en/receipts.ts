@@ -67,7 +67,17 @@ export default {
   accept: "Accept",
   reject: "Reject",
   rejectReceipt: "Reject receipt",
-  keep: "Keep it",
+  back: "Back",
+  whyReject: "Why reject it?",
+  pickReason: "Pick a reason.",
+  /** The customer is sent the picked one, word for word. */
+  rejectReasons: {
+    notReceipt: "This isn't a transfer receipt",
+    wrongAmount: "The amount is wrong",
+    notReceived: "The payment isn't in our account",
+    unclear: "The receipt is unclear",
+    other: "Other reason",
+  },
   reasonLabel: "Reason",
   customerTold: "The customer gets the reason on WhatsApp.",
   decisions: "Decision",

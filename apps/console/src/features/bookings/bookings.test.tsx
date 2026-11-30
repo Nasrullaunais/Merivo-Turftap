@@ -539,10 +539,8 @@ describe("PAY-04, PAY-05 a booking's receipts from the calendar", () => {
     const fake = mockBookingApi("FRONT_DESK", { receiptWaits: true });
     const check = await openItsReceipt();
 
-    fireEvent.click(check.getByRole("button", { name: "Reject", expanded: false }));
-    fireEvent.change(check.getByRole("textbox", { name: "Reason" }), {
-      target: { value: "The amount is wrong" },
-    });
+    fireEvent.click(check.getByRole("button", { name: "Reject" }));
+    fireEvent.click(check.getByRole("radio", { name: "The amount is wrong" }));
     fireEvent.click(check.getByRole("button", { name: "Reject receipt" }));
 
     const details = within(await screen.findByRole("dialog", { name: "Nimal Perera" }));

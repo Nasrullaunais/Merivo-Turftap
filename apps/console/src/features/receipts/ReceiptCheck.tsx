@@ -12,6 +12,7 @@ import { MAX_REJECT_REASON_LENGTH } from "@turftap/contract";
 import type { Payment, ReceiptReading } from "@turftap/contract/client";
 import { formatMoney } from "@turftap/ui";
 import {
+  ArrowLeft,
   BadgeCheck,
   CircleCheck,
   CircleX,
@@ -27,6 +28,8 @@ import { BOOKING_ICONS, BOOKING_TONES } from "../../components/bookingLook";
 import { Collapse } from "../../components/Collapse";
 import type { Tone } from "../../components/look";
 import { LoadingButton } from "../../components/LoadingButton";
+import { ChoicePills } from "../../components/Pills";
+import { SmoothHeight } from "../../components/SmoothHeight";
 import { MEMBERSHIP_ICONS, MEMBERSHIP_TONES } from "../../components/membershipLook";
 import { RecordHistory } from "../../components/RecordHistory";
 import { TYPE_ICONS } from "../../components/resourceLook";
@@ -312,68 +315,100 @@ function Reused({ bookingId, onOpenBooking }: ReusedProps) {
 
 type DecideProps = Required<Pick<Props, "onDecide">> & Pick<Props, "deciding">;
 
-/** PAY-04, PAY-05: Accept at once; Reject unfolds a reason first, as the customer is sent it. */
+/** PAY-04, PAY-05: Accept at once; Reject swaps in a reason first, as the customer is sent it. */
 function Decide({ onDecide, deciding }: DecideProps) {
   const [rejecting, setRejecting] = useState(false);
-  const [reason, setReason] = useState("");
   const busy = deciding !== undefined;
+
+  return (
+    <div className="tt-panel p-4 @max-2xl:sticky @max-2xl:bottom-3 @max-2xl:z-10 @max-2xl:order-2 @max-2xl:shadow-lg">
+      <SmoothHeight>
+        {rejecting ? (
+          <RejectStep
+            onReject={(reason) => onDecide("REJECTED", reason)}
+            onBack={() => setRejecting(false)}
+            isPending={deciding === "REJECTED"}
+          />
+        ) : (
+          <div
+            role="group"
+            aria-label={m.decisions}
+            className="flex animate-tt-rise flex-wrap gap-2"
+          >
+            <LoadingButton
+              icon={CircleCheck}
+              className="tt-accept"
+              isPending={deciding === "ACCEPTED"}
+              isDisabled={busy && deciding !== "ACCEPTED"}
+              onPress={() => onDecide("ACCEPTED")}
+            >
+              {m.accept}
+            </LoadingButton>
+            <Button variant="danger-soft" isDisabled={busy} onPress={() => setRejecting(true)}>
+              <CircleX aria-hidden size={16} />
+              {m.reject}
+            </Button>
+          </div>
+        )}
+      </SmoothHeight>
+    </div>
+  );
+}
+
+type Reason = keyof typeof m.rejectReasons;
+
+type RejectStepProps = {
+  onReject: (reason: string) => void;
+  onBack: () => void;
+  isPending: boolean;
+};
+
+function RejectStep({ onReject, onBack, isPending }: RejectStepProps) {
+  const [picked, setPicked] = useState<Reason | "">("");
+  const [ownReason, setOwnReason] = useState("");
 
   const reject = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    onDecide("REJECTED", reason.trim());
+    if (picked === "") return;
+    onReject(picked === "other" ? ownReason.trim() : m.rejectReasons[picked]);
   };
 
   return (
-    <div className="grid tt-panel p-4 @max-2xl:sticky @max-2xl:bottom-3 @max-2xl:z-10 @max-2xl:order-2 @max-2xl:shadow-lg">
-      <div role="group" aria-label={m.decisions} className="flex flex-wrap gap-2">
-        <LoadingButton
-          icon={CircleCheck}
-          className="tt-accept"
-          isPending={deciding === "ACCEPTED"}
-          isDisabled={busy && deciding !== "ACCEPTED"}
-          onPress={() => onDecide("ACCEPTED")}
+    <Form className="grid animate-tt-rise gap-4" onSubmit={reject}>
+      <ChoicePills
+        name="reason"
+        label={m.whyReject}
+        value={picked}
+        onChange={setPicked}
+        required={m.pickReason}
+        choices={(Object.keys(m.rejectReasons) as Reason[]).map((reason) => ({
+          value: reason,
+          label: m.rejectReasons[reason],
+        }))}
+      />
+      <Collapse isOpen={picked === "other"}>
+        <TextField
+          name="ownReason"
+          isRequired={picked === "other"}
+          maxLength={MAX_REJECT_REASON_LENGTH}
+          value={ownReason}
+          onChange={setOwnReason}
         >
-          {m.accept}
-        </LoadingButton>
-        <Button
-          variant={rejecting ? "danger" : "danger-soft"}
-          aria-expanded={rejecting}
-          isDisabled={busy}
-          onPress={() => setRejecting((open) => !open)}
-        >
-          <CircleX aria-hidden size={16} />
-          {m.reject}
-        </Button>
-      </div>
-      <Collapse isOpen={rejecting}>
-        <Form className="grid gap-4 pt-4" onSubmit={reject}>
-          <TextField
-            name="reason"
-            isRequired
-            maxLength={MAX_REJECT_REASON_LENGTH}
-            value={reason}
-            onChange={setReason}
-          >
-            <Label>{m.reasonLabel}</Label>
-            <TextArea rows={2} />
-            <FieldError />
-          </TextField>
-          <div className="flex flex-wrap items-center gap-3">
-            <LoadingButton
-              type="submit"
-              variant="danger"
-              icon={CircleX}
-              isPending={deciding === "REJECTED"}
-            >
-              {m.rejectReceipt}
-            </LoadingButton>
-            <Button variant="tertiary" onPress={() => setRejecting(false)}>
-              {m.keep}
-            </Button>
-            <span className="text-sm text-muted">{m.customerTold}</span>
-          </div>
-        </Form>
+          <Label>{m.reasonLabel}</Label>
+          <TextArea rows={2} />
+          <FieldError />
+        </TextField>
       </Collapse>
-    </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <LoadingButton type="submit" variant="danger" icon={CircleX} isPending={isPending}>
+          {m.rejectReceipt}
+        </LoadingButton>
+        <Button variant="tertiary" isDisabled={isPending} onPress={onBack}>
+          <ArrowLeft aria-hidden size={16} />
+          {m.back}
+        </Button>
+        <span className="text-sm text-muted">{m.customerTold}</span>
+      </div>
+    </Form>
   );
 }
