@@ -21,15 +21,18 @@ type ChoiceProps<T extends string> = {
   choices: Choice<T>[];
   /** For a group whose name is already shown beside it, such as a length's unit. */
   hideLabel?: boolean;
+  /** The message when nothing is picked; `value` is then "" until a pick. */
+  required?: string;
 };
 
 /** Pick one of a handful, all in view (console-design.md §9 "Form"). */
-export function ChoicePills<T extends string>(props: ChoiceProps<T>) {
+export function ChoicePills<T extends string>({ required, ...props }: ChoiceProps<T>) {
   return (
     <RadioGroup
       name={props.name}
       orientation="horizontal"
-      value={props.value}
+      isRequired={!!required}
+      value={props.value === "" ? null : props.value}
       onChange={(value) => props.onChange(value as T)}
       className="grid gap-2"
     >
@@ -43,6 +46,7 @@ export function ChoicePills<T extends string>(props: ChoiceProps<T>) {
           </Radio>
         ))}
       </div>
+      {required && <FieldError>{required}</FieldError>}
     </RadioGroup>
   );
 }

@@ -390,7 +390,43 @@ describe("PAY-03 to PAY-07 receipt checks", () => {
     const check = await openQueue();
     await check.findByRole("heading", { name: "Nimal Perera" });
 
-    fireEvent.click(check.getByRole("button", { name: "Reject", expanded: false }));
+    fireEvent.click(check.getByRole("button", { name: "Reject" }));
+    fireEvent.click(check.getByRole("button", { name: "Reject receipt" }));
+    expect(await check.findByText("Pick a reason.")).toBeInTheDocument();
+    expect(fake.patches).toEqual([]);
+
+    fireEvent.click(check.getByRole("radio", { name: "The amount is wrong" }));
+    fireEvent.click(check.getByRole("button", { name: "Reject receipt" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Kamal Silva", level: 2 }),
+    ).toBeInTheDocument();
+    expect(fake.patches).toEqual([
+      { id: 31, body: { status: "REJECTED", rejectReason: "The amount is wrong" } },
+    ]);
+  });
+
+  it("reject_swapsTheDecisionButtonsForTheReason_andBackBringsThemBack", async () => {
+    mockReceiptApi([transfer(31, 21, OLDEST)]);
+    const check = await openQueue();
+    await check.findByRole("heading", { name: "Nimal Perera" });
+
+    fireEvent.click(check.getByRole("button", { name: "Reject" }));
+    expect(check.queryByRole("button", { name: "Reject" })).not.toBeInTheDocument();
+    expect(check.queryByRole("button", { name: "Accept" })).not.toBeInTheDocument();
+
+    fireEvent.click(check.getByRole("button", { name: "Back" }));
+    expect(check.getByRole("button", { name: "Accept" })).toBeInTheDocument();
+    expect(check.queryByRole("button", { name: "Reject receipt" })).not.toBeInTheDocument();
+  });
+
+  it("reject_withAnotherReason_sendsWhatWasTyped", async () => {
+    const fake = mockReceiptApi([transfer(31, 21, OLDEST), transfer(32, 22, NEWEST)]);
+    const check = await openQueue();
+    await check.findByRole("heading", { name: "Nimal Perera" });
+
+    fireEvent.click(check.getByRole("button", { name: "Reject" }));
+    fireEvent.click(check.getByRole("radio", { name: "Other reason" }));
     fireEvent.click(check.getByRole("button", { name: "Reject receipt" }));
     await waitFor(() =>
       expect(check.getByRole("textbox", { name: "Reason" })).toHaveAttribute(
@@ -401,15 +437,13 @@ describe("PAY-03 to PAY-07 receipt checks", () => {
     expect(fake.patches).toEqual([]);
 
     fireEvent.change(check.getByRole("textbox", { name: "Reason" }), {
-      target: { value: "The amount is wrong" },
+      target: { value: "The transfer went to another venue" },
     });
     fireEvent.click(check.getByRole("button", { name: "Reject receipt" }));
 
-    expect(
-      await screen.findByRole("heading", { name: "Kamal Silva", level: 2 }),
-    ).toBeInTheDocument();
+    await screen.findByRole("heading", { name: "Kamal Silva", level: 2 });
     expect(fake.patches).toEqual([
-      { id: 31, body: { status: "REJECTED", rejectReason: "The amount is wrong" } },
+      { id: 31, body: { status: "REJECTED", rejectReason: "The transfer went to another venue" } },
     ]);
   });
 

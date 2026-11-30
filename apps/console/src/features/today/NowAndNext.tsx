@@ -227,7 +227,7 @@ function NowPart({ card, now, timeZone, onBooking, onFree }: NowProps) {
           onClick={onFree}
         >
           <span className={LABEL}>{m.now}</span>{" "}
-          <span className="flex items-center gap-2 font-semibold text-accent">
+          <span className="flex items-center gap-2 font-semibold text-accent group-hover:text-accent-soft-foreground group-active:text-accent-soft-foreground">
             <span className="flex-1">
               {state.until ? m.freeUntil(m.clock(state.until, timeZone)) : m.freeAllDay}
             </span>
