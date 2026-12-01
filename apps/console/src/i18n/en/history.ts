@@ -102,9 +102,10 @@ const SUBJECTS: Record<HistorySubjectType, string> = {
   "whatsapp-number": "WhatsApp numbers",
 };
 
-/** The fields shown under an entry. Ids and other inner fields have no label and stay hidden. */
+/** The fields shown under an entry, in this order. Ids and inner fields have no label and stay hidden. */
 const FIELDS: Record<string, string> = {
   name: "Name",
+  planName: "Plan",
   phone: "Phone",
   price: "Price",
   amount: "Amount",
@@ -117,7 +118,6 @@ const FIELDS: Record<string, string> = {
   /** Entries from before Channels (SUM-05) stay as they were written. */
   source: "Booked",
   kind: "Kind",
-  planName: "Plan",
   note: "Note",
   role: "Role",
   allVenues: "Every venue",
@@ -182,6 +182,8 @@ export default {
   } satisfies Record<HistoryActorType, string>,
   /** "by Ruwan", read after the action. */
   by: (who: string) => `by ${who}`,
+  /** Read between a field's old and new value. */
+  to: "to",
   hidden: "Changed, not shown",
   changed: "Changed",
   yes: "Yes",
@@ -193,6 +195,11 @@ export default {
   yesterday: "Yesterday",
   /** "Monday 30 November 2026", a day's heading as screen readers hear it. */
   day: longDay,
+  /** "Mon", over the day's number on a day's small calendar page. */
+  weekday: (date: string) =>
+    new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "short" }).format(
+      new Date(`${date}T00:00:00Z`),
+    ),
   /** "Mon 30 Nov": a day's heading, and a date that changed. */
   date: shortDay,
   /** "Mon 30 Nov, 10:42" on the venue's clock. */
@@ -215,9 +222,40 @@ export default {
       month: "Last 30 days",
       all: "All time",
     },
+    /** The same periods where space is short. */
+    shortPeriods: {
+      today: "Today",
+      week: "7 days",
+      month: "30 days",
+      all: "All time",
+    },
+    /** Opens a calendar to pick one day, or a first and last day. */
+    pickDays: "Pick days",
+    /** Clears one filter, said with its name: "Clear Person". */
+    clearOne: (filter: string) => `Clear ${filter}`,
     clear: "Clear",
+    /** Unfolds the rest of a long list of people: "6 more". */
+    more: (count: number) => `${count} more`,
+    loadingPeople: "Loading people",
   },
-  /** "126 changes". */
+  /** The number that leads the page: "126" over "changes". */
+  changeWord: (count: number) => (count === 1 ? "change" : "changes"),
+  /** "126 changes", for screen readers and the count line. */
   count: (count: number) => `${count} ${count === 1 ? "change" : "changes"}`,
+  /** The days a period covers: "Wed 25 Nov – Tue 1 Dec", or one day. */
+  between: (start: string, end: string) =>
+    start === end ? shortDay(start) : `${shortDay(start)} – ${shortDay(end)}`,
+  /** A day's count; "12 so far" while older changes of that day may still be loading. */
+  dayCount: (count: number, isPartial: boolean) =>
+    isPartial ? `${count} so far` : `${count} ${count === 1 ? "change" : "changes"}`,
+  /** "Who made changes this day", read before the faces. */
+  whoThatDay: (names: string[]) => `By ${names.join(", ")}`,
+  /** People past the faces shown in a day's heading: "+2". */
+  morePeople: (count: number) => `+${count}`,
+  /** How far down the list has come: "30 of 126". */
+  shown: (shown: number, total: number) => `${shown} of ${total}`,
   more: "Show older",
+  /** The end of the list, when nothing older is left. */
+  end: "Nothing older",
+  updating: "Updating the list",
 };
