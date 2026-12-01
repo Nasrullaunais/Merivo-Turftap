@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 
 import { Avatar } from "../../components/Avatar";
 import { CARD_LINK, CardCell, CardGrid } from "../../components/CardGrid";
+import { useGlide } from "../../components/useGlide";
 import { LoadingButton } from "../../components/LoadingButton";
 import { sweepIndex } from "../../components/look";
 import { usePresence } from "../../components/usePresence";
@@ -40,6 +41,7 @@ export function NotInYet({ faces, ...card }: Props) {
   const [frozen, setFrozen] = useState<DeskCustomer[]>();
   const holds = useRef(0);
   const shown = usePresence(frozen ?? faces, (face) => face.id);
+  const glide = useGlide<HTMLDivElement>();
   const hold = () => {
     holds.current += 1;
     setFrozen((current) => current ?? faces);
@@ -53,13 +55,15 @@ export function NotInYet({ faces, ...card }: Props) {
   return (
     <section aria-labelledby="not-in-yet" className="grid min-w-0 gap-3">
       <Heading count={faces.length} />
-      <CardGrid label={m.notInYet} min={CARD_MIN}>
-        {shown.map((present, index) => (
-          <CardCell key={present.key} present={present} index={index}>
-            <FaceCard face={present.item} {...card} onHold={hold} onRelease={release} />
-          </CardCell>
-        ))}
-      </CardGrid>
+      <div ref={glide}>
+        <CardGrid label={m.notInYet} min={CARD_MIN}>
+          {shown.map((present, index) => (
+            <CardCell key={present.key} glide={present.key} present={present} index={index}>
+              <FaceCard face={present.item} {...card} onHold={hold} onRelease={release} />
+            </CardCell>
+          ))}
+        </CardGrid>
+      </div>
     </section>
   );
 }

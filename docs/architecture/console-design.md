@@ -228,7 +228,7 @@ Answering an action:
 | `tt-nudge` | A short sideways shake | A required field is missing on submit |
 | `tt-move-up` | The next thing slides up into the place of the one that finished | Today: a booking ends and the next one becomes "Now" |
 | `tt-leaving` | The thing fades and shrinks where it was, then the space closes smoothly (`usePresence`, `SmoothHeight`) | A record was deleted, removed, cancelled or turned off |
-| Glide (`useGlide`) | Cards (or faces) that a change moves slide from their old place to the new one, after any leaving card has faded | Staff: a filter, a removal or a new card moves the others |
+| Glide (`useGlide`) | Cards (or faces) that a change moves slide from their old place to the new one, after any leaving card has faded | Every card grid (Venues, a venue's Resources, Price Rules, Staff, the Gym's memberships, Not in yet today): a filter, a removal or a new card moves the others. A card a filter brings back rises in but doesn't land; only a really new one lands |
 
 ### 6.3 Rules
 
@@ -266,7 +266,7 @@ Answering an action:
 - **The primary action stays enabled.** Pressed too early, it doesn't explain in a sentence: it moves the focus to the first missing field, marks it red and plays `tt-nudge`.
 - **Destructive actions ask first** in a dialog that names the thing, says what goes with it, and has **Keep it** (**Keep them** for a person) as the cancel button. Undoable or unsaved things don't ask.
 - **Success is shown where it happened**, not in a toast: the row lands, the value flashes green, the pill pops to its new state. Toasts are for failures (frontend.md) and for things that happen off-screen.
-- **Touch targets** are at least 40×40px, because desks often use tablets. Small chips (h-8) grow to 44px on touch screens (`pointer-coarse:h-11`).
+- **Touch targets** are at least 44×44px on touch screens, because desks often use tablets. The shared pills (`PILL`, `TRACK_PILL`), the filter chips and icon-only buttons (`IconAction`) grow to 44px there (`pointer-coarse:h-11`, `pointer-coarse:size-11`); with a mouse they stay 36px and 32px. Small chips (h-8) grow the same way.
 - **Keyboard**: everything works without a mouse, in reading order. `Escape` closes the topmost layer.
 
 ## 9. Page patterns
@@ -275,6 +275,7 @@ These are the shapes to reuse. Build new screens from them before inventing a ne
 
 - **Card list** (venues, staff, resources on a venue, the Gym's memberships): cards that fill the width (`CardGrid`, `CardCell`), as gen-ui V2's Users and Groups pages. A card holds the record's tile or avatar, its name with details under it, and a footer line split by a hairline. The name is the card's link and covers the card (`CARD_LINK`); the card's own icon buttons sit above it. The page's create button sits in the top row and opens the form in a window (`FormModal`); inside a section, a dashed **+ Add …** card ends the grid (`AddCard`). A new card lands, a removed one fades out.
 - **State chips** (`StateChips`): in a page's header card, a row of counts that double as filters (the calendar's booking states, the receipt checks' verdicts). Pressing one shows only (or highlights) what it counts; pressing it again clears it. Each chip has its kind's hue or its state's tone, and the row scrolls sideways on a phone.
+- **Rows that scroll sideways** on a phone (`TrackPills`, `StateChips`, the Gym's filter chips) fade out at the end that has more to show (`useScrollEdges`), so a cut-off pill reads as "more this way", and the picked pill slides fully into view.
 - **Search** comes with a list that people look things up in (staff): a `SearchField` that says only "Search", and a live count ("3 of 5 people") beside it.
 - **Row list** (inside a section: Closed Dates, Blocked Times): one panel of rows (`Rows`, `Row`). The last line is a dashed **+ Add …** slot (`AddSlot`) that unfolds the form in place and folds again after saving; the new row lands (`tt-landed`). Empty: one short line (`EmptyLine`).
 - **Section** (`Section`): a panel on a record page with its tile, a sentence-case heading and a count, then rows, an empty line or a form, and its add slot last. Dates in rows are a small tear-off page (`DateStub`) that screen readers hear as the full date.
@@ -359,7 +360,7 @@ These are the shapes to reuse. Build new screens from them before inventing a ne
 | Brand accent shared with the portal | `packages/ui/src/theme.css` |
 | Sidebar (`Sidebar`), shell (`AppShell`), page frame (`PageLayout`) | `apps/console/src/layout/` |
 | Nav items, their hues and icons | `apps/console/src/config/nav.ts` |
-| `LoadingButton`, `IconAction`, `FactTile`, `NextForm`, `TimeTrack` (with `trackPercent`), `useElementWidth`, `SkeletonRows`, `SkeletonLine`, `SkeletonCards`, `TopicTile`, `StatePill`, `StateDot`, `BackLink`, `Collapse`, `Section`, `EmptyLine`, `EmptyState`, `Rows`, `Row`, `AddSlot`, `CardGrid`, `CardCell`, `AddCard`, `CARD_LINK`, `StateChips`, `FormModal`, `SmoothHeight`, `usePresence`, `useGlide`, `useSteadyOrder`, `DateStub`, `ChoicePills`, `EntryPage`, `SportScene`, `TenantMark`, `BrandMark`, `MoneyLine`, `HistoryTimeline`, `RecordHistory`, `CountUp`, `ChannelLabel`, `Avatar`, `TrackPills`, `DaysRing`, `AnswerLine`, `CustomerPicker`, `StepFlow`, `PresetPills`, `Spot`, `TypeCounts`; hue and tone names in `look.ts`, resource type icons in `resourceLook.ts`, booking state tones and icons in `bookingLook.ts`, membership ones in `membershipLook.ts`, History's in `historyLook.ts`, each Channel's icon and name in `channelLook.ts`, role icons in `roleLook.ts`, a person's or tenant's own colour in `personHue.ts` | `apps/console/src/components/` |
+| `LoadingButton`, `IconAction`, `FactTile`, `NextForm`, `TimeTrack` (with `trackPercent`), `useElementWidth`, `SkeletonRows`, `SkeletonLine`, `SkeletonCards`, `TopicTile`, `StatePill`, `StateDot`, `BackLink`, `Collapse`, `Section`, `EmptyLine`, `EmptyState`, `Rows`, `Row`, `AddSlot`, `CardGrid`, `CardCell`, `AddCard`, `CARD_LINK`, `StateChips`, `FormModal`, `SmoothHeight`, `usePresence`, `useGlide`, `useScrollEdges`, `useSteadyOrder`, `DateStub`, `ChoicePills`, `EntryPage`, `SportScene`, `TenantMark`, `BrandMark`, `MoneyLine`, `HistoryTimeline`, `RecordHistory`, `CountUp`, `ChannelLabel`, `Avatar`, `TrackPills`, `DaysRing`, `AnswerLine`, `CustomerPicker`, `StepFlow`, `PresetPills`, `Spot`, `TypeCounts`; hue and tone names in `look.ts`, resource type icons in `resourceLook.ts`, booking state tones and icons in `bookingLook.ts`, membership ones in `membershipLook.ts`, History's in `historyLook.ts`, each Channel's icon and name in `channelLook.ts`, role icons in `roleLook.ts`, a person's or tenant's own colour in `personHue.ts` | `apps/console/src/components/` |
 | `TwoColumns` (a record page's wide and side columns) | `apps/console/src/layout/PageLayout.tsx` |
 | Text | `apps/console/src/i18n/en/` |
 

@@ -254,7 +254,7 @@ function Flow({ resourceId, step: interval, venue, blocks, firstDate, onBlocked 
                     setOtherReason(false);
                     setReason(reason === ready ? "" : ready);
                   }}
-                  className={`${PILL} pointer-coarse:h-11 aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent-soft-foreground active:scale-[0.97]`}
+                  className={`${PILL} aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent-soft-foreground active:scale-[0.97]`}
                 >
                   {ready}
                 </button>
@@ -266,7 +266,7 @@ function Flow({ resourceId, step: interval, venue, blocks, firstDate, onBlocked 
                   setOtherReason(true);
                   setReason("");
                 }}
-                className={`${PILL} border-dashed pointer-coarse:h-11 aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent-soft-foreground active:scale-[0.97]`}
+                className={`${PILL} border-dashed aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent-soft-foreground active:scale-[0.97]`}
               >
                 {m.flow.otherReason}
               </button>

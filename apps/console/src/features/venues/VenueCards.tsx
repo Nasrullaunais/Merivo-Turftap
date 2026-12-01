@@ -5,7 +5,8 @@ import { weekdayOf } from "@turftap/ui";
 import { ArrowRight, CalendarDays, Dumbbell, MapPin, PowerOff } from "lucide-react";
 import { Focusable } from "react-aria-components";
 
-import { CARD_LINK, CardCell, CardGrid } from "../../components/CardGrid";
+import { CARD_LINK, CardCell, CardGrid, LIVELY_CORNER } from "../../components/CardGrid";
+import { useGlide } from "../../components/useGlide";
 import { EmptyState } from "../../components/EmptyState";
 import { SkeletonCards } from "../../components/SkeletonRows";
 import { StatePill } from "../../components/StatePill";
@@ -53,14 +54,23 @@ function Cards({ venues, canFinish }: { venues: Venue[]; canFinish: CanFinish })
   // Turned-off venues go last: they're kept for their past bookings, not worked on.
   const sorted = [...venues].sort((a, b) => Number(b.active) - Number(a.active));
   const shown = usePresence(sorted, (venue) => venue.id);
+  const glide = useGlide<HTMLDivElement>();
   return (
-    <CardGrid label={m.title} min={CARD_MIN}>
-      {shown.map((present, index) => (
-        <CardCell key={present.key} present={present} index={index}>
-          <VenueCard venue={present.item} delay={index * CARD_STAGGER_MS} canFinish={canFinish} />
-        </CardCell>
-      ))}
-    </CardGrid>
+    <div ref={glide}>
+      <CardGrid label={m.title} min={CARD_MIN}>
+        {shown.map((present, index) => (
+          <CardCell
+            key={present.key}
+            glide={present.key}
+            corner={LIVELY_CORNER}
+            present={present}
+            index={index}
+          >
+            <VenueCard venue={present.item} delay={index * CARD_STAGGER_MS} canFinish={canFinish} />
+          </CardCell>
+        ))}
+      </CardGrid>
+    </div>
   );
 }
 

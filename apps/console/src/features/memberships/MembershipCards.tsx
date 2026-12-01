@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 
 import { Avatar } from "../../components/Avatar";
 import { CARD_LINK, CardCell, CardGrid } from "../../components/CardGrid";
+import { useGlide } from "../../components/useGlide";
 import { DaysRing } from "../../components/DaysRing";
 import { EmptyState } from "../../components/EmptyState";
 import { sweepIndex } from "../../components/look";
@@ -55,6 +56,8 @@ export function MembershipCardsSkeleton({ label }: { label: string }) {
 
 type Props = {
   memberships: Membership[];
+  /** Every membership on show before the filters, so one a filter brings back doesn't land. */
+  everything: Membership[];
   venues: Map<number, Pick<Venue, "name" | "timeZone">>;
   todayAt: (venueId: number) => string | undefined;
   isFiltered: boolean;
@@ -69,8 +72,17 @@ type Props = {
 };
 
 /** MEM-02 to MEM-04: each membership as a card with its days left as a ring and its next step. */
-export function MembershipCards({ memberships, venues, todayAt, isFiltered, empty, ...on }: Props) {
-  const shown = usePresence(memberships, (membership) => membership.id);
+export function MembershipCards({
+  memberships,
+  everything,
+  venues,
+  todayAt,
+  isFiltered,
+  empty,
+  ...on
+}: Props) {
+  const shown = usePresence(memberships, (membership) => membership.id, everything);
+  const glide = useGlide<HTMLDivElement>();
   if (shown.length === 0)
     return isFiltered ? (
       <EmptyState hue="membership" icon={SearchX}>
@@ -81,23 +93,28 @@ export function MembershipCards({ memberships, venues, todayAt, isFiltered, empt
     );
   const showVenue = venues.size > 1;
   return (
-    <CardGrid label={m.title} min={CARD_MIN}>
-      {shown.map((present, index) => (
-        <CardCell key={present.key} present={present} index={index}>
-          <MembershipCard
-            membership={present.item}
-            today={todayAt(present.item.venueId)}
-            venueName={showVenue ? venues.get(present.item.venueId)?.name : undefined}
-            index={index}
-            {...on}
-          />
-        </CardCell>
-      ))}
-    </CardGrid>
+    <div ref={glide}>
+      <CardGrid label={m.title} min={CARD_MIN}>
+        {shown.map((present, index) => (
+          <CardCell key={present.key} glide={present.key} present={present} index={index}>
+            <MembershipCard
+              membership={present.item}
+              today={todayAt(present.item.venueId)}
+              venueName={showVenue ? venues.get(present.item.venueId)?.name : undefined}
+              index={index}
+              {...on}
+            />
+          </CardCell>
+        ))}
+      </CardGrid>
+    </div>
   );
 }
 
-type CardProps = Omit<Props, "memberships" | "venues" | "todayAt" | "isFiltered" | "empty"> & {
+type CardProps = Omit<
+  Props,
+  "memberships" | "everything" | "venues" | "todayAt" | "isFiltered" | "empty"
+> & {
   membership: Membership;
   today: string | undefined;
   venueName: string | undefined;

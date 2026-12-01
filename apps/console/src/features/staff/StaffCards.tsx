@@ -4,14 +4,13 @@ import type { Staff, Venue } from "@turftap/contract/client";
 import { Phone, SearchX, Send, Users } from "lucide-react";
 import { useEffect, useRef } from "react";
 
-import { AddCard, CardCell, CardGrid } from "../../components/CardGrid";
+import { AddCard, CardCell, CardGrid, LIVELY_CORNER } from "../../components/CardGrid";
 import { EmptyState } from "../../components/EmptyState";
 import { IconAction } from "../../components/IconAction";
 import { sweepIndex } from "../../components/look";
 import { useGlide } from "../../components/useGlide";
 import { usePresence } from "../../components/usePresence";
 import m from "../../i18n/en/staff";
-import { TOUCH_SIZE } from "./roleLook";
 import { ReachStrip } from "./RoleReach";
 import { RemoveStaff, RoleBlock, RolePicker } from "./StaffActions";
 import { StaffFace } from "./StaffFace";
@@ -113,6 +112,7 @@ export function StaffCards({
           <CardCell
             key={one.key}
             glide={one.key}
+            corner={LIVELY_CORNER}
             present={{ ...one, isNew: landingIds.has(one.item.id) }}
             index={index}
           >
@@ -213,7 +213,6 @@ function StaffCard({
               icon={Send}
               label={m.tellFor(who)}
               hint={m.tell}
-              className={TOUCH_SIZE}
               onPress={() => onTell(person)}
             />
           )}

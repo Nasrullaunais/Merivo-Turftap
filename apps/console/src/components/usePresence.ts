@@ -11,10 +11,15 @@ const sameKeys = <T>(a: T[], b: T[], keyOf: (item: T) => Key) =>
 
 /**
  * A list's items plus any just removed, kept in their old place for a moment so they can
- * fade out (`tt-leaving`). Items added after the first render are `isNew` and land.
+ * fade out (`tt-leaving`). Items added after the first render are `isNew` and land. For a
+ * filtered list, `everything` is the whole list, so a card a filter brings back doesn't land.
  */
-export function usePresence<T>(items: T[], keyOf: (item: T) => Key): Present<T>[] {
-  const [first] = useState(() => new Set(items.map(keyOf)));
+export function usePresence<T>(
+  items: T[],
+  keyOf: (item: T) => Key,
+  everything?: T[],
+): Present<T>[] {
+  const [first] = useState(() => new Set((everything ?? items).map(keyOf)));
   const [previous, setPrevious] = useState(items);
   const [leaving, setLeaving] = useState<Leaving<T>>(() => new Map());
   const timers = useRef(new Map<Key, ReturnType<typeof setTimeout>>());
