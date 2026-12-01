@@ -21,7 +21,8 @@ const weekday = onDate({ weekday: "short" });
 const MORNING_FROM = 4 * MINUTES_PER_HOUR;
 const AFTERNOON_FROM = 12 * MINUTES_PER_HOUR;
 const EVENING_FROM = 17 * MINUTES_PER_HOUR;
-const partOfDay = (minute: number) =>
+/** "morning" from 04:00, "afternoon" from 12:00, "evening" from 17:00. */
+export const partOfDay = (minute: number) =>
   minute >= MORNING_FROM && minute < AFTERNOON_FROM
     ? "morning"
     : minute >= AFTERNOON_FROM && minute < EVENING_FROM

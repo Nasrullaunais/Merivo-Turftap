@@ -1,10 +1,7 @@
 import { STAFF_ROLES, type StaffRole } from "@turftap/contract";
 import {
   BadgeCheck,
-  BriefcaseBusiness,
   CalendarDays,
-  ConciergeBell,
-  Crown,
   LayoutGrid,
   type LucideIcon,
   MapPin,
@@ -14,13 +11,6 @@ import {
 
 import type { Hue } from "../../components/look";
 import m from "../../i18n/en/staff";
-
-/** Each role's icon, on the people hue. */
-export const ROLE_ICONS: Record<StaffRole, LucideIcon> = {
-  OWNER: Crown,
-  MANAGER: BriefcaseBusiness,
-  FRONT_DESK: ConciergeBell,
-};
 
 /** Most rights first: the order of the role cards and of the staff list. */
 export const roleRank = (role: StaffRole) => STAFF_ROLES.indexOf(role);

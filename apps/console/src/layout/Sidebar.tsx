@@ -7,12 +7,14 @@ import { Focusable } from "react-aria-components";
 
 import { BrandMark } from "@turftap/ui";
 import { HUE_CLASS, type Hue } from "../components/look";
+import { TenantMark } from "../components/TenantMark";
 import { TopicTile } from "../components/TopicTile";
 import { type NavSection, NAV_GROUPS } from "../config/nav";
 import { canOpen } from "../config/routePermissions";
 import m from "../i18n/en/shell";
 import tenants from "../i18n/en/tenants";
 import { useSignOut } from "../lib/auth/useSignOut";
+import { entryTransition, TENANT_MARK_NAME } from "../lib/motion/entryTransition";
 
 type Props = { tenant?: MyTenant; canSwitchTenant: boolean; collapsed: boolean };
 
@@ -30,13 +32,13 @@ export function Sidebar({ tenant, canSwitchTenant, collapsed }: Props) {
 
   return (
     <aside
-      className={`flex h-full flex-col border-e border-[var(--tt-line)] bg-[var(--tt-panel)] transition-[width] duration-(--tt-dur-3) ease-(--tt-ease) ${collapsed ? "w-16" : "w-64"}`}
+      className={`flex h-full flex-col border-e border-[var(--tt-line)] bg-[var(--tt-panel)] [view-transition-name:tt-sidebar] transition-[width] duration-(--tt-dur-3) ease-(--tt-ease) ${collapsed ? "w-16" : "w-64"}`}
     >
       <div className={`flex h-14 shrink-0 items-center ${collapsed ? "justify-center" : "px-4"}`}>
         <Link
           to="/"
           aria-label={m.title}
-          className="flex items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          className="flex items-center gap-2.5 rounded-lg outline-none [view-transition-name:tt-brand] focus-visible:ring-2 focus-visible:ring-focus"
         >
           <BrandMark />
           {!collapsed && (
@@ -153,12 +155,7 @@ function WhoAndWhere({
       <Dropdown.Trigger
         className={`${rowBase} w-full gap-2.5 border border-[var(--tt-line)] p-1.5 text-start ${collapsed ? "justify-center border-transparent" : ""}`}
       >
-        <span
-          aria-hidden
-          className="grid size-8 shrink-0 place-items-center rounded-lg bg-foreground text-sm font-semibold text-background"
-        >
-          {name.charAt(0).toUpperCase()}
-        </span>
+        <TenantMark name={name} style={{ viewTransitionName: TENANT_MARK_NAME }} />
         <span className={collapsed ? "sr-only" : "grid min-w-0 flex-1"}>
           <span className="truncate font-medium text-foreground">{name}</span>{" "}
           <span className="sr-only">{m.whoSeparator}</span>{" "}
@@ -169,7 +166,8 @@ function WhoAndWhere({
       <Dropdown.Popover placement={collapsed ? "end bottom" : "top start"} className="min-w-56">
         <Dropdown.Menu
           onAction={(key) => {
-            if (key === "switch") void navigate({ to: "/choose-tenant" });
+            if (key === "switch")
+              void navigate({ to: "/choose-tenant", viewTransition: entryTransition("tt-leave") });
             if (key === "signOut") signOut();
           }}
         >

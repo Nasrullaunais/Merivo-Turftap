@@ -10,7 +10,7 @@ import { SkeletonLine } from "../../components/SkeletonRows";
 import { useGlide } from "../../components/useGlide";
 import m from "../../i18n/en/staff";
 import tenants from "../../i18n/en/tenants";
-import { ROLE_ICONS } from "./roleLook";
+import { ROLE_ICONS } from "../../components/roleLook";
 import { ReachLegend, ReachStrip } from "./RoleReach";
 import { StaffFace } from "./StaffFace";
 import { whoIs } from "./staffModel";

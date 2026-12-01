@@ -74,4 +74,55 @@ describe("SIG-01 sign in to the Staff Console", () => {
     );
     expect(meCalls).toHaveLength(1);
   });
+
+  it("signIn_saysWhenTheApiRefusesTheTestSignIn", async () => {
+    mockApi({
+      "GET /v1/me": () => apiError(401, "tt_htt_401", "Your sign-in is invalid or has expired"),
+    });
+    renderApp("/sign-in");
+    await signInHeading();
+    typePhoneAndSubmit("077 123 4567");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The API refused this test sign-in.",
+    );
+    expect(screen.getByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+  });
+
+  it("signedInBefore_signsInAgainWithOnePress", async () => {
+    signInForTesting("+94771234567");
+    const fetch = mockApi({ "GET /v1/me": owner });
+    renderApp("/");
+    fireEvent.click(await screen.findByRole("button", { name: "Demo Sports · Owner" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Sign in as Demo Owner" }));
+    expect(await screen.findByRole("button", { name: "Demo Sports · Owner" })).toBeInTheDocument();
+    const last = fetch.mock.calls.at(-1)![0] as Request;
+    expect(last.headers.get("Authorization")).toBe("Bearer fake:+94771234567");
+  });
+
+  it("signedInBefore_canBeForgottenOnThisDevice", async () => {
+    signInForTesting("+94771234567");
+    mockApi({ "GET /v1/me": owner });
+    renderApp("/");
+    fireEvent.click(await screen.findByRole("button", { name: "Demo Sports · Owner" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Forget Demo Owner on this device" }),
+    );
+    expect(await screen.findByLabelText(/Phone number/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sign in as Demo Owner" })).not.toBeInTheDocument();
+  });
+
+  it("someoneWithNoAccess_isNotOfferedNextTime", async () => {
+    mockApi({ "GET /v1/me": { ...owner, tenants: [] } });
+    const { router } = renderApp("/sign-in");
+    await signInHeading();
+    typePhoneAndSubmit("077 123 4567");
+    await screen.findByRole("heading", { name: "You don't have access to any venue yet" });
+    fireEvent.click(screen.getByRole("button", { name: "Use another number" }));
+    await signInHeading();
+    await router.navigate({ to: "/sign-in" });
+    expect(screen.queryByRole("button", { name: /Sign in as/ })).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Phone number/)).toBeInTheDocument();
+  });
 });

@@ -188,3 +188,109 @@
     }
   }
 }
+/* A tenant's letter on a solid tile in its own colour; --tt-person is a hue angle (TenantMark). */
+@utility tt-mark {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-weight: 600;
+  color: white;
+  background: linear-gradient(
+    160deg,
+    oklch(0.74 0.12 var(--tt-person)),
+    oklch(0.56 0.14 var(--tt-person)) 58%,
+    oklch(0.47 0.13 var(--tt-person))
+  );
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    0 6px 14px -6px oklch(0.5 0.14 var(--tt-person) / 0.7);
+}
+
+/* Pages outside the shell (console-design.md §9 "Pages outside the shell"). */
+@theme {
+  --animate-tt-turf: tt-fade 900ms var(--tt-ease) both;
+  --animate-tt-ball: tt-ball 520ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+
+  /* The ball drops onto the centre spot with a small bounce once the lines are drawn. */
+  @keyframes tt-ball {
+    from {
+      opacity: 0;
+      transform: translateY(-18px) scale(0.6);
+    }
+    60% {
+      opacity: 1;
+    }
+  }
+  @keyframes tt-shell-in {
+    from {
+      opacity: 0;
+      transform: translateX(-24px);
+    }
+  }
+  @keyframes tt-shell-out {
+    to {
+      opacity: 0;
+      transform: translateX(-24px);
+    }
+  }
+  @keyframes tt-stage-out {
+    to {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
+  @keyframes tt-out {
+    to {
+      opacity: 0;
+    }
+  }
+}
+
+/* The moves between those pages and the console (lib/motion/entryTransition.ts). The brand keeps
+   its place throughout; each page's own arrival plays inside the new view. */
+html:active-view-transition-type(tt-arrive, tt-step, tt-leave)::view-transition-group(*) {
+  animation-duration: 420ms;
+  animation-timing-function: var(--tt-ease);
+}
+/* Above the sidebar, which would otherwise paint its white over them as it slides in. */
+::view-transition-group(tt-brand),
+::view-transition-group(tt-tenant) {
+  z-index: 1;
+}
+
+/* Arriving in the console: the stage sinks away, the sidebar slides in around the brand, and a
+   picked tenant's mark flies from its card into the sidebar. */
+html:active-view-transition-type(tt-arrive)::view-transition-old(root) {
+  animation: tt-out 160ms var(--tt-ease) both;
+}
+html:active-view-transition-type(tt-arrive)::view-transition-new(root) {
+  animation: tt-fade 260ms var(--tt-ease) 80ms both;
+}
+html:active-view-transition-type(tt-arrive)::view-transition-old(tt-stage) {
+  animation: tt-stage-out 220ms var(--tt-ease) both;
+}
+html:active-view-transition-type(tt-arrive)::view-transition-new(tt-sidebar),
+html:active-view-transition-type(tt-arrive)::view-transition-new(tt-tenant):only-child {
+  animation: tt-shell-in 360ms var(--tt-ease) 40ms both;
+}
+
+/* One entry page to the next (sign in → choose a tenant): the stage stays, the panel moves on. */
+html:active-view-transition-type(tt-step)::view-transition-old(root) {
+  animation: tt-out 140ms var(--tt-ease) both;
+}
+html:active-view-transition-type(tt-step)::view-transition-new(root) {
+  animation: tt-from-next 300ms var(--tt-ease) 60ms both;
+}
+
+/* Leaving the console (sign out, switch tenant): the sidebar slides away, the entry page arrives. */
+html:active-view-transition-type(tt-leave)::view-transition-old(root) {
+  animation: tt-out 180ms var(--tt-ease) both;
+}
+html:active-view-transition-type(tt-leave)::view-transition-new(root),
+html:active-view-transition-type(tt-leave)::view-transition-new(tt-stage) {
+  animation: none;
+}
+html:active-view-transition-type(tt-leave)::view-transition-old(tt-sidebar),
+html:active-view-transition-type(tt-leave)::view-transition-old(tt-tenant) {
+  animation: tt-shell-out 280ms var(--tt-ease) both;
+}

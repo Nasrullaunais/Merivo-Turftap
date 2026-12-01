@@ -32,6 +32,14 @@ export function chooseTenant(me: Me): TenantChoice {
   return me.isPlatformAdmin ? { kind: "noTenant" } : { kind: "noAccess" };
 }
 
+/** Where a signed-in person starts: the console, the tenant picker or the no-access page. */
+export function startPath(me: Me): "/" | "/choose-tenant" | "/no-access" {
+  const choice = chooseTenant(me);
+  if (choice.kind === "pick") return "/choose-tenant";
+  if (choice.kind === "noAccess") return "/no-access";
+  return "/";
+}
+
 /** SIG-05: whether the user's role in this tenant allows it, so pages the API would refuse stay hidden. */
 export const can = (tenant: MyTenant | undefined, permission: Permission): boolean =>
   tenant?.permissions.includes(permission) ?? false;
