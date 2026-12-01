@@ -50,7 +50,7 @@ export function Row({
     >
       {landed && <span aria-hidden className="pointer-events-none absolute inset-0 tt-landed" />}
       {lead}
-      <div className="grid min-w-0 flex-1 gap-0.5">
+      <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] gap-0.5">
         <div className="truncate font-medium">{title}</div>
         {detail && <div className="flex flex-wrap gap-x-3 text-sm text-muted">{detail}</div>}
       </div>
