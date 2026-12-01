@@ -207,7 +207,8 @@ Arriving:
 | `tt-fade` | A plain short fade | Search, filter or sort swaps the rows |
 | `tt-pin-drop` | A map pin drops onto its spot with a small bounce, one after another | Venues: a pin per venue on the drawn map in the header |
 | `tt-reveal` | A bar uncovers itself from the left, its text never squashed | A resource's week of prices, row after row; a Blocked Time's little day bar |
-| View transition | A card's tile travels into the page header | A resource card on the venue page opens the resource (skipped with reduced motion) |
+| Page change (`tt-page`, the router's default view transition) | The old page fades away in 160ms while the new one plays its own rise; the sidebar's "you are here" tint cross-fades to the new row | Any move to another console page (sidebar, back arrow, a card). Search changes such as the calendar's date play their own slide instead; skipped with reduced motion |
+| View transition | A card's tile travels into the page header, and back again | A resource card on the venue page opens the resource; the back arrow returns it to its card (skipped with reduced motion) |
 | `tt-ball` | A ball drops onto its spot with a small bounce | The sign-in pages: the centre spot of the drawn pitch |
 | Entry view transitions (`tt-arrive`, `tt-step`, `tt-leave`) | The sidebar slides in around the brand while the stage sinks away, or the reverse; a picked tenant's mark flies into the sidebar | Signing in, picking a tenant, signing out, switching tenant |
 
