@@ -148,3 +148,14 @@
   background: color-mix(in oklab, var(--tt-tone) 16%, var(--tt-panel));
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tt-tone) 22%, transparent);
 }
+
+@theme {
+  --animate-tt-ring: tt-ring 900ms var(--tt-ease) both;
+
+  /* Gym: a membership's ring of days left winds up to its value; the circle needs pathLength="1". */
+  @keyframes tt-ring {
+    from {
+      stroke-dasharray: 0 1;
+    }
+  }
+}

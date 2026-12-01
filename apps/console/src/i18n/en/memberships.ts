@@ -14,13 +14,6 @@ const days = (count: number) => (count === 1 ? "1 day" : `${count} days`);
 export default {
   title: "Memberships",
   loading: "Loading memberships",
-  byState: "Memberships by state",
-  all: "All memberships",
-  active: "Active",
-  waiting: "Waiting for payment",
-  /** The hint under the waiting tile: how many of them have a receipt to check. */
-  toCheck: (count: number) => `${count} with a receipt to check`,
-  finished: "Ended or cancelled",
   search: "Search",
   /** "3 of 12 memberships" */
   shownOf: (shown: number, total: number) => `${shown} of ${total} memberships`,
@@ -28,8 +21,6 @@ export default {
   newestOnly: (shown: number, total: number) => `Showing the newest ${shown} of ${total}`,
   none: "No memberships yet.",
   noMatches: "No memberships match.",
-  noPlans: "Add a Membership Plan first.",
-  openPlans: "Membership Plans",
   states: {
     AWAITING_PAYMENT: "Waiting for payment",
     AWAITING_CHECK: "Waiting for receipt check",
@@ -49,6 +40,12 @@ export default {
   daysLeft: (count: number) => (count === 0 ? "Last day" : `${days(count)} left`),
   startsIn: (count: number) => (count === 1 ? "Starts tomorrow" : `Starts in ${days(count)}`),
   used: "Days used",
+  /** The small word under the number in a membership's ring. */
+  ringLeft: (count: number) => (count === 1 ? "day left" : "days left"),
+  ringToStart: "to start",
+  ringLastDay: "Last day",
+  renew: "Renew",
+  checkReceipt: "Check receipt",
   balance: "Balance",
   paid: "Paid",
   price: "Price",
@@ -56,15 +53,6 @@ export default {
   amountLabel: "Amount (LKR)",
   recordCash: "Record cash",
   sell: "Sell a membership",
-  phoneLabel: "Phone number",
-  phoneInvalid: "Enter a phone number like 077 123 4567",
-  nameLabel: "Name",
-  existingCustomer: "Already a customer",
-  venueLabel: "Venue",
-  planLabel: "Plan",
-  noPlansAtVenue: "No plans on sale at this venue.",
-  startLabel: "Starts on",
-  startInPast: "Pick today or a later date",
   paymentLabel: "Payment",
   payments: { CASH: "Paid in cash", PAY_LATER: "Pay later" } satisfies Record<
     WalkInPayment,

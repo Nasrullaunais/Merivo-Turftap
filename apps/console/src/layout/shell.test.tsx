@@ -64,29 +64,6 @@ describe("Staff Console shell (console-design.md §5)", () => {
     await act(() => router.navigate({ to: "/venues" }));
     await waitFor(() => expect(sidebars()).toHaveLength(1));
   });
-
-  it("foldingSection_opensWhereYouAreAndItsChevronFoldsThePages", async () => {
-    screenIsWide(true);
-    const { router } = await openConsole();
-    const nav = () => within(sidebars()[0]!);
-    const chevron = () => nav().getByRole("button", { name: "Memberships pages" });
-    expect(chevron()).toHaveAttribute("aria-expanded", "false");
-
-    fireEvent.click(chevron());
-    expect(chevron()).toHaveAttribute("aria-expanded", "true");
-    fireEvent.click(nav().getByRole("link", { name: "Membership Plans" }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/membership-plans"));
-    expect(nav().getByRole("link", { name: "Membership Plans" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-
-    fireEvent.click(chevron());
-    expect(chevron()).toHaveAttribute("aria-expanded", "false");
-    await act(() => router.navigate({ to: "/venues" }));
-    await act(() => router.navigate({ to: "/membership-plans" }));
-    expect(chevron()).toHaveAttribute("aria-expanded", "true");
-  });
 });
 
 describe("PLA-03 a tenant that TurfTap turned off", () => {

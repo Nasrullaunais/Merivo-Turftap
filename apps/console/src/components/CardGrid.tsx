@@ -55,9 +55,17 @@ export function CardCell({
 }
 
 /** The dashed "+ Add …" card at the end of a grid. */
-export function AddCard({ label, onPress }: { label: string; onPress: () => void }) {
+export function AddCard({
+  label,
+  onPress,
+  className = "",
+}: {
+  label: string;
+  onPress: () => void;
+  className?: string;
+}) {
   return (
-    <li className="flex animate-tt-card-in">
+    <li className={`flex animate-tt-card-in ${className}`}>
       <button
         type="button"
         onClick={onPress}

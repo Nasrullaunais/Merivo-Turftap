@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MAX_PAGE_SIZE } from "@turftap/contract";
+import { type CheckInRefusal, checkInRefusal, MAX_PAGE_SIZE } from "@turftap/contract";
+import type { CheckIn } from "@turftap/contract/client";
 import {
   createCheckInMutation,
   deleteCheckInMutation,
@@ -9,8 +10,7 @@ import {
   listVenuesOptions,
 } from "@turftap/contract/client/react-query";
 
-/** Open venues the caller works at; the desk checks people in at one of them. */
-/** VEN-08: only venues with a gym check members in. */
+/** Open venues the caller works at that have a gym (VEN-08); the desk checks people in at one. */
 export function useDeskVenues() {
   return useQuery({
     ...listVenuesOptions({ query: { active: "true", size: MAX_PAGE_SIZE } }),
@@ -31,9 +31,59 @@ export function useCustomerMemberships(customerId: number | undefined, venueId: 
 /** MEM-05: who came in at the venue today, newest first. */
 export function useTodaysCheckIns(venueId: number, today: string) {
   return useQuery({
-    ...listCheckInsOptions({ query: { venueId, on: today, size: MAX_PAGE_SIZE } }),
+    ...listCheckInsOptions({
+      query: { venueId, on: today, size: MAX_PAGE_SIZE, sort: "checkedInAt,desc" },
+    }),
     select: (reply) => reply.data.content,
   });
+}
+
+/** Enough of the latest check-ins to put the regulars first. */
+const CHECK_INS_LOOKED_AT = 80;
+const FACES_SHOWN = 12;
+
+/** `owes` when a Balance must be taken before they can come in. */
+export type DeskCustomer = { id: number; name: string; phone: string; owes: boolean };
+
+const COMES_IN: (CheckInRefusal | undefined)[] = [undefined, "BALANCE_OWED"];
+
+/**
+ * MEM-05: customers who can come in today and haven't yet, the latest regulars first, so the
+ * desk picks a face instead of typing a number.
+ */
+export function useFacesAtDesk(venueId: number, today: string, inToday: CheckIn[] | undefined) {
+  const recent = useQuery({
+    ...listCheckInsOptions({
+      query: { venueId, sort: "checkedInAt,desc", size: CHECK_INS_LOOKED_AT },
+    }),
+    select: (reply) => reply.data.content,
+  });
+  const members = useQuery({
+    ...listMembershipsOptions({ query: { venueId, status: "ACTIVE", size: MAX_PAGE_SIZE } }),
+    select: (reply) =>
+      reply.data.content.filter((membership) =>
+        COMES_IN.includes(checkInRefusal(membership, today)),
+      ),
+  });
+  if (!recent.data || !members.data || !inToday) return undefined;
+  const already = new Set(inToday.map((checkIn) => checkIn.customerId));
+  // A customer owes only when none of their memberships here lets them straight in.
+  const owes = new Map<number, boolean>();
+  for (const membership of members.data)
+    owes.set(
+      membership.customerId,
+      (owes.get(membership.customerId) ?? true) && membership.balance.amount > 0,
+    );
+  const faces = new Map<number, DeskCustomer>();
+  const add = (id: number, name: string, phone: string) => {
+    if (owes.has(id) && !already.has(id) && !faces.has(id))
+      faces.set(id, { id, name, phone, owes: owes.get(id)! });
+  };
+  for (const checkIn of recent.data)
+    add(checkIn.customerId, checkIn.customerName, checkIn.customerPhone);
+  for (const membership of members.data)
+    add(membership.customerId, membership.customerName, membership.customerPhone);
+  return [...faces.values()].slice(0, FACES_SHOWN);
 }
 
 /** The card shows why a check-in was refused, such as one a day already used. */

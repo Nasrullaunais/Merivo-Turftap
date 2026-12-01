@@ -1,9 +1,9 @@
 import type { ResourceType, WalkInPayment } from "@turftap/contract";
 import type { Booking, Resource, Venue } from "@turftap/contract/client";
-import { CalendarDays, Clock, LayoutGrid, type LucideIcon, Timer, User } from "lucide-react";
+import { CalendarDays, Clock, LayoutGrid, Timer, User } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
-import { Collapse } from "../../components/Collapse";
+import { type AnswerChip, AnswerLine } from "../../components/AnswerLine";
 import { EmptyState } from "../../components/EmptyState";
 import { TYPE_ICONS } from "../../components/resourceLook";
 import { SkeletonRows } from "../../components/SkeletonRows";
@@ -166,7 +166,7 @@ function Steps({ resources, types, venues, today, start, onBooked }: StepsProps)
     ),
   };
 
-  const chips: Chip[] = [];
+  const chips: AnswerChip<Step>[] = [];
   if (types.length > 1 && type)
     chips.push({ step: "type", id: type, icon: TYPE_ICONS[type], label: resourceText.types[type] });
   if (minutes)
@@ -195,7 +195,13 @@ function Steps({ resources, types, venues, today, start, onBooked }: StepsProps)
 
   return (
     <div className="grid">
-      <AnswerLine chips={chips} current={step} onChange={go} />
+      <AnswerLine
+        label={m.answers}
+        changeLabel={m.change}
+        chips={chips}
+        current={step}
+        onChange={go}
+      />
       <SmoothHeight>
         <section
           key={step}
@@ -209,50 +215,5 @@ function Steps({ resources, types, venues, today, start, onBooked }: StepsProps)
         </section>
       </SmoothHeight>
     </div>
-  );
-}
-
-/** `id` changes with the answer, so a changed answer pops in. */
-type Chip = { step: Step; id: string; icon: LucideIcon; label: ReactNode };
-
-const PART =
-  "inline-flex h-10 max-w-full cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium outline-none select-none tt-t1 hover:bg-[var(--tt-panel)] focus-visible:ring-2 focus-visible:ring-focus active:scale-[0.98] aria-[current=step]:bg-[var(--tt-panel)] aria-[current=step]:shadow-[var(--tt-shadow-card)]";
-
-/** Each answered step folds into one line; pressing a part goes back to change it. */
-function AnswerLine({
-  chips,
-  current,
-  onChange,
-}: {
-  chips: Chip[];
-  current: Step;
-  onChange: (step: Step) => void;
-}) {
-  return (
-    <Collapse isOpen={chips.length > 0}>
-      <div className="pb-5">
-        <ol
-          aria-label={m.answers}
-          className="flex flex-wrap items-center gap-1 rounded-2xl bg-accent-soft p-1 text-accent-soft-foreground"
-        >
-          {chips.map(({ step, id, icon: Icon, label }) => (
-            <li key={step} className="flex max-w-full animate-tt-pop">
-              <button
-                type="button"
-                aria-current={step === current ? "step" : undefined}
-                onClick={() => onChange(step)}
-                className={PART}
-              >
-                <Icon aria-hidden size={16} className="shrink-0" />
-                <span className="sr-only">{m.change}</span>{" "}
-                <span key={id} className="animate-tt-pop truncate">
-                  {label}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ol>
-      </div>
-    </Collapse>
   );
 }

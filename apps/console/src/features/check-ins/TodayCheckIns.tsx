@@ -2,10 +2,12 @@ import { Button, Spinner, Tooltip } from "@heroui/react";
 import { CHECK_IN_UNDO_MINUTES } from "@turftap/contract";
 import type { CheckIn } from "@turftap/contract/client";
 import { DoorOpen, Undo2 } from "lucide-react";
-import { type CSSProperties, useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useId, useState } from "react";
 
+import { Avatar } from "../../components/Avatar";
+import { CountUp } from "../../components/CountUp";
 import { Row, ROW_LINK, Rows } from "../../components/Rows";
-import { EmptyLine, Section } from "../../components/Section";
+import { EmptyLine } from "../../components/Section";
 import { SkeletonRows } from "../../components/SkeletonRows";
 import { usePresence } from "../../components/usePresence";
 import m from "../../i18n/en/checkIns";
@@ -19,32 +21,35 @@ type Props = {
   checkIns: CheckIn[] | undefined;
   timeZone: string;
   canUndo: boolean;
-  /** Opens the customer at the desk. */
-  onOpen: (checkIn: CheckIn) => void;
+  /** Opens the customer at the desk; left out while the desk loads. */
+  onOpen?: (checkIn: CheckIn) => void;
 };
 
 /** MEM-05: who came in today, newest on top. A mistake can be undone for a few minutes. */
 export function TodayCheckIns({ checkIns, timeZone, canUndo, onOpen }: Props) {
   const shown = usePresence(checkIns ?? [], (checkIn) => checkIn.id);
   const count = checkIns?.length;
+  const headingId = useId();
   return (
-    <Section
-      hue="membership"
-      icon={DoorOpen}
-      title={m.today}
-      actions={
-        count !== undefined && (
+    <section aria-labelledby={headingId} className="overflow-hidden tt-surface">
+      <header className="relative isolate flex items-center gap-3 overflow-hidden border-b border-[var(--tt-line)] tt-glow tt-hue-membership px-4 py-3.5">
+        <span aria-hidden className="tt-tile-solid size-10 rounded-xl">
+          <DoorOpen size={20} />
+        </span>
+        <h2 id={headingId} className="text-lg font-semibold tracking-tight">
+          {m.today}
+        </h2>
+        {count !== undefined && (
           <span
             key={count}
             aria-live="polite"
-            className="inline-flex animate-tt-pop items-baseline gap-1.5 tabular-nums"
+            className="ms-auto animate-tt-pop text-3xl font-semibold tracking-tight text-[var(--tt-hue)]"
           >
-            <span className="text-2xl font-semibold tracking-tight">{count}</span>
-            <span className="sr-only">{m.inCount(count)}</span>
+            <CountUp value={count} />
+            <span className="sr-only"> {m.inCount(count)}</span>
           </span>
-        )
-      }
-    >
+        )}
+      </header>
       {!checkIns ? (
         <div className="p-3">
           <SkeletonRows label={m.loadingToday} rows={4} />
@@ -55,39 +60,41 @@ export function TodayCheckIns({ checkIns, timeZone, canUndo, onOpen }: Props) {
         <Rows label={m.today}>
           {shown.map((present, index) => {
             const checkIn = present.item;
-            const time = m.clock(checkIn.checkedInAt, timeZone);
             return (
               <Row
                 key={present.key}
                 index={index}
                 landed={present.isNew}
                 leaving={present.isLeaving}
-                lead={
-                  <time
-                    dateTime={checkIn.checkedInAt}
-                    className="tt-tile tt-hue-membership h-9 w-14 rounded-lg text-sm font-semibold tabular-nums"
-                  >
-                    {time}
-                  </time>
-                }
+                lead={<Avatar name={checkIn.customerName} size={36} />}
                 title={
                   <button
                     type="button"
                     data-row-link
                     className={`cursor-pointer text-start ${ROW_LINK}`}
-                    onClick={() => onOpen(checkIn)}
+                    onClick={() => onOpen?.(checkIn)}
                   >
                     {checkIn.customerName}
                   </button>
                 }
                 detail={<span className="truncate">{checkIn.planName}</span>}
-                end={canUndo && <UndoButton checkIn={checkIn} />}
+                end={
+                  <>
+                    <time
+                      dateTime={checkIn.checkedInAt}
+                      className="tt-tile tt-hue-membership h-8 rounded-lg px-2 text-sm font-semibold tabular-nums"
+                    >
+                      {m.clock(checkIn.checkedInAt, timeZone)}
+                    </time>
+                    {canUndo && <UndoButton checkIn={checkIn} />}
+                  </>
+                }
               />
             );
           })}
         </Rows>
       )}
-    </Section>
+    </section>
   );
 }
 

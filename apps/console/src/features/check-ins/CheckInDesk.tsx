@@ -1,20 +1,29 @@
-import { Label, SearchField } from "@heroui/react";
-import { Link } from "@tanstack/react-router";
-import { checkInRefusal, PhoneInput } from "@turftap/contract";
+import { Button, Label, SearchField } from "@heroui/react";
+import { checkInRefusal, PhoneInput, phoneShown } from "@turftap/contract";
 import type { CheckIn, Customer, Membership, Venue } from "@turftap/contract/client";
-import { BadgeCheck, DoorOpen, MapPin, Phone, SearchX, Users, X } from "lucide-react";
+import {
+  BadgeCheck,
+  ChevronRight,
+  DoorOpen,
+  type LucideIcon,
+  MapPin,
+  SearchX,
+  UserRoundSearch,
+  UsersRound,
+} from "lucide-react";
 import { useEffect, useRef } from "react";
 
-import { IconAction } from "../../components/IconAction";
+import { Avatar } from "../../components/Avatar";
+import { Collapse } from "../../components/Collapse";
 import { sweepIndex } from "../../components/look";
-import { ChoicePills } from "../../components/Pills";
+import { TrackPills } from "../../components/Pills";
 import { SkeletonRows } from "../../components/SkeletonRows";
 import { SmoothHeight } from "../../components/SmoothHeight";
 import { TopicTile } from "../../components/TopicTile";
 import m from "../../i18n/en/checkIns";
-import { MembershipCheckIn } from "./MembershipCheckIn";
 import { useCustomerSearch } from "../../lib/customers/useCustomerSearch";
-import { useCustomerMemberships } from "./useCheckIns";
+import { MembershipCheckIn } from "./MembershipCheckIn";
+import { type DeskCustomer, useCustomerMemberships, useFacesAtDesk } from "./useCheckIns";
 
 export type Picked = Pick<Customer, "id" | "name" | "phone">;
 
@@ -28,14 +37,19 @@ type Props = {
   onType: (typed: string) => void;
   picked: Picked | undefined;
   onPick: (customer: Picked | undefined) => void;
-  can: { checkIn: boolean; takeCash: boolean; sell: boolean };
+  /** Picks a customer and shows their number in the search box. */
+  onOpen: (customer: Picked) => void;
+  /** Opens the sale, with the customer (and the plan, for a renewal) already answered. */
+  onSell?: (customer?: Picked, planId?: number) => void;
+  can: { checkIn: boolean; takeCash: boolean };
 };
 
-/** MEM-05: find the customer by phone, then check them in on one of their memberships. */
+/** MEM-05: find the customer by a face, a phone number or a name, then check them in. */
 export function CheckInDesk(props: Props) {
-  const { venues, venue, onVenue, typed, onType, picked, onPick } = props;
+  const { venues, venue, onVenue, typed, onType, picked, onPick, onOpen } = props;
   const search = useRef<HTMLInputElement>(null);
-  const isActive = picked !== undefined || typed.trim() !== "";
+  const recent = useFacesAtDesk(venue.id, props.today, props.todaysCheckIns);
+  const isLooking = picked === undefined && typed.trim() !== "";
 
   const startOver = () => {
     onPick(undefined);
@@ -44,32 +58,14 @@ export function CheckInDesk(props: Props) {
   };
 
   return (
-    <section aria-label={m.title} className="overflow-hidden tt-panel">
-      <div className="flex flex-wrap items-end gap-4 p-5">
-        <TopicTile
-          hue="membership"
-          icon={DoorOpen}
-          size={48}
-          on={picked !== undefined}
-          className="animate-tt-pop rounded-xl"
-        />
-        <SearchField value={typed} onChange={onType} autoFocus className="min-w-60 flex-1">
-          <Label>{m.searchLabel}</Label>
-          <SearchField.Group className="h-12">
-            <SearchField.SearchIcon />
-            <SearchField.Input
-              ref={search}
-              inputMode="tel"
-              autoComplete="off"
-              placeholder="077 123 4567"
-              className="text-lg tabular-nums"
-            />
-            <SearchField.ClearButton />
-          </SearchField.Group>
-        </SearchField>
+    <div className="grid gap-4">
+      <section
+        aria-label={m.title}
+        className="relative isolate grid animate-tt-card-in gap-4 overflow-hidden tt-surface tt-glow tt-hue-membership p-4 sm:p-6"
+      >
         {venues.length > 1 && (
-          <ChoicePills
-            name="venueId"
+          <TrackPills
+            name="deskVenue"
             label={m.venueLabel}
             value={String(venue.id)}
             onChange={(value) => onVenue(Number(value))}
@@ -80,36 +76,108 @@ export function CheckInDesk(props: Props) {
             }))}
           />
         )}
-      </div>
-      <SmoothHeight>
-        {isActive && (
-          <div className="border-t border-[var(--tt-line)] bg-[var(--tt-canvas)] p-5">
-            {picked ? (
-              <CustomerAtDesk
-                key={`${picked.id}-${venue.id}`}
-                {...props}
-                picked={picked}
-                onClear={startOver}
-                onCheckedIn={() => search.current?.select()}
+        <div className="flex items-end gap-4">
+          <span
+            aria-hidden
+            className={`tt-tile-solid size-14 rounded-2xl transition-transform duration-(--tt-dur-3) ease-(--tt-ease-pop) max-sm:hidden ${picked ? "scale-105 -rotate-6" : ""}`}
+          >
+            <DoorOpen size={28} />
+          </span>
+          <SearchField value={typed} onChange={onType} autoFocus className="min-w-0 flex-1">
+            <Label className="font-medium">{m.searchLabel}</Label>
+            <SearchField.Group className="h-14 rounded-2xl bg-[var(--tt-panel)] shadow-[var(--tt-shadow-card)]">
+              <SearchField.SearchIcon />
+              <SearchField.Input
+                ref={search}
+                inputMode="tel"
+                autoComplete="off"
+                placeholder="077 123 4567"
+                className="text-xl tabular-nums"
               />
-            ) : (
-              <Matches typed={typed} onPick={onPick} canSell={props.can.sell} />
-            )}
-          </div>
-        )}
+              <SearchField.ClearButton />
+            </SearchField.Group>
+          </SearchField>
+        </div>
+        <Collapse isOpen={!picked && !isLooking && (recent?.length ?? 0) > 0}>
+          <RecentFaces customers={recent ?? []} onOpen={onOpen} />
+        </Collapse>
+      </section>
+      <SmoothHeight>
+        {picked ? (
+          <CustomerAtDesk
+            key={`${picked.id}-${venue.id}`}
+            {...props}
+            picked={picked}
+            onClear={startOver}
+            onCheckedIn={() => search.current?.select()}
+          />
+        ) : isLooking ? (
+          <Matches
+            typed={typed}
+            onPick={onPick}
+            onSell={props.onSell && (() => props.onSell?.())}
+          />
+        ) : null}
       </SmoothHeight>
-    </section>
+    </div>
   );
 }
+
+const FACE =
+  "group inline-flex h-11 max-w-56 shrink-0 cursor-pointer items-center gap-2 rounded-full border border-[var(--tt-line)] bg-[var(--tt-panel)] ps-1.5 pe-3.5 text-sm font-medium outline-none select-none transition-[translate,box-shadow,border-color] duration-(--tt-dur-2) ease-(--tt-ease) hover:-translate-y-0.5 hover:border-[color-mix(in_oklab,var(--tt-hue-membership)_40%,transparent)] hover:shadow-[var(--tt-shadow-card)] focus-visible:ring-2 focus-visible:ring-focus active:translate-y-0 active:scale-[0.97]";
+
+/** One press opens someone who can come in today; a regular never needs typing. */
+function RecentFaces({
+  customers,
+  onOpen,
+}: {
+  customers: DeskCustomer[];
+  onOpen: (customer: Picked) => void;
+}) {
+  return (
+    <div className="grid gap-2">
+      <p className="inline-flex items-center gap-1.5 text-xs font-medium text-muted">
+        <UsersRound aria-hidden size={13} />
+        {m.notInYet}
+      </p>
+      <ul aria-label={m.notInYet} className="flex flex-wrap gap-2 tt-sweep">
+        {customers.map((customer, index) => (
+          <li key={customer.id} style={sweepIndex(index)} className="max-w-full">
+            <button type="button" onClick={() => onOpen(customer)} className={FACE}>
+              <span className="relative shrink-0">
+                <Avatar
+                  name={customer.name}
+                  size={32}
+                  className="transition-transform duration-(--tt-dur-2) ease-(--tt-ease-pop) group-hover:scale-110"
+                />
+                {customer.owes && (
+                  <span
+                    aria-hidden
+                    className="absolute -end-0.5 -top-0.5 tt-dot tt-tone-watch shadow-[0_0_0_2px_var(--tt-panel)]"
+                  />
+                )}
+              </span>
+              <span className="truncate">{customer.name}</span>
+              {customer.owes && <span className="sr-only">{m.refusals.BALANCE_OWED}</span>}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const CHOICE =
+  "group flex w-full cursor-pointer items-center gap-3 tt-card p-3 text-start outline-none focus-visible:ring-2 focus-visible:ring-focus active:scale-[0.99]";
 
 function Matches({
   typed,
   onPick,
-  canSell,
+  onSell,
 }: {
   typed: string;
   onPick: (customer: Picked) => void;
-  canSell: boolean;
+  onSell?: () => void;
 }) {
   const { customers, isSearching } = useCustomerSearch(typed);
   const phone = PhoneInput.safeParse(typed);
@@ -123,26 +191,29 @@ function Matches({
   if (!customers) return isSearching ? <SkeletonRows label={m.searching} rows={2} /> : null;
   if (customers.length === 0)
     return (
-      <div className="grid animate-tt-rise justify-items-center gap-3 py-6 text-center">
-        <TopicTile hue="people" icon={SearchX} size={44} className="rounded-xl" />
-        <p className="text-muted">{m.noCustomer}</p>
-        {canSell && <SellLink />}
-      </div>
+      <Nobody icon={SearchX} hue="people" onSell={onSell}>
+        {m.noCustomer}
+      </Nobody>
     );
   return (
     <ul aria-label={m.matches} className="grid gap-2 tt-sweep sm:grid-cols-2">
       {customers.map((customer, index) => (
-        <li key={customer.id} style={sweepIndex(index)}>
-          <button
-            type="button"
-            onClick={() => onPick(customer)}
-            className="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-[var(--tt-line)] bg-[var(--tt-panel)] p-3 text-start outline-none transition-[translate,box-shadow,border-color] duration-(--tt-dur-2) ease-(--tt-ease) hover:-translate-y-0.5 hover:border-[var(--tt-line-strong)] hover:shadow-[var(--tt-shadow-raised)] focus-visible:ring-2 focus-visible:ring-focus active:scale-[0.99]"
-          >
-            <TopicTile hue="people" icon={Users} size={36} />
-            <span className="grid min-w-0 gap-0.5">
+        <li key={customer.id} style={sweepIndex(index)} className="flex">
+          <button type="button" onClick={() => onPick(customer)} className={CHOICE}>
+            <Avatar
+              name={customer.name}
+              size={40}
+              className="transition-transform duration-(--tt-dur-2) ease-(--tt-ease-pop) group-hover:scale-110"
+            />
+            <span className="grid min-w-0 flex-1 gap-0.5">
               <span className="truncate font-medium">{customer.name}</span>
-              <span className="text-sm text-muted tabular-nums">{customer.phone}</span>
+              <span className="text-sm text-muted tabular-nums">{phoneShown(customer.phone)}</span>
             </span>
+            <ChevronRight
+              aria-hidden
+              size={18}
+              className="shrink-0 text-muted transition-transform duration-(--tt-dur-2) group-hover:translate-x-0.5"
+            />
           </button>
         </li>
       ))}
@@ -150,11 +221,31 @@ function Matches({
   );
 }
 
-const SellLink = () => (
-  <Link to="/memberships" className="font-medium text-accent hover:underline">
-    {m.sell}
-  </Link>
-);
+/** Nothing to check in: the reason, and the sale that fixes it when the person may sell. */
+function Nobody({
+  icon,
+  hue,
+  onSell,
+  children,
+}: {
+  icon: LucideIcon;
+  hue: "people" | "membership";
+  onSell?: () => void;
+  children: string;
+}) {
+  return (
+    <div className="grid animate-tt-rise justify-items-center gap-3 tt-panel px-6 py-8 text-center">
+      <TopicTile hue={hue} icon={icon} size={44} className="rounded-xl" />
+      <p className="text-muted">{children}</p>
+      {onSell && (
+        <Button onPress={onSell}>
+          <BadgeCheck aria-hidden size={16} />
+          {m.sell}
+        </Button>
+      )}
+    </div>
+  );
+}
 
 type CustomerProps = Props & {
   picked: Picked;
@@ -178,6 +269,7 @@ function CustomerAtDesk({
   today,
   todaysCheckIns,
   can,
+  onSell,
   onClear,
   onCheckedIn,
 }: CustomerProps) {
@@ -197,26 +289,26 @@ function CustomerAtDesk({
     todaysCheckIns?.find((checkIn) => checkIn.membershipId === membershipId);
 
   return (
-    <div className="grid gap-4">
-      <div className="flex animate-tt-rise items-center gap-3">
-        <TopicTile hue="people" icon={Users} size={40} className="rounded-xl" />
+    <div className="grid gap-3">
+      <div className="flex animate-tt-rise items-center gap-3 px-1">
+        <Avatar name={picked.name} size={48} className="animate-tt-pop" />
         <div className="grid min-w-0 flex-1">
-          <h2 className="truncate text-lg font-semibold tracking-tight">{picked.name}</h2>
-          <span className="inline-flex items-center gap-1.5 text-sm text-muted tabular-nums">
-            <Phone aria-hidden size={13} />
-            {picked.phone}
-          </span>
+          <h2 className="truncate text-xl font-semibold tracking-tight">{picked.name}</h2>
+          <span className="text-sm text-muted tabular-nums">{phoneShown(picked.phone)}</span>
         </div>
-        <IconAction icon={X} label={m.clear} hint={m.clear} onPress={onClear} />
+        <Button variant="secondary" aria-label={m.clear} onPress={onClear} className="shrink-0">
+          <UserRoundSearch aria-hidden size={16} />
+          <span aria-hidden className="max-sm:hidden">
+            {m.someoneElse}
+          </span>
+        </Button>
       </div>
       {!memberships ? (
         <SkeletonRows label={m.loadingMemberships} rows={1} />
       ) : shown.length === 0 ? (
-        <div className="grid animate-tt-rise justify-items-center gap-3 py-4 text-center">
-          <TopicTile hue="membership" icon={BadgeCheck} size={44} className="rounded-xl" />
-          <p className="text-muted">{m.noMembership}</p>
-          {can.sell && <SellLink />}
-        </div>
+        <Nobody icon={BadgeCheck} hue="membership" onSell={onSell && (() => onSell(picked))}>
+          {m.noMembership}
+        </Nobody>
       ) : (
         <ul aria-label={m.memberships(picked.name)} className="grid gap-3">
           {shown.map((membership, index) => (
@@ -230,6 +322,7 @@ function CustomerAtDesk({
                 canTakeCash={can.takeCash}
                 index={index}
                 onCheckedIn={onCheckedIn}
+                onRenew={onSell && (() => onSell(picked, membership.planId))}
               />
             </li>
           ))}

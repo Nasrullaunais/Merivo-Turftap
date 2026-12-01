@@ -1,9 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MAX_PAGE_SIZE } from "@turftap/contract";
-import type { Membership } from "@turftap/contract/client";
+import type { CheckIn, Membership, Venue } from "@turftap/contract/client";
+import { onVenueClock } from "@turftap/ui";
 import {
   createMembershipMutation,
   getMembershipOptions,
+  listCheckInsOptions,
   listMembershipPlansOptions,
   listMembershipsOptions,
   listMembershipsQueryKey,
@@ -74,5 +76,28 @@ export function useSellMembership(onSold: (membershipId: number) => void) {
     meta: { silent: true },
     onSuccess: (reply) => onSold(reply.data.id),
     onSettled: () => queryClient.invalidateQueries({ queryKey: listMembershipsQueryKey() }),
+  });
+}
+
+/** MEM-05: who came in today at these gyms, newest first; `undefined` until all have loaded. */
+export function useCheckedInToday(gyms: Venue[] | undefined, now: Date, enabled: boolean) {
+  return useQueries({
+    queries: (gyms ?? []).map((venue) => ({
+      ...listCheckInsOptions({
+        query: {
+          venueId: venue.id,
+          on: onVenueClock(now, venue.timeZone).date,
+          size: MAX_PAGE_SIZE,
+          sort: "checkedInAt,desc",
+        },
+      }),
+      enabled,
+    })),
+    combine: (results): CheckIn[] | undefined =>
+      gyms && results.every((result) => result.data)
+        ? results
+            .flatMap((result) => result.data!.data.content)
+            .sort((a, b) => b.checkedInAt.localeCompare(a.checkedInAt))
+        : undefined,
   });
 }

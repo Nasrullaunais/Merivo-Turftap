@@ -4,7 +4,6 @@ import { type CheckInRefusal, checkInRefusal } from "@turftap/contract";
 import type { CheckIn, Membership, Venue } from "@turftap/contract/client";
 import { ApiError, formatMoney, lkr, rupeesOf } from "@turftap/ui";
 import {
-  BadgeCheck,
   Banknote,
   CalendarClock,
   CalendarRange,
@@ -16,13 +15,14 @@ import {
   Hourglass,
   LogIn,
   type LucideIcon,
+  RefreshCw,
 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
 import { Collapse } from "../../components/Collapse";
+import { DaysRing } from "../../components/DaysRing";
 import { LoadingButton } from "../../components/LoadingButton";
 import { TONE_CLASS, type Tone } from "../../components/look";
-import { MembershipDaysBar } from "../../components/MembershipDaysBar";
 import { PriceField } from "../../components/PriceField";
 import { StatePill } from "../../components/StatePill";
 import { TopicTile } from "../../components/TopicTile";
@@ -30,6 +30,9 @@ import m from "../../i18n/en/checkIns";
 import memberships from "../../i18n/en/memberships";
 import { useTakeCash } from "../../lib/payments/useTakeCash";
 import { useCheckIn } from "./useCheckIns";
+
+const CARD_STAGGER_MS = 50;
+const MAX_STAGGERED = 6;
 
 /** Amber asks for something to be done; blue is "not yet"; red is a firm no; grey is over. */
 const REFUSAL_LOOK: Record<CheckInRefusal, { tone: Tone; icon: LucideIcon }> = {
@@ -50,6 +53,8 @@ type Props = {
   canTakeCash: boolean;
   index: number;
   onCheckedIn: () => void;
+  /** MEM-04: sell the same plan again once this one has ended. */
+  onRenew?: () => void;
 };
 
 /** MEM-05: one membership at the desk, with a big "Check in", or why it can't be used today. */
@@ -62,6 +67,7 @@ export function MembershipCheckIn({
   canTakeCash,
   index,
   onCheckedIn,
+  onRenew,
 }: Props) {
   const refusal = checkInRefusal(membership, today);
   const checkIn = useCheckIn();
@@ -94,6 +100,7 @@ export function MembershipCheckIn({
               : undefined
           }
           isTakingCash={isTakingCash}
+          onRenew={refusal === "ENDED" ? onRenew : undefined}
         />
       );
     if (justIn)
@@ -111,17 +118,17 @@ export function MembershipCheckIn({
       return <StatePill tone="good" icon={CheckCheck} label={m.inToday(timeOf(lastIn))} />;
     if (!canCheckIn) return null;
     return (
-      <div className="grid justify-items-end gap-1.5">
+      <div className="grid justify-items-end gap-1.5 max-sm:justify-items-stretch">
         <LoadingButton
           size="lg"
           icon={LogIn}
           isPending={checkIn.isPending}
           onPress={press}
-          className="tt-accept min-w-40 animate-tt-pop"
+          className="tt-accept h-12 min-w-44 animate-tt-pop rounded-xl text-base"
         >
           {m.checkIn}
         </LoadingButton>
-        {lastIn && <span className="text-xs text-muted">{m.lastIn(timeOf(lastIn))}</span>}
+        {lastIn && <span className="text-end text-xs text-muted">{m.lastIn(timeOf(lastIn))}</span>}
       </div>
     );
   };
@@ -129,32 +136,22 @@ export function MembershipCheckIn({
   return (
     <article
       aria-label={membership.planName}
-      style={{ animationDelay: `${Math.min(index, 6) * 50}ms` }}
+      style={{ animationDelay: `${Math.min(index, MAX_STAGGERED) * CARD_STAGGER_MS}ms` }}
       className={`grid animate-tt-card-in gap-3 tt-card p-4 ${justIn ? "tt-saved" : ""}`}
     >
       <div
         key={refused ? `refused-${checkIn.submittedAt}` : "card"}
-        className={`flex flex-wrap items-center gap-4 ${refused ? "animate-tt-nudge" : ""}`}
+        className={`flex flex-wrap items-center gap-x-4 gap-y-3 ${refused ? "animate-tt-nudge" : ""}`}
       >
-        <TopicTile hue="membership" icon={BadgeCheck} size={44} className="rounded-xl" />
-        <div className="grid min-w-48 flex-1 gap-1.5">
+        <DaysRing membership={membership} today={today} index={index} />
+        <div className="grid min-w-40 flex-1 gap-1">
           <h3 className="truncate text-base font-semibold">{membership.planName}</h3>
           <span className="inline-flex items-center gap-1.5 text-sm text-muted tabular-nums">
-            <CalendarRange aria-hidden size={14} />
+            <CalendarRange aria-hidden size={14} className="shrink-0" />
             {memberships.range(membership.startsOn, membership.endsOn)}
           </span>
-          {membership.status === "ACTIVE" && (
-            <div className="max-w-72">
-              <MembershipDaysBar
-                startsOn={membership.startsOn}
-                endsOn={membership.endsOn}
-                today={today}
-                index={index}
-              />
-            </div>
-          )}
         </div>
-        <div className="ms-auto">{action()}</div>
+        <div className="ms-auto max-sm:w-full">{action()}</div>
       </div>
       {refused && (
         <p
@@ -179,16 +176,17 @@ type RefusalProps = {
   membership: Membership;
   onTakeCash?: () => void;
   isTakingCash: boolean;
+  onRenew?: () => void;
 };
 
 /** Why it can't be used, in a box tinted by how serious it is, with the fix when there is one. */
-function Refusal({ refusal, membership, onTakeCash, isTakingCash }: RefusalProps) {
+function Refusal({ refusal, membership, onTakeCash, isTakingCash, onRenew }: RefusalProps) {
   const { tone, icon } = REFUSAL_LOOK[refusal];
   return (
     <div
-      className={`flex flex-wrap items-center justify-end gap-3 rounded-xl px-3 py-2 animate-tt-pop ${TONE_CLASS[tone]} bg-[color-mix(in_oklab,var(--tt-tone)_7%,transparent)]`}
+      className={`flex flex-wrap items-center justify-end gap-3 rounded-xl px-3 py-2 animate-tt-pop max-sm:justify-between ${TONE_CLASS[tone]} bg-[color-mix(in_oklab,var(--tt-tone)_7%,transparent)]`}
     >
-      <div className="grid justify-items-end gap-0.5">
+      <div className="grid justify-items-end gap-0.5 max-sm:justify-items-start">
         <StatePill tone={tone} icon={icon} label={m.refusals[refusal]} />
         <RefusalDetail refusal={refusal} membership={membership} />
       </div>
@@ -200,6 +198,16 @@ function Refusal({ refusal, membership, onTakeCash, isTakingCash }: RefusalProps
         >
           <Banknote aria-hidden size={16} />
           {m.takeCash}
+        </Button>
+      )}
+      {onRenew && (
+        <Button variant="secondary" onPress={onRenew} className="group">
+          <RefreshCw
+            aria-hidden
+            size={16}
+            className="transition-transform duration-(--tt-dur-3) group-hover:rotate-180"
+          />
+          {m.renew}
         </Button>
       )}
     </div>

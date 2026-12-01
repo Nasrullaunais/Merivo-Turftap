@@ -3,13 +3,13 @@ import { phoneShown } from "@turftap/contract";
 import { ArrowLeft, BadgeCheck, History, Search, UserPlus, X } from "lucide-react";
 import { useState } from "react";
 
-import { Avatar } from "../../components/Avatar";
-import { sweepIndex } from "../../components/look";
-import { SmoothHeight } from "../../components/SmoothHeight";
-import m from "../../i18n/en/walkIns";
-import { useCustomerSearch } from "../../lib/customers/useCustomerSearch";
-import { useRecentCustomers } from "../../lib/customers/useRecentCustomers";
-import type { useCustomerPick, Who } from "./useCustomerPick";
+import { Avatar } from "./Avatar";
+import { sweepIndex } from "./look";
+import { SmoothHeight } from "./SmoothHeight";
+import m from "../i18n/en/customers";
+import { useCustomerSearch } from "../lib/customers/useCustomerSearch";
+import { useRecentCustomers } from "../lib/customers/useRecentCustomers";
+import type { useCustomerPick, Who } from "../lib/customers/useCustomerPick";
 
 const MIN_SEARCH_LENGTH = 3;
 
