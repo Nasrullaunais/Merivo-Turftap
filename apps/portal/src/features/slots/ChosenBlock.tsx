@@ -6,6 +6,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import common from "../../i18n/en/common";
 import m from "../../i18n/en/slots";
 import { prefersCalm } from "../../lib/motion/viewTransition";
+import { Clock } from "./Clock";
 import type { Selection } from "./selection";
 
 /** Long enough for the Book press to play before the next page opens. */
@@ -20,6 +21,8 @@ export type Longer = "yes" | "checking" | "notFree" | "longest";
 type Props = {
   choice: Selection;
   endsAt: string;
+  /** "Wed 2 Dec" */
+  day: string;
   timeZone: string;
   slotMinutes: number;
   longestMinutes: number;
@@ -32,9 +35,12 @@ type Props = {
   onSeen: (seen: boolean) => void;
 };
 
-/** BKG-02: the chosen time as one block, from start to end, with − and +, × and Book. */
+/**
+ * BKG-02: the chosen time as a matchday ticket, from start to end, with − and +, × and Book.
+ * The stub with Book tears off below on phones and to the right on wider screens.
+ */
 export function ChosenBlock(props: Props) {
-  const { choice, endsAt, timeZone, slotMinutes, longestMinutes, total, longer } = props;
+  const { choice, endsAt, day, timeZone, slotMinutes, longestMinutes, total, longer } = props;
   const { onLength, onClear, onBook, onSeen } = props;
   const slotLength = common.lengthOf(slotMinutes);
   const shown = useKept(total);
@@ -55,87 +61,111 @@ export function ChosenBlock(props: Props) {
   };
 
   return (
-    <div
-      ref={ref}
-      role="group"
-      aria-label={m.yourTime}
-      inert={going}
-      data-going={going}
-      className="tt-shine relative grid gap-4 overflow-hidden rounded-2xl bg-accent p-4 text-accent-foreground shadow-[0_12px_28px_-14px_var(--accent)]"
-    >
-      <div className="flex items-start gap-3">
-        <div className="grid min-w-0 flex-1 gap-0.5">
-          <p className="flex flex-wrap items-center gap-x-2 text-lg leading-7 font-semibold tabular-nums">
-            <span>{m.clock(choice.startsAt, timeZone)}</span>
-            <ArrowRight size={18} aria-hidden className="opacity-80" />
-            <span key={endsAt} className="animate-tt-rise">
-              {m.clock(endsAt, timeZone)}
-            </span>
-          </p>
-          <p className="flex items-center gap-1.5 text-sm">
-            <span key={choice.count} className="animate-tt-fade opacity-90">
-              {common.lengthOf(choice.count * slotMinutes)}
-            </span>
-            {shown && (
-              <>
-                <span aria-hidden className="opacity-60">
-                  ·
-                </span>
-                <span
-                  key={shown.amount}
-                  data-loading={!total}
-                  className="animate-tt-pop font-semibold tabular-nums transition-opacity data-[loading=true]:opacity-50"
-                >
-                  {formatMoney(shown)}
-                </span>
-              </>
-            )}
-          </p>
-        </div>
+    <div ref={ref} role="group" aria-label={m.yourTime} inert={going} className="tt-ticket-glow">
+      <div
+        data-going={going}
+        className="tt-ticket-chosen tt-shine grid grid-rows-[auto_var(--tt-stub-h)] [--tt-stub-h:5.5rem] [--tt-stub-w:17rem] sm:grid-cols-[1fr_var(--tt-stub-w)] sm:grid-rows-1"
+      >
         <button
           type="button"
           aria-label={m.clear}
           onClick={onClear}
-          className="-mt-1 -mr-1 grid size-9 shrink-0 place-items-center rounded-full bg-white/15 transition-[background-color,scale] duration-150 hover:bg-white/25 active:scale-90"
+          className="tt-clear absolute top-3.5 right-3.5 z-10"
         >
           <X size={18} aria-hidden />
         </button>
-      </div>
 
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-1 rounded-full bg-white/15 p-1">
-          <Step
-            icon={Minus}
-            label={m.shorter(slotLength)}
-            off={choice.count === 1}
-            onPress={() => onLength(choice.count - 1)}
-          />
-          <Step
-            icon={Plus}
-            label={m.longer(slotLength)}
-            off={longer === "notFree" || longer === "longest"}
-            busy={longer === "checking"}
-            onPress={() => onLength(choice.count + 1)}
-          />
+        <div className="flex min-w-0 flex-col gap-4 p-5 pr-14 sm:gap-5 sm:p-6 sm:pr-6 lg:flex-row lg:items-end lg:justify-between lg:gap-8 lg:p-7">
+          <div className="grid gap-2">
+            <p className="text-sm font-semibold text-sky">{day}</p>
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <Clock
+                at={choice.startsAt}
+                timeZone={timeZone}
+                className="text-[2.75rem] sm:text-5xl lg:text-6xl"
+              />
+              <ArrowRight size={26} strokeWidth={2.5} aria-hidden className="text-sky" />
+              <span key={endsAt} className="inline-block animate-tt-rise">
+                <Clock
+                  at={endsAt}
+                  timeZone={timeZone}
+                  className="text-[2.75rem] sm:text-5xl lg:text-6xl"
+                />
+              </span>
+            </p>
+          </div>
+
+          <div className="grid w-full max-w-sm gap-3 lg:w-72 lg:pb-1">
+            <div className="flex items-center gap-3">
+              <Step
+                icon={Minus}
+                label={m.shorter(slotLength)}
+                off={choice.count === 1}
+                onPress={() => onLength(choice.count - 1)}
+              />
+              <div className="grid min-w-0 flex-1 gap-2">
+                <span key={choice.count} className="animate-tt-fade text-sm font-semibold">
+                  {common.lengthOf(choice.count * slotMinutes)}
+                </span>
+                <Pieces
+                  count={choice.count}
+                  most={Math.round(longestMinutes / slotMinutes)}
+                  nextTaken={longer === "notFree"}
+                />
+              </div>
+              <Step
+                icon={Plus}
+                label={m.longer(slotLength)}
+                off={longer === "notFree" || longer === "longest"}
+                busy={longer === "checking"}
+                onPress={() => onLength(choice.count + 1)}
+              />
+            </div>
+
+            <p key={hint} className="animate-tt-fade text-xs text-white/70">
+              {hint}
+            </p>
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={book}
-          className="tt-book group inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 font-semibold text-accent shadow-[0_6px_16px_-8px_rgb(0_0_0/0.45)] transition-[scale,box-shadow] duration-150 hover:shadow-[0_10px_22px_-10px_rgb(0_0_0/0.5)] active:scale-95"
-        >
-          {m.book}
-          <ArrowRight
-            size={18}
-            aria-hidden
-            className="tt-book-arrow transition-transform group-hover:translate-x-0.5"
-          />
-        </button>
-      </div>
 
-      <p key={hint} className="-mt-1 animate-tt-fade text-xs opacity-85">
-        {hint}
-      </p>
+        <div className="relative flex items-center justify-between gap-4 px-5 sm:grid sm:content-center sm:justify-items-stretch sm:px-6">
+          <span
+            aria-hidden
+            className="tt-perforation absolute inset-x-4 top-0 h-[1.5px] sm:inset-x-auto sm:inset-y-4 sm:left-0 sm:h-auto sm:w-[1.5px]"
+          />
+          <span className="min-h-8">
+            {shown && (
+              <span
+                key={shown.amount}
+                data-loading={!total}
+                className="tt-display inline-block animate-tt-pop text-[2rem] transition-opacity data-[loading=true]:opacity-50 sm:text-4xl"
+              >
+                {formatMoney(shown)}
+              </span>
+            )}
+          </span>
+          <button type="button" onClick={book} className="tt-volt-button tt-book tt-book-ring">
+            {m.book}
+            <ArrowRight size={18} aria-hidden className="tt-book-arrow" />
+          </button>
+        </div>
+      </div>
     </div>
+  );
+}
+
+/** One piece per slot up to the online limit: the chosen ones lit, the next one hatched if taken. */
+function Pieces({ count, most, nextTaken }: { count: number; most: number; nextTaken: boolean }) {
+  return (
+    <span aria-hidden className="flex gap-1">
+      {Array.from({ length: most }, (_, index) => (
+        <span
+          key={index}
+          data-piece={index < count ? "in" : index === count && nextTaken ? "taken" : "open"}
+          className="tt-piece flex-1"
+        />
+      ))}
+    </span>
   );
 }
 
@@ -156,9 +186,9 @@ function Step({ icon: Icon, label, off, busy = false, onPress }: StepProps) {
       disabled={off}
       aria-disabled={busy || undefined}
       onClick={() => !busy && onPress()}
-      className="grid size-10 place-items-center rounded-full transition-[background-color,opacity,scale] duration-150 hover:bg-white/20 active:scale-90 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+      className="tt-step"
     >
-      <Icon size={20} aria-hidden />
+      <Icon size={20} strokeWidth={2.5} aria-hidden />
     </button>
   );
 }
