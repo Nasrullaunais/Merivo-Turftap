@@ -1,5 +1,5 @@
 import { Button, FieldError, Form, Input, Label, TextField } from "@heroui/react";
-import { PhoneInput } from "@turftap/contract";
+import { PhoneInput, phoneShown } from "@turftap/contract";
 import type { Venue } from "@turftap/contract/client";
 import { type FormEvent, useState } from "react";
 
@@ -18,7 +18,7 @@ export function EditVenueForm({ venue, onDone }: Props) {
   const changeVenue = useChangeVenue(venue.id);
   const [name, setName] = useState(venue.name);
   const [address, setAddress] = useState(venue.address);
-  const [phone, setPhone] = useState(venue.phone);
+  const [phone, setPhone] = useState(() => phoneShown(venue.phone));
   const [tries, setTries] = useState(0);
   const { data: venues } = useVenues();
   const isTaken = (venues ?? []).some(
@@ -26,7 +26,8 @@ export function EditVenueForm({ venue, onDone }: Props) {
   );
   const nameError = isTaken ? m.flow.nameTaken : !name.trim() ? m.flow.nameMissing : undefined;
   const addressError = address.trim() ? undefined : m.flow.addressMissing;
-  const phoneError = PhoneInput.safeParse(phone).success ? undefined : m.phoneInvalid;
+  const typedPhone = PhoneInput.safeParse(phone);
+  const phoneError = typedPhone.success ? undefined : m.phoneInvalid;
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -34,7 +35,7 @@ export function EditVenueForm({ venue, onDone }: Props) {
     const body = {
       ...(name !== venue.name && { name }),
       ...(address !== venue.address && { address }),
-      ...(phone !== venue.phone && { phone }),
+      ...(typedPhone.data !== venue.phone && { phone }),
     };
     if (Object.keys(body).length === 0) return onDone();
     changeVenue.mutate({ path: { id: venue.id }, body }, { onSuccess: onDone });

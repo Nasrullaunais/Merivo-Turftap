@@ -242,8 +242,8 @@ describe("VEN-02 close a venue for a day", () => {
     const list = screen.getByRole("list", { name: "Bookings on that date" });
     const rows = within(list).getAllByRole("listitem");
     expect(rows.map((row) => row.textContent)).toEqual([
-      "07:00–08:00Court 1Kamal Silva+94772222222",
-      "19:00–20:00Court 1Nimal Perera+94771111111",
+      "07:00–08:00Court 1Kamal Silva077 222 2222",
+      "19:00–20:00Court 1Nimal Perera077 111 1111",
     ]);
     expect(requestsOf(fetch, "POST")).toHaveLength(0);
     const queries = requestsOf(fetch, "GET")

@@ -111,7 +111,7 @@ Teal is also the bookings hue, because bookings are the product's centre. Green 
 ## 4. Type, icons and numbers
 
 - **Font**: HeroUI's default system font stack. (Barlow was tried and turned down on 2026-11-24.) Sizes: page title in the top row `text-lg font-semibold`, record name in its header card `text-2xl font-semibold`, the calendar's date `text-3xl font-semibold`, section heading `text-lg font-semibold` in sentence case, body `text-sm`/`text-base`, small details `text-xs text-muted`. No uppercase labels anywhere.
-- **Numbers** that line up in columns (money, times, counts) use `tabular-nums`. Money is formatted only with `formatMoney`, times only in the venue's time zone (frontend.md).
+- **Numbers** that line up in columns (money, times, counts) use `tabular-nums`. Money is formatted only with `formatMoney`, times only in the venue's time zone (frontend.md). Phone numbers are stored as `+94771234567` but always shown the way people write them at home, only with `phoneShown` ("077 123 4567"), in fields being edited too.
 - **Icons** come from `lucide-react` only. Sizes: 16px inside buttons and pills, 18px in sidebar rows, 20px in the top row and the rail. Stroke width stays at the default 2. An icon that means a kind of thing or a state uses the icon from the tables in §3; don't pick a second icon for the same meaning.
 
 ## 5. The shell

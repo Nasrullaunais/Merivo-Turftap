@@ -153,14 +153,14 @@ describe("VEN-01 add a venue from the Staff Console", () => {
     typeInto("Name", "City Arena Two");
     next();
     typeInto("Address", "3 Lake Road, Kandy");
-    fireEvent.click(screen.getByRole("button", { name: arena.phone }));
+    fireEvent.click(screen.getByRole("button", { name: "0112 345 678" }));
     next();
     fireEvent.click(screen.getByRole("button", { name: "Like City Arena" }));
     save();
     expect(await sentBody(fetch)).toEqual({
       name: "City Arena Two",
       address: "3 Lake Road, Kandy",
-      phone: arena.phone,
+      phone: "0112 345 678",
       openingHours: arena.openingHours,
     });
   });

@@ -9,7 +9,7 @@ import {
   TextField,
   Tooltip,
 } from "@heroui/react";
-import { MAX_REJECT_REASON_LENGTH } from "@turftap/contract";
+import { MAX_REJECT_REASON_LENGTH, phoneShown } from "@turftap/contract";
 import type { Payment, ReceiptReading } from "@turftap/contract/client";
 import { formatMoney } from "@turftap/ui";
 import {
@@ -159,7 +159,7 @@ function Summary({ hue, name, phone, icon: Icon, what, when, pill, place }: Summ
           <h2 className="truncate text-2xl leading-tight font-semibold tracking-tight">{name}</h2>
           <span className="inline-flex items-center gap-1.5 text-sm text-muted tabular-nums">
             <Phone aria-hidden size={14} />
-            {phone}
+            {phoneShown(phone)}
           </span>
         </div>
       </div>
