@@ -20,7 +20,6 @@ export default {
   openOn: (day: string) => `Open on ${day}`,
   opensOn: (day: string) => `${day} opens`,
   closesOn: (day: string) => `${day} closes`,
-  closesBeforeOpens: "Must close after it opens",
   sameEveryDay: "Same hours every day",
   openDays: "Open on",
   copyHours: "Copy the hours of another venue",

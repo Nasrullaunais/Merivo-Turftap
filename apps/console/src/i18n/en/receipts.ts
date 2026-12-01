@@ -45,7 +45,6 @@ export default {
   keys: { accept: "A", reject: "R", previous: "←", next: "→", back: "Esc" },
   zoomIn: "Zoom in",
   zoomOut: "Zoom out",
-  turn: "Turn the receipt",
   allDone: "All caught up",
   checkedThisVisit: (count: number) =>
     `You checked ${count} ${plural(count, "receipt", "receipts")}`,
