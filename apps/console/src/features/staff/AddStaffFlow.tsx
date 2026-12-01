@@ -11,7 +11,7 @@ import { SmoothHeight } from "../../components/SmoothHeight";
 import { type FlowStep, StepFlow } from "../../components/StepFlow";
 import m from "../../i18n/en/staff";
 import tenants from "../../i18n/en/tenants";
-import { ROLE_ICONS } from "./roleLook";
+import { ROLE_ICONS } from "../../components/roleLook";
 import { RoleBlock } from "./StaffActions";
 import { StaffFace } from "./StaffFace";
 import { RoleCards } from "./RoleCards";

@@ -5,7 +5,8 @@ import { Fragment, useId } from "react";
 import { HUE_CLASS, sweepIndex } from "../../components/look";
 import m from "../../i18n/en/staff";
 import tenants from "../../i18n/en/tenants";
-import { AREAS, ROLE_ICONS, ROLE_REACH, type Reach } from "./roleLook";
+import { ROLE_ICONS } from "../../components/roleLook";
+import { AREAS, ROLE_REACH, type Reach } from "./roleLook";
 
 type Props = { picked: StaffRole | undefined; onPick: (role: StaffRole) => void };
 
