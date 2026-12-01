@@ -11,15 +11,19 @@ import { NextForm } from "../../components/NextForm";
 import { PILL } from "../../components/Pills";
 import { type FlowStep, StepFlow } from "../../components/StepFlow";
 import { TimeTrack } from "../../components/TimeTrack";
-import { trackPercent } from "../../components/trackPercent";
+import { hourMarks, trackPercent } from "../../components/trackPercent";
 import m from "../../i18n/en/prices";
 import type { Draft } from "./PriceMap";
 import {
   clashingRules,
+  freeStretch,
   daysText,
   describeRule,
   type Span,
+  priceShade,
+  shownAmounts,
   suggestedPrices,
+  type TimePreset,
   timePresets,
   WEEKDAYS,
   WEEKEND,
@@ -46,29 +50,39 @@ type Props = {
   isOpen: boolean;
   onDraft: (draft?: Draft) => void;
   onAdded: (ruleId: number) => void;
+  /** Days and hours already answered by pressing a stretch of the week: the flow asks the price. */
+  seed?: { weekdays: number[]; hours: Span };
 };
 
 /** VEN-05: a Price Rule one question at a time, drawn on the week map as it takes shape. */
 export function AddPriceRuleFlow(props: Props) {
-  const { rules, span, step: interval, onDraft } = props;
+  const { rules, span, step: interval, onDraft, seed } = props;
   const addRule = useAddPriceRule();
-  const [step, setStep] = useState<Step>("days");
-  const [done, setDone] = useState<Set<Step>>(new Set());
-  const [weekdays, setWeekdays] = useState<number[]>([]);
-  const [hours, setHours] = useState<Span>();
+  const [step, setStep] = useState<Step>(seed ? "price" : "days");
+  const [done, setDone] = useState<Set<Step>>(new Set(seed ? ["days", "times"] : []));
+  const [weekdays, setWeekdays] = useState<number[]>(seed?.weekdays ?? []);
+  const [hours, setHours] = useState<Span | undefined>(seed?.hours);
   const [price, setPrice] = useState("");
   const [isOther, setOther] = useState(false);
   const [tried, setTried] = useState<Set<Step>>(new Set());
 
-  const presets = timePresets(span, interval);
   const shapeOf = (picked: Span) => ({
     weekdays,
     startTime: localTimeAt(picked.from),
     endTime: localTimeAt(picked.to),
   });
+  const usual = timePresets(span, interval);
+  const free = weekdays.length ? freeStretch(weekdays, rules, span, interval) : undefined;
+  const isFull = weekdays.length > 0 && !free;
+  const isClash = (picked: Span) => clashingRules(shapeOf(picked), rules).length > 0;
+  // When every usual window is taken, the free hours lead, so there is always one press that fits.
+  const presets: HoursPreset[] =
+    free && usual.every((one) => isClash(one.span))
+      ? [{ key: "free", span: free }, ...usual]
+      : usual;
   const isPriceValid = WHOLE_RUPEES.test(price);
 
-  const shown = hours ?? presets.find((preset) => preset.key === "evening")?.span ?? span;
+  const shown = hours ?? usual.find((preset) => preset.key === "evening")?.span ?? span;
   const clashes = weekdays.length ? clashingRules(shapeOf(shown), rules) : [];
   const draftPrice = isPriceValid ? Number(price) : undefined;
   const isDrawn = props.isOpen && weekdays.length > 0;
@@ -92,10 +106,10 @@ export function AddPriceRuleFlow(props: Props) {
   const tryStep = (key: Step) => setTried((steps) => new Set(steps).add(key));
   const toTimes = () => {
     // The first usual window these days have free, so most rules need no dragging at all.
-    if (!hours) {
-      const ordered = PRESET_ORDER.flatMap((key) => presets.filter((one) => one.key === key));
-      const free = ordered.find((one) => clashingRules(shapeOf(one.span), rules).length === 0);
-      setHours((free ?? ordered[0])?.span ?? span);
+    if (!hours || isClash(hours)) {
+      const ordered = PRESET_ORDER.flatMap((key) => usual.filter((one) => one.key === key));
+      const fits = ordered.find((one) => !isClash(one.span));
+      setHours(fits?.span ?? free ?? span);
     }
     finish("days", "times");
   };
@@ -141,12 +155,25 @@ export function AddPriceRuleFlow(props: Props) {
           ? { id: daysLabel, icon: CalendarDays, label: daysLabel }
           : undefined,
       body: () => (
-        <NextForm isValid={weekdays.length > 0} onTried={() => tryStep("days")} onNext={toTimes}>
+        <NextForm
+          isValid={weekdays.length > 0 && !isFull}
+          onTried={() => tryStep("days")}
+          onNext={toTimes}
+        >
           <DayPicker
             value={weekdays}
             onChange={setWeekdays}
             isInvalid={tried.has("days") && weekdays.length === 0}
           />
+          {isFull && (
+            <p
+              role="alert"
+              className="inline-flex h-auto! animate-tt-rise items-center gap-2 justify-self-start rounded-full px-3 py-1.5 text-sm font-medium whitespace-normal tt-pill tt-tone-bad"
+            >
+              <TriangleAlert aria-hidden size={15} className="shrink-0" />
+              {m.flow.full(daysLabel)}
+            </p>
+          )}
         </NextForm>
       ),
     },
@@ -174,6 +201,7 @@ export function AddPriceRuleFlow(props: Props) {
               value={hours}
               onChange={setHours}
               presets={presets}
+              clashesOf={isClash}
               taken={rules.filter((rule) => rule.weekdays.some((day) => weekdays.includes(day)))}
               clashes={clashes}
             />
@@ -277,28 +305,31 @@ function DayPicker({
   );
 }
 
-const MARK_EVERY_MINUTES = 6 * 60;
-
-/** The track's ends and every sixth hour between them: 06, 12, 18, 24. */
-const hourMarks = (span: Span) => {
-  const marks = [span.from];
-  const first = Math.ceil((span.from + 1) / MARK_EVERY_MINUTES) * MARK_EVERY_MINUTES;
-  for (let minute = first; minute < span.to; minute += MARK_EVERY_MINUTES) marks.push(minute);
-  return [...marks, span.to];
-};
+type HoursPreset = { key: TimePreset["key"] | "free"; span: Span };
 
 type HoursProps = {
   span: Span;
   step: number;
   value: Span;
   onChange: (span: Span) => void;
-  presets: ReturnType<typeof timePresets>;
+  presets: HoursPreset[];
+  /** Whether these hours overlap a rule on the chosen days: such a preset is marked. */
+  clashesOf: (span: Span) => boolean;
   /** Rules already on these days: drawn on the track so a free stretch is easy to find. */
   taken: PriceRule[];
   clashes: PriceRule[];
 };
 
-function HoursPicker({ span, step, value, onChange, presets, taken, clashes }: HoursProps) {
+function HoursPicker({
+  span,
+  step,
+  value,
+  onChange,
+  presets,
+  clashesOf,
+  taken,
+  clashes,
+}: HoursProps) {
   const at = (minute: number) => trackPercent(minute, span.from, span.to);
   const length = value.to - value.from;
   return (
@@ -306,16 +337,24 @@ function HoursPicker({ span, step, value, onChange, presets, taken, clashes }: H
       <div role="group" aria-label={m.flow.timePresetsLabel} className="flex flex-wrap gap-1.5">
         {presets.map((preset) => {
           const isOn = preset.span.from === value.from && preset.span.to === value.to;
+          const isTaken = clashesOf(preset.span);
           return (
             <button
               key={preset.key}
               type="button"
               aria-pressed={isOn}
               onClick={() => onChange(preset.span)}
-              className={`${PILL} h-auto! flex-col items-start gap-0! py-1.5 aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent-soft-foreground active:scale-[0.97]`}
+              className={`${PILL} h-auto! flex-col items-start gap-0! py-1.5 aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent-soft-foreground active:scale-[0.97] ${preset.key === "free" ? "border-dashed border-accent text-accent" : ""} ${isTaken && !isOn ? "text-muted" : ""}`}
             >
-              <span>{m.flow.timePresets[preset.key]}</span>
-              <span className="text-xs font-normal tabular-nums opacity-75">
+              <span className="inline-flex items-center gap-1.5">
+                {m.flow.timePresets[preset.key]}
+                {isTaken && (
+                  <span className="size-1.5 rounded-full bg-[var(--tt-tone)] tt-tone-bad">
+                    <span className="sr-only">, {m.flow.taken}</span>
+                  </span>
+                )}
+              </span>
+              <span className={`text-xs font-normal tabular-nums opacity-75`}>
                 {m.hours(localTimeAt(preset.span.from), localTimeAt(preset.span.to))}
               </span>
             </button>
@@ -412,6 +451,7 @@ function PricePicker({
         <div className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-1.5">
           {choices.map((rupees) => {
             const difference = (rupees - defaultRupees) * 100;
+            const shade = priceShade(rupees * 100, shownAmounts(rules, defaultPrice, lkr(rupees)));
             return (
               <Radio
                 key={rupees}
@@ -419,7 +459,14 @@ function PricePicker({
                 aria-label={`${formatMoney(lkr(rupees))}, ${m.differenceFor(difference)}`}
                 className={`${PILL} h-auto! flex-col items-start gap-0! rounded-2xl! py-2`}
               >
-                <span className="font-semibold tabular-nums">{formatMoney(lkr(rupees))}</span>
+                <span className="inline-flex items-center gap-1.5 font-semibold tabular-nums">
+                  <span
+                    aria-hidden
+                    className="size-3 shrink-0 rounded-[4px] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.06)]"
+                    style={{ backgroundColor: shade.backgroundColor }}
+                  />
+                  {formatMoney(lkr(rupees))}
+                </span>
                 <span
                   className={`text-xs tabular-nums ${difference > 0 ? "text-[color-mix(in_oklab,var(--tt-hue-money)_75%,black)]" : "text-muted"}`}
                 >

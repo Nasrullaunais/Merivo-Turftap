@@ -34,12 +34,15 @@ export function mapSpan(openingHours: OpeningHours[], rules: RuleShape[]): Span 
   };
 }
 
+/** What the week needs of a rule; a rule still being made has no id from the API yet. */
+export type PricedShape = Pick<PriceRule, "id" | "weekdays" | "startTime" | "endTime" | "price">;
+
 type DayInput = {
   span: Span;
   /** The Start Interval: each part of a slot is priced on its own (glossary "Price Rule"). */
   step: number;
   openingHours: OpeningHours[];
-  rules: PriceRule[];
+  rules: PricedShape[];
   defaultPrice: Money;
 };
 
@@ -77,6 +80,35 @@ export function priceLevel(amount: number, amounts: number[]) {
   const [low, high] = [Math.min(...amounts), Math.max(...amounts)];
   return high === low ? 0 : (amount - low) / (high - low);
 }
+
+/** The longest stretch of the span no rule covers on any of these days, or none when all is taken. */
+export function freeStretch(
+  weekdays: number[],
+  rules: RuleShape[],
+  span: Span,
+  step: number,
+): Span | undefined {
+  let best: Span | undefined;
+  let from: number | undefined;
+  for (let minute = span.from; minute <= span.to; minute += step) {
+    const isFree =
+      minute < span.to && !rules.some((rule) => weekdays.some((day) => covers(rule, day, minute)));
+    if (isFree && from === undefined) from = minute;
+    if (!isFree && from !== undefined) {
+      if (!best || minute - from > best.to - best.from) best = { from, to: minute };
+      from = undefined;
+    }
+  }
+  return best;
+}
+
+/** Rules in the order the week reads: by their first day, then by the hour they start. */
+export const inWeekOrder = <T extends RuleShape>(rules: T[]) =>
+  rules.toSorted(
+    (a, b) =>
+      Math.min(...a.weekdays) - Math.min(...b.weekdays) ||
+      minuteOfDay(a.startTime) - minuteOfDay(b.startTime),
+  );
 
 /** Existing rules that share a day and an hour with this one; the API refuses those. */
 export function clashingRules(shape: RuleShape, rules: PriceRule[]) {

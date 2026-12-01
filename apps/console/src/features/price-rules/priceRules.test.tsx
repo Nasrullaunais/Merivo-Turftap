@@ -258,6 +258,49 @@ describe("VEN-05 set prices", () => {
     expect(flow.queryByRole("heading", { name: "How much per slot?" })).toBeNull();
   });
 
+  it("addPriceRule_offersTheFreeHoursWhenEveryUsualWindowIsTaken", async () => {
+    signInForTesting(PHONE);
+    const afternoons = { ...weekend, startTime: "08:00" };
+    mockApi({
+      ...pageParts,
+      "GET /v1/me": meAs("MANAGER"),
+      "GET /v1/resources/11": court,
+      "GET /v1/price-rules": page([afternoons]),
+    });
+    renderApp("/resources/11");
+    const flow = await openAddFlow();
+    fireEvent.click(await flow.findByRole("button", { name: "Weekend" }));
+    next(flow);
+    const free = await flow.findByRole("button", { name: /^Free hours/ });
+    expect(free).toHaveAttribute("aria-pressed", "true");
+    expect(free).toHaveTextContent("06:00–08:00");
+    expect(flow.getByRole("button", { name: /^Evening, already has a Price Rule/ })).toBeVisible();
+    next(flow);
+    expect(await flow.findByRole("heading", { name: "How much per slot?" })).toBeInTheDocument();
+  });
+
+  it("addPriceRule_saysWhenTheDaysHaveNoHourLeftAndWontMoveOn", async () => {
+    signInForTesting(PHONE);
+    const allWeekend = { ...weekend, startTime: "06:00" };
+    mockApi({
+      ...pageParts,
+      "GET /v1/me": meAs("MANAGER"),
+      "GET /v1/resources/11": court,
+      "GET /v1/price-rules": page([allWeekend]),
+    });
+    renderApp("/resources/11");
+    const flow = await openAddFlow();
+    fireEvent.click(await flow.findByRole("button", { name: "Weekend" }));
+    expect(
+      await flow.findByText("Price Rules already cover every hour on Sat, Sun"),
+    ).toBeInTheDocument();
+    next(flow);
+    expect(flow.queryByRole("heading", { name: "What hours?" })).toBeNull();
+    fireEvent.click(flow.getByRole("button", { name: "Weekdays" }));
+    next(flow);
+    expect(await flow.findByRole("heading", { name: "What hours?" })).toBeInTheDocument();
+  });
+
   it("addPriceRule_hoursMoveOnlyByTheStartInterval", async () => {
     signInForTesting(PHONE);
     mockApi({
@@ -299,7 +342,7 @@ describe("VEN-05 set prices", () => {
     ).toBeInTheDocument();
   });
 
-  it("manager_deletesAPriceRule", async () => {
+  it("manager_deletesAPriceRuleOnlyAfterSayingSo", async () => {
     signInForTesting(PHONE);
     let rules: object[] = [weekend];
     mockApi({
@@ -313,10 +356,19 @@ describe("VEN-05 set prices", () => {
       },
     });
     renderApp("/resources/11");
+    const trash = await screen.findByRole("button", {
+      name: "Delete the Price Rule for Sat, Sun 18:00–22:00",
+    });
+    fireEvent.click(trash);
+    const ask = within(await screen.findByRole("alertdialog"));
+    expect(ask.getByText(/instead of LKR\s6,000/)).toBeInTheDocument();
+    fireEvent.click(ask.getByRole("button", { name: "Keep it" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(screen.getByRole("heading", { name: "Sat, Sun 18:00–22:00" })).toBeInTheDocument();
+
+    fireEvent.click(trash);
     fireEvent.click(
-      await screen.findByRole("button", {
-        name: "Delete the Price Rule for Sat, Sun 18:00–22:00",
-      }),
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }),
     );
     await waitFor(() =>
       expect(screen.queryByRole("heading", { name: "Sat, Sun 18:00–22:00" })).toBeNull(),

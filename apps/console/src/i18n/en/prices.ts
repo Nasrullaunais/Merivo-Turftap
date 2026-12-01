@@ -25,6 +25,11 @@ export default {
   length: dates.length,
   deleteRule: "Delete",
   deleteRuleFor: (rule: string) => `Delete the Price Rule for ${rule}`,
+  deleteTitle: (rule: string) => `Delete the Price Rule for ${rule}?`,
+  /** What goes with it: those hours fall back to the default price for new bookings. */
+  deleteHint: (price: string) =>
+    `New bookings at these times will cost the default price instead of ${price}.`,
+  keep: "Keep it",
   addRuleTitle: "Add a Price Rule",
   weekdaysLabel: "Days",
   weekdaysMissing: "Choose at least one day",
@@ -40,6 +45,8 @@ export default {
     closed: "Closed",
     default: "Default",
     today: "Today",
+    /** On a default stretch under the pointer: pressing it starts a Price Rule there. */
+    priceIt: "Set a price",
     /** The legend: each price shown, cheapest first. */
     legend: "What each colour costs",
     /** "Monday: 06:00–18:00 LKR 4,500, 18:00–24:00 LKR 6,000" for screen readers. */
@@ -68,7 +75,12 @@ export default {
       daytime: "Daytime",
       evening: "Evening",
       allDay: "All day",
+      free: "Free hours",
     },
+    /** Beside a usual window that already has a Price Rule on these days. */
+    taken: "already has a Price Rule",
+    /** "Price Rules already cover every hour on Sat, Sun": nothing is left to price. */
+    full: (days: string) => `Price Rules already cover every hour on ${days}`,
     hoursLabel: "Hours",
     startLabel: "From",
     endLabel: "To",

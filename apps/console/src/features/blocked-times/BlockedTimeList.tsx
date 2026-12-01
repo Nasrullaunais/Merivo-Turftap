@@ -1,5 +1,6 @@
 import { Skeleton, Tooltip } from "@heroui/react";
 import type { BlockedTime, Venue } from "@turftap/contract/client";
+import { localTimeAt } from "@turftap/contract";
 import { addDays, daysFrom, onVenueClock } from "@turftap/ui";
 import { Ban, LockOpen, Plus } from "lucide-react";
 import { useState } from "react";
@@ -13,6 +14,7 @@ import { EmptyLine, Section } from "../../components/Section";
 import { SkeletonRows } from "../../components/SkeletonRows";
 import { usePresence } from "../../components/usePresence";
 import m from "../../i18n/en/blockedTimes";
+import dates from "../../i18n/en/dates";
 import { useResourceVenue } from "../../lib/resources/useResourceVenue";
 import { useNow } from "../../lib/time/useNow";
 import { openSpan, partsOn, type Span, weekSpan } from "./blockModel";
@@ -20,6 +22,8 @@ import { useBlockedTimes, useClosedDays } from "./useBlockedTimes";
 import { useUnblockTime } from "./useChangeBlockedTimes";
 
 const DAYS_SHOWN = 14;
+/** Blocks pop in just after their day columns have risen in. */
+const BAR_DELAY_MS = 260;
 
 type Props = {
   resourceId: number;
@@ -39,7 +43,18 @@ export function BlockedTimeList({ resourceId, canUnblock, onBlock }: Props) {
     <Section lively hue="plain" icon={Ban} title={m.title} count={blocks?.length}>
       {!blocks || !venue ? (
         <div className="grid gap-3 p-4">
-          <Skeleton className="h-28 rounded-2xl" />
+          <div
+            role="status"
+            aria-label={m.loading}
+            className="grid grid-cols-7 gap-x-1.5 gap-y-3 sm:gap-x-2"
+          >
+            {Array.from({ length: DAYS_SHOWN }, (_, index) => (
+              <span key={index} className="grid justify-items-center gap-1.5 p-0.5">
+                <Skeleton className="h-8 w-6 rounded-md" />
+                <Skeleton className="h-20 w-full rounded-lg" />
+              </span>
+            ))}
+          </div>
           <SkeletonRows label={m.loading} rows={2} />
         </div>
       ) : (
@@ -91,38 +106,64 @@ type TwoWeeksProps = {
   onShow: (date: string) => void;
 };
 
-/** Fourteen days as columns from opening (top) to closing (bottom), blocked parts striped. */
+/** Two weeks of seven days, each a column from opening (top) to closing (bottom), blocks striped. */
 function TwoWeeks({ venue, blocks, onBlock, onShow }: TwoWeeksProps) {
   const now = useNow();
   const clock = onVenueClock(now, venue.timeZone);
   const { data: closedDays } = useClosedDays(venue.id, clock.date);
   const scale = weekSpan(venue.openingHours);
   const days = Array.from({ length: DAYS_SHOWN }, (_, index) => addDays(clock.date, index));
+  const isShut = (date: string) => closedDays?.has(date) || !openSpan(venue.openingHours, date);
+  const hasShut = days.some(isShut);
   return (
-    <ul aria-label={m.timeline.label} className="grid grid-cols-14 gap-1 tt-sweep">
-      {days.map((date, index) => {
-        const open = closedDays?.has(date) ? undefined : openSpan(venue.openingHours, date);
-        const parts = partsOn(blocks, date, venue.timeZone);
-        const count = new Set(parts.map((part) => part.item.id)).size;
-        return (
-          <li key={date} style={sweepIndex(index)} className="grid">
-            <DayColumn
-              date={date}
-              isToday={index === 0}
-              nowMinute={index === 0 ? clock.minute : undefined}
-              open={open}
-              scale={scale}
-              parts={parts}
-              label={!open && !count ? m.timeline.closed(date) : m.timeline.day(date, count)}
-              onPress={
-                count ? () => onShow(date) : open && onBlock ? () => onBlock(date) : undefined
-              }
-              hint={count ? undefined : open && onBlock ? m.timeline.block(date) : undefined}
-            />
+    <div className="grid gap-3">
+      <ul
+        aria-label={m.timeline.label}
+        className="grid grid-cols-7 gap-x-1.5 gap-y-3 tt-sweep sm:gap-x-2"
+      >
+        {days.map((date, index) => {
+          const open = closedDays?.has(date) ? undefined : openSpan(venue.openingHours, date);
+          const parts = partsOn(blocks, date, venue.timeZone);
+          const count = new Set(parts.map((part) => part.item.id)).size;
+          return (
+            <li key={date} style={sweepIndex(index)} className="grid">
+              <DayColumn
+                date={date}
+                isToday={index === 0}
+                nowMinute={index === 0 ? clock.minute : undefined}
+                open={open}
+                scale={scale}
+                parts={parts}
+                label={!open && !count ? m.timeline.closed(date) : m.timeline.day(date, count)}
+                onPress={
+                  count ? () => onShow(date) : open && onBlock ? () => onBlock(date) : undefined
+                }
+                hint={count ? undefined : open && onBlock ? m.timeline.block(date) : undefined}
+              />
+            </li>
+          );
+        })}
+      </ul>
+      <ul
+        aria-hidden
+        className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.7rem] text-muted tabular-nums"
+      >
+        <li className="inline-flex items-center gap-1.5">
+          <span className="h-3.5 w-2.5 rounded-[4px] border border-[var(--tt-line)] bg-[var(--tt-panel)]" />
+          {m.timeline.open(localTimeAt(scale.from), localTimeAt(scale.to))}
+        </li>
+        <li className="inline-flex items-center gap-1.5">
+          <span className="h-3.5 w-2.5 rounded-[4px] bg-[color-mix(in_oklab,var(--tt-tone)_34%,var(--tt-panel))] tt-striped tt-tone-off" />
+          {m.timeline.blocked}
+        </li>
+        {hasShut && (
+          <li className="inline-flex items-center gap-1.5">
+            <span className="h-3.5 w-2.5 rounded-[4px] bg-[var(--tt-field)] tt-striped tt-tone-off" />
+            {m.timeline.shut}
           </li>
-        );
-      })}
-    </ul>
+        )}
+      </ul>
+    </div>
   );
 }
 
@@ -150,52 +191,68 @@ function DayColumn({
   hint,
 }: ColumnProps) {
   const length = scale.to - scale.from;
-  const top = (minute: number) =>
-    `${((Math.min(Math.max(minute, scale.from), scale.to) - scale.from) / length) * 100}%`;
-  const height = (from: number, to: number) =>
-    `${((Math.min(to, scale.to) - Math.max(from, scale.from)) / length) * 100}%`;
+  const clamp = (minute: number) => Math.min(Math.max(minute, scale.from), scale.to);
+  const top = (minute: number) => `${((clamp(minute) - scale.from) / length) * 100}%`;
+  const height = (from: number, to: number) => `${((clamp(to) - clamp(from)) / length) * 100}%`;
   const showNow = nowMinute !== undefined && open && nowMinute >= open.from && nowMinute < open.to;
+  const isFree = !!onPress && !parts.length;
   const body = (
     <>
       <span
         aria-hidden
-        className={`relative h-24 w-full overflow-hidden rounded-lg ${open ? "bg-[var(--tt-field)]" : "bg-[var(--tt-field)] tt-striped tt-tone-off opacity-70"}`}
+        className={`grid justify-items-center gap-0.5 leading-none ${isToday ? "text-accent" : "text-muted"}`}
+      >
+        <span className="text-[0.68rem] font-medium">
+          {isToday ? m.timeline.today : dates.weekday(date)}
+        </span>
+        <span
+          className={`grid size-6 place-items-center rounded-full text-xs font-semibold tabular-nums transition-colors duration-(--tt-dur-1) ${isToday ? "bg-accent text-accent-foreground" : "text-foreground group-hover:bg-[var(--tt-hover)]"}`}
+        >
+          {dates.day(date)}
+        </span>
+      </span>
+      <span
+        aria-hidden
+        className={`relative h-20 w-full overflow-hidden rounded-lg border transition-[border-color,background-color,box-shadow] duration-(--tt-dur-1) ${open ? "border-[var(--tt-line)] bg-[var(--tt-field)]" : "border-transparent bg-[var(--tt-field)] tt-striped tt-tone-off"} ${isFree ? "group-hover:border-dashed group-hover:border-accent group-hover:bg-accent-soft group-focus-visible:border-accent" : ""} ${isToday && open ? "ring-1 ring-accent/45" : ""}`}
       >
         {open && (
           <span
-            className={`absolute inset-x-0 rounded-md animate-tt-fade bg-[color-mix(in_oklab,var(--tt-hue-plain)_12%,var(--tt-panel))]`}
+            className={`absolute inset-x-0 bg-[var(--tt-panel)] transition-opacity duration-(--tt-dur-1) ${isFree ? "group-hover:opacity-0" : ""}`}
             style={{ top: top(open.from), height: height(open.from, open.to) }}
+          />
+        )}
+        {showNow && (
+          <span
+            className="absolute inset-x-0 top-0 bg-[var(--tt-hover)]"
+            style={{ height: height(scale.from, nowMinute) }}
           />
         )}
         {parts.map((part, index) => (
           <span
             key={index}
-            className="absolute inset-x-0 min-h-1.5 animate-tt-pop rounded-[5px] bg-[color-mix(in_oklab,var(--tt-hue-plain)_75%,var(--tt-panel))] shadow-[0_0_0_1.5px_var(--tt-panel)]"
-            style={{ top: top(part.from), height: height(part.from, part.to) }}
+            className="absolute inset-x-0.5 min-h-2 origin-top animate-tt-pop rounded-[5px] bg-[color-mix(in_oklab,var(--tt-tone)_34%,var(--tt-panel))] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--tt-tone)_45%,transparent)] tt-striped tt-tone-off"
+            style={{
+              top: top(part.from),
+              height: height(part.from, part.to),
+              animationDelay: `${BAR_DELAY_MS}ms`,
+            }}
           />
         ))}
         {showNow && (
           <span
-            className="absolute inset-x-0 h-0.5 bg-[var(--tt-tone-bad)]"
+            className="absolute inset-x-0 h-0.5 -translate-y-1/2 bg-[var(--tt-tone-bad)]"
             style={{ top: top(nowMinute) }}
           />
         )}
-        {onPress && !parts.length && (
-          <span className="absolute inset-0 grid place-items-center text-accent opacity-0 transition-opacity duration-(--tt-dur-1) group-hover:opacity-100 group-focus-visible:opacity-100">
-            <Plus size={14} />
+        {isFree && (
+          <span className="absolute inset-0 grid scale-75 place-items-center text-accent opacity-0 transition-[opacity,scale] duration-(--tt-dur-2) ease-(--tt-ease) group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100">
+            <Plus size={16} />
           </span>
         )}
       </span>
-      <span
-        aria-hidden
-        className={`grid justify-items-center leading-none ${isToday ? "font-semibold text-accent" : "text-muted"}`}
-      >
-        <span className="text-[0.65rem]">{m.shortDate(date).charAt(0)}</span>
-        <span className="text-xs tabular-nums">{Number(date.slice(8))}</span>
-      </span>
     </>
   );
-  const look = "group grid min-w-0 justify-items-stretch gap-1 rounded-xl p-0.5 outline-none";
+  const look = "group grid min-w-0 justify-items-stretch gap-1.5 rounded-xl p-0.5 outline-none";
   if (!onPress)
     return (
       <span role="img" aria-label={label} className={look}>
@@ -209,7 +266,7 @@ function DayColumn({
           type="button"
           aria-label={hint ?? label}
           onClick={onPress}
-          className={`${look} cursor-pointer tt-t1 hover:bg-[var(--tt-hover)] focus-visible:ring-2 focus-visible:ring-focus active:scale-[0.96]`}
+          className={`${look} cursor-pointer transition-[scale] duration-(--tt-dur-1) focus-visible:ring-2 focus-visible:ring-focus active:scale-[0.95]`}
         >
           {body}
         </button>

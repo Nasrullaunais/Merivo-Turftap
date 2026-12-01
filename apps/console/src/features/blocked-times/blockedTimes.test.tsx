@@ -217,6 +217,18 @@ describe("VEN-07 block a resource", () => {
     expect(requestsOf(fetch, "POST")).toHaveLength(0);
   });
 
+  it("manager_seesWhichBlockedTimeIsInTheWay", async () => {
+    resourcePageAs("MANAGER", [repainting]);
+    const dialog = await openBlock();
+    fireEvent.click(await dialog.findByRole("button", { name: /^Fri 25 Dec/ }));
+    fireEvent.click(await dialog.findByRole("radio", { name: "Whole day" }));
+    const problem = (await dialog.findByText("Overlaps a Blocked Time")).closest("[role=alert]")!;
+    expect(within(problem as HTMLElement).getByText("Repainting")).toBeInTheDocument();
+    expect(within(problem as HTMLElement).getByText("Fri 25 Dec 10:00–12:00")).toBeInTheDocument();
+    next(dialog);
+    expect(dialog.queryByRole("heading", { name: "Why?" })).toBeNull();
+  });
+
   it("manager_pressesAFreeDayInTheTwoWeeksToBlockIt", async () => {
     resourcePageAs("MANAGER", []);
     const twoWeeks = await screen.findByRole("list", { name: "The next two weeks" });

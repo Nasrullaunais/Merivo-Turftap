@@ -14,7 +14,7 @@ import { NextForm } from "../../components/NextForm";
 import { ChoicePills, PILL } from "../../components/Pills";
 import { type FlowStep, StepFlow } from "../../components/StepFlow";
 import { TimeTrack } from "../../components/TimeTrack";
-import { trackPercent } from "../../components/trackPercent";
+import { hourMarks, trackPercent } from "../../components/trackPercent";
 import dates from "../../i18n/en/dates";
 import m from "../../i18n/en/blockedTimes";
 import { useResourceVenue } from "../../lib/resources/useResourceVenue";
@@ -218,7 +218,7 @@ function Flow({ resourceId, step: interval, venue, blocks, firstDate, onBlocked 
             )}
             <Problems
               bookings={clashes}
-              blockClash={blockClashes.length > 0}
+              blocks={blockClashes}
               isPast={isPast}
               timeZone={timeZone}
             />
@@ -237,7 +237,9 @@ function Flow({ resourceId, step: interval, venue, blocks, firstDate, onBlocked 
               label={m.window(chosen.from.toISOString(), chosen.to.toISOString(), timeZone)}
             />
             <span aria-hidden className="grid">
-              <span className="text-lg font-semibold tabular-nums">{timeLabel}</span>
+              <span className="text-lg font-semibold text-foreground tabular-nums">
+                {timeLabel}
+              </span>
               {reason.trim() && <span className="text-sm text-muted">{reason.trim()}</span>}
             </span>
           </div>
@@ -437,7 +439,9 @@ function LastDayPicker({
 function Readout({ main, extra }: { main: string; extra: string }) {
   return (
     <p aria-live="polite" className="flex flex-wrap items-baseline gap-x-2">
-      <span className="text-2xl font-semibold tracking-tight tabular-nums">{main}</span>
+      <span className="text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+        {main}
+      </span>
       <span className="text-sm text-muted tabular-nums">{extra}</span>
     </p>
   );
@@ -547,7 +551,7 @@ function DayTrack({
             large
             fillClassName={`tt-striped ${hasClash ? "bg-[var(--tt-tone-bad)] tt-tone-bad" : "bg-[var(--tt-hue-plain)] tt-tone-off"}`}
             behind={behind}
-            marks={[open.from, open.to]}
+            marks={hourMarks(open)}
             onChange={([from, to]) => {
               if (from! < to!) onChange({ from: from!, to: to! });
             }}
@@ -560,20 +564,41 @@ function DayTrack({
 
 function Problems({
   bookings,
-  blockClash,
+  blocks,
   isPast,
   timeZone,
 }: {
   bookings: Booking[];
-  blockClash: boolean;
+  blocks: BlockedTime[];
   isPast: boolean;
   timeZone: string;
 }) {
-  if (!bookings.length && !blockClash && !isPast) return null;
+  if (!bookings.length && !blocks.length && !isPast) return null;
   return (
     <div role="alert" className="grid animate-tt-rise gap-2 rounded-2xl p-3 tt-verdict tt-tone-bad">
       {isPast && <p className="text-sm font-semibold tt-tone-text">{m.flow.past}</p>}
-      {blockClash && <p className="text-sm font-semibold tt-tone-text">{m.flow.blockClash}</p>}
+      {blocks.length > 0 && (
+        <>
+          <p className="text-sm font-semibold tt-tone-text">{m.flow.blockClash(blocks.length)}</p>
+          <ul className="grid gap-1.5">
+            {blocks.map((block) => (
+              <li key={block.id} className="flex items-center gap-2 text-sm">
+                <span
+                  aria-hidden
+                  className="grid size-[26px] shrink-0 place-items-center rounded-full bg-[var(--tt-panel)] text-muted"
+                >
+                  <Ban size={14} />
+                </span>
+                <span className="font-medium tabular-nums">
+                  {m.shortDate(m.startDate(block.startsAt, timeZone))}{" "}
+                  {m.hours(block.startsAt, block.endsAt, timeZone)}
+                </span>
+                {block.reason && <span className="truncate text-muted">{block.reason}</span>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {bookings.length > 0 && (
         <>
           <p className="text-sm font-semibold tt-tone-text">{m.flow.clashTitle(bookings.length)}</p>

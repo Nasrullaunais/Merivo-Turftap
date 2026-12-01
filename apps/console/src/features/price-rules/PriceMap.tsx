@@ -1,6 +1,7 @@
 import { localTimeAt, type OpeningHours } from "@turftap/contract";
 import type { Money, PriceRule } from "@turftap/contract/client";
 import { formatMoney } from "@turftap/ui";
+import { Plus } from "lucide-react";
 import { useRef } from "react";
 
 import { useElementWidth } from "../../components/useElementWidth";
@@ -33,6 +34,8 @@ const LABEL_MIN_PX = 44;
 const TICK_HOURS = [1, 2, 3, 6];
 const TICK_MIN_PX = 30;
 const ROW_STAGGER_MS = 45;
+/** The rule being made has no id yet; the week splits around it so prices beside it stay readable. */
+const DRAFT_ID = -1;
 
 type Props = {
   rules: PriceRule[];
@@ -47,6 +50,10 @@ type Props = {
   draft?: Draft;
   /** Rules added on this visit: their stretches flash once. */
   landed: Set<number>;
+  /** A stretch was pressed: a rule's lights its card, a default one starts a rule there. */
+  onPick?: (pick: { weekday: number; run: Run }) => void;
+  /** Default stretches can be pressed to price them differently. */
+  canAdd?: boolean;
 };
 
 const matches = (run: Run, highlight?: Highlight) =>
@@ -66,9 +73,21 @@ export function PriceMap(props: Props) {
   const pxOf = (length: number) => (length / minutes) * width;
   const at = (minute: number) => `${((minute - span.from) / minutes) * 100}%`;
   const amounts = shownAmounts(rules, defaultPrice, draft?.price);
+  const priced = draft
+    ? [
+        ...rules,
+        {
+          id: DRAFT_ID,
+          weekdays: draft.weekdays,
+          startTime: localTimeAt(draft.from),
+          endTime: localTimeAt(draft.to),
+          price: draft.price ?? defaultPrice,
+        },
+      ]
+    : rules;
   const days = WEEKDAYS.map((weekday) => ({
     weekday,
-    runs: dayRuns(weekday, { span, step, openingHours, rules, defaultPrice }),
+    runs: dayRuns(weekday, { span, step, openingHours, rules: priced, defaultPrice }),
   }));
   const hasClosed = days.some((day) => day.runs.some((run) => run.closed));
 
@@ -97,6 +116,8 @@ export function PriceMap(props: Props) {
               onHighlight={props.onHighlight}
               draft={draft?.weekdays.includes(weekday) ? draft : undefined}
               landed={props.landed}
+              onPick={props.onPick}
+              canAdd={!!props.canAdd}
             />
           );
         })}
@@ -183,6 +204,8 @@ type RowProps = {
   onHighlight: (highlight?: Highlight) => void;
   draft?: Draft;
   landed: Set<number>;
+  onPick?: Props["onPick"];
+  canAdd: boolean;
 };
 
 function DayRow(props: RowProps) {
@@ -218,10 +241,18 @@ function DayRow(props: RowProps) {
           style={{ animationDelay: `${props.index * ROW_STAGGER_MS}ms` }}
         >
           {runs.map((run) => {
+            const isDraft = run.ruleId === DRAFT_ID;
             const lit = matches(run, highlight);
             const dim = !!highlight && !lit;
+            const canPick =
+              !!props.onPick &&
+              !run.closed &&
+              !isDraft &&
+              (run.ruleId !== undefined || props.canAdd);
+            const isFreeToPrice = canPick && run.ruleId === undefined;
             const lightUp = () =>
               !run.closed &&
+              !isDraft &&
               props.onHighlight(
                 run.ruleId !== undefined ? { rule: run.ruleId } : { amount: run.price!.amount },
               );
@@ -230,15 +261,28 @@ function DayRow(props: RowProps) {
                 key={run.from}
                 onPointerEnter={lightUp}
                 onPointerLeave={() => props.onHighlight(undefined)}
-                className={`absolute inset-y-0 grid place-items-center overflow-hidden rounded-md text-[0.7rem] font-semibold tabular-nums transition-[opacity,box-shadow,background-color,color] duration-(--tt-dur-2) ease-(--tt-ease) ${run.closed ? "bg-[var(--tt-field)] tt-striped tt-tone-off" : ""} ${dim ? "opacity-35" : ""} ${lit ? "z-10 shadow-[0_0_0_2px_var(--tt-panel),0_0_0_4px_color-mix(in_oklab,var(--tt-hue-money)_55%,transparent)]" : ""}`}
+                onClick={canPick ? () => props.onPick?.({ weekday, run }) : undefined}
+                className={`group/run absolute inset-y-0 grid place-items-center overflow-hidden rounded-md text-[0.7rem] font-semibold tabular-nums transition-[opacity,box-shadow,background-color,color,scale] duration-(--tt-dur-2) ease-(--tt-ease) ${run.closed ? "bg-[var(--tt-field)] tt-striped tt-tone-off" : ""} ${canPick ? "cursor-pointer active:scale-y-90" : ""} ${dim ? "opacity-35" : ""} ${lit ? "z-10 shadow-[0_0_0_2px_var(--tt-panel),0_0_0_4px_color-mix(in_oklab,var(--tt-hue-money)_55%,transparent)]" : ""}`}
                 style={{
                   left: `calc(${at(run.from)} + 1px)`,
                   width: `calc(${widthOf(run.from, run.to)} - 2px)`,
                   ...(run.price && priceShade(run.price.amount, props.amounts)),
                 }}
               >
-                {run.price && pxOf(run.to - run.from) >= LABEL_MIN_PX && (
-                  <span className="truncate px-1">{m.map.short(run.price.amount)}</span>
+                {run.price && !isDraft && pxOf(run.to - run.from) >= LABEL_MIN_PX && (
+                  <span
+                    className={`truncate px-1 ${isFreeToPrice ? "transition-opacity duration-(--tt-dur-1) group-hover/run:opacity-0" : ""}`}
+                  >
+                    {m.map.short(run.price.amount)}
+                  </span>
+                )}
+                {isFreeToPrice && (
+                  <span className="pointer-events-none absolute inset-0 grid place-items-center rounded-md border-2 border-dashed border-accent bg-accent-soft text-accent opacity-0 transition-opacity duration-(--tt-dur-1) group-hover/run:opacity-100">
+                    <span className="inline-flex items-center gap-0.5 truncate px-1">
+                      <Plus aria-hidden size={13} className="shrink-0" />
+                      {pxOf(run.to - run.from) >= LABEL_MIN_PX * 2 && m.map.priceIt}
+                    </span>
+                  </span>
                 )}
                 {run.ruleId !== undefined && props.landed.has(run.ruleId) && (
                   <span className="pointer-events-none absolute inset-0 tt-landed" />

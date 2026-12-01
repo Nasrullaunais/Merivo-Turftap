@@ -16,6 +16,7 @@ import { FactTile } from "../../components/FactTile";
 import { type Hue, sweepIndex } from "../../components/look";
 import { TYPE_ICONS } from "../../components/resourceLook";
 import { SkeletonLine } from "../../components/SkeletonRows";
+import { SmoothHeight } from "../../components/SmoothHeight";
 import { StatePill } from "../../components/StatePill";
 import { TrackPills } from "../../components/Pills";
 import { VenueScene } from "../../components/VenueScene";
@@ -51,7 +52,7 @@ export function ResourceHero({ resourceId, onGo, onBlock }: Props) {
       aria-label={resource?.name ?? m.loadingOne}
       className="@container relative isolate overflow-hidden tt-surface tt-glow tt-hue-place"
     >
-      {resource && <Siblings resource={resource} />}
+      <SmoothHeight>{resource && <Siblings resource={resource} />}</SmoothHeight>
       <div className="grid grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)] gap-x-4 gap-y-5 p-5 @md:grid-cols-[minmax(0,10rem)_minmax(0,1fr)] @2xl:grid-cols-[minmax(0,13rem)_minmax(0,1fr)] @2xl:gap-x-5 @2xl:p-6 @5xl:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_auto]">
         <Picture resource={resource} />
         <div className="grid min-w-0 content-center gap-3">

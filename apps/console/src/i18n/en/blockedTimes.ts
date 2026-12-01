@@ -72,6 +72,11 @@ export default {
         : `${shortDate(date)}, ${count === 1 ? "1 Blocked Time" : `${count} Blocked Times`}`,
     block: (date: string) => `Block ${shortDate(date)}`,
     closed: (date: string) => `${shortDate(date)}, closed`,
+    today: "Today",
+    /** The legend under the two weeks: what the column's colours mean. */
+    open: (from: string, to: string) => `Open ${from}–${to}`,
+    blocked: "Blocked",
+    shut: "Closed",
   },
   flow: {
     answers: "Blocked Time so far",
@@ -94,7 +99,8 @@ export default {
     dayRange: (from: string, to: string) => `${shortDate(from)} → ${shortDate(to)}`,
     clashTitle: (count: number) =>
       count === 1 ? "A booking holds this time" : `${count} bookings hold this time`,
-    blockClash: "Overlaps a Blocked Time",
+    blockClash: (count: number) =>
+      count === 1 ? "Overlaps a Blocked Time" : `Overlaps ${count} Blocked Times`,
     past: "That time has already passed",
     reasonsLabel: "Common reasons",
     reasons: ["Maintenance", "Private event", "Coaching", "Tournament", "Cleaning"],

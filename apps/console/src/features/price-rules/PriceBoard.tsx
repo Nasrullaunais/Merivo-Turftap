@@ -2,7 +2,7 @@ import { Skeleton } from "@heroui/react";
 import type { Money, Resource } from "@turftap/contract/client";
 import { onVenueClock, weekdayOf } from "@turftap/ui";
 import { Plus, Tag } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { Collapse } from "../../components/Collapse";
 import { EmptyLine, Section } from "../../components/Section";
@@ -14,11 +14,16 @@ import { useNow } from "../../lib/time/useNow";
 import { AddPriceRuleFlow } from "./AddPriceRuleFlow";
 import { DefaultPrice } from "./DefaultPrice";
 import { type Draft, type Highlight, PriceMap } from "./PriceMap";
-import { mapSpan, shownAmounts } from "./priceMap";
+import { dayRuns, mapSpan, type Run, shownAmounts, type Span, WEEKDAYS } from "./priceMap";
 import { PriceRuleCards } from "./PriceRuleCards";
 import { usePriceRules } from "./usePriceRules";
 
 const MAP_ROWS = 7;
+
+/** As long as `Collapse` takes to unfold (--tt-dur-3). */
+const UNFOLD_MS = 320;
+
+type Seed = { round: number; weekdays: number[]; hours: Span };
 
 type Props = {
   resourceId: number;
@@ -68,12 +73,52 @@ function Board({ resource, venue, rules, canChangeDefault, canAdd, canDelete }: 
   const [draftDefault, setDraftDefault] = useState<Money>();
   const [landed, setLanded] = useState<Set<number>>(new Set());
   const [isAdding, setAdding] = useState(false);
+  // A default stretch pressed on the week starts a fresh rule with its days and hours answered.
+  const [seed, setSeed] = useState<Seed>();
+  const [pointed, setPointed] = useState<{ rule: number; at: number }>();
   const formId = useId();
+  const adder = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!seed) return;
+    // Once the flow has unfolded, bring its question into view (it may be below the fold).
+    const timer = setTimeout(
+      () => adder.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" }),
+      UNFOLD_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [seed]);
   const now = useNow();
   const clock = onVenueClock(now, venue.timeZone);
   const defaultPrice = draftDefault ?? resource.price;
   const span = mapSpan(venue.openingHours, rules);
   const amounts = shownAmounts(rules, defaultPrice, draft?.price);
+  const runsOf = (weekday: number) =>
+    dayRuns(weekday, {
+      span,
+      step: resource.startIntervalMinutes,
+      openingHours: venue.openingHours,
+      rules,
+      defaultPrice,
+    });
+  const pick = ({ weekday, run }: { weekday: number; run: Run }) => {
+    if (run.ruleId !== undefined) return setPointed({ rule: run.ruleId, at: Date.now() });
+    // Every day with the same default stretch is a likely part of the same rule.
+    const alike: number[] = WEEKDAYS.filter((day) =>
+      runsOf(day).some(
+        (other) =>
+          !other.closed &&
+          other.ruleId === undefined &&
+          other.from === run.from &&
+          other.to === run.to,
+      ),
+    );
+    setSeed((last) => ({
+      round: (last?.round ?? 0) + 1,
+      weekdays: alike.includes(weekday) ? alike : [weekday],
+      hours: { from: run.from, to: run.to },
+    }));
+    setAdding(true);
+  };
 
   return (
     <>
@@ -89,10 +134,12 @@ function Board({ resource, venue, rules, canChangeDefault, canAdd, canDelete }: 
           onHighlight={setHighlight}
           draft={draft}
           landed={landed}
+          onPick={pick}
+          canAdd={canAdd}
         />
       </div>
       {canAdd && (
-        <div className="border-t border-[var(--tt-line)]">
+        <div ref={adder} className="scroll-mb-4 border-t border-[var(--tt-line)]">
           <h3>
             <button
               type="button"
@@ -116,6 +163,8 @@ function Board({ resource, venue, rules, canChangeDefault, canAdd, canDelete }: 
           <Collapse id={formId} isOpen={isAdding}>
             <div className="px-4 pt-1 pb-5 sm:px-5">
               <AddPriceRuleFlow
+                key={seed?.round ?? 0}
+                seed={seed}
                 resourceId={resource.id}
                 rules={rules}
                 defaultPrice={resource.price}
@@ -142,6 +191,7 @@ function Board({ resource, venue, rules, canChangeDefault, canAdd, canDelete }: 
               canDelete={canDelete}
               highlight={highlight}
               onHighlight={setHighlight}
+              pointed={pointed}
             />
           </div>
         ) : (
