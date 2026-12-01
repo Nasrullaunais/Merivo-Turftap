@@ -86,7 +86,7 @@ export function TogglePills({ required, ...props }: ToggleProps) {
   );
 }
 
-const TRACK_PILL =
+export const TRACK_PILL =
   "inline-flex shrink-0 whitespace-nowrap h-9 cursor-pointer items-center gap-2 rounded-full px-3.5 text-sm font-medium text-muted outline-none select-none transition-[background-color,color,box-shadow,scale] duration-(--tt-dur-2) ease-(--tt-ease) hover:bg-[var(--tt-hover)] hover:text-foreground data-pressed:scale-[0.97] data-focus-visible:ring-2 data-focus-visible:ring-focus data-selected:bg-accent data-selected:text-accent-foreground data-selected:shadow-[0_6px_14px_-6px_var(--accent)]";
 
 /** Pick where to look, such as a venue: one row in a rounded track that scrolls sideways on a phone. */

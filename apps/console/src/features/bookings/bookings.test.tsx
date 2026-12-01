@@ -592,11 +592,12 @@ describe("HIS-02 a booking's History", () => {
     fireEvent.click(fold);
 
     const list = within(await details.findByRole("group", { name: "History" }));
-    const entries = list.getAllByRole("listitem");
-    expect(entries.map((entry) => entry.textContent)).toEqual([
-      "Booking confirmed 00:10by Dilani",
-      "Receipt sent 23:55by Nimal Perera",
-    ]);
+    const [newest, older, ...rest] = list.getAllByRole("listitem");
+    expect(rest).toEqual([]);
+    for (const text of ["Booking confirmed", "00:10", "by Dilani"])
+      expect(newest).toHaveTextContent(text);
+    for (const text of ["Receipt sent", "23:55", "by Nimal Perera"])
+      expect(older).toHaveTextContent(text);
     expect(list.getByText("Today")).toBeInTheDocument();
     expect(list.getByText("Yesterday")).toBeInTheDocument();
   });

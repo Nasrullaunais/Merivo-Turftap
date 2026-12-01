@@ -95,6 +95,7 @@ const staffAdded = entry({
 type Options = {
   role?: StaffRole;
   venues?: object[];
+  staff?: object[];
   history?: (query: URLSearchParams) => Response;
 };
 
@@ -102,6 +103,7 @@ type Options = {
 function mockHistoryApi({
   role = "OWNER",
   venues = [venue(3, "Kick Off Arena")],
+  staff = [ruwan],
   history = () => ok(page([cancelled, renamed, staffAdded])),
 }: Options = {}) {
   const queries: URLSearchParams[] = [];
@@ -116,7 +118,7 @@ function mockHistoryApi({
     "GET /v1/events": () => new Response(new ReadableStream(), { status: 200 }),
     "GET /v1/venues": page(venues),
     "GET /v1/membership-plans": page([]),
-    "GET /v1/staff": page([ruwan]),
+    "GET /v1/staff": page(staff),
     "GET /v1/history": (request: Request) => {
       const query = new URL(request.url).searchParams;
       queries.push(query);
@@ -128,9 +130,10 @@ function mockHistoryApi({
 }
 
 const timeline = async () => within(await screen.findByRole("group", { name: "History" }));
-const pick = async (filter: RegExp, option: string) => {
-  fireEvent.click(screen.getByRole("button", { name: filter }));
-  fireEvent.click(await screen.findByRole("option", { name: option }));
+/** Presses a pill in the filter panel beside the list. */
+const pick = async (filter: string, option: string) => {
+  const group = within(await screen.findByRole("radiogroup", { name: filter }));
+  fireEvent.click(group.getByRole("radio", { name: option }));
 };
 
 beforeEach(() => {
@@ -160,6 +163,7 @@ describe("HIS-03 the tenant's History", () => {
     expect(today.getByText("06:00")).toBeInTheDocument();
     expect(today.getByText("by Ruwan")).toBeInTheDocument();
     expect(today.getByText("Rain")).toBeInTheDocument();
+    expect(today.getByText("1 change")).toBeInTheDocument();
     expect(screen.getByText("3 changes")).toBeInTheDocument();
   });
 
@@ -186,15 +190,15 @@ describe("HIS-03 the tenant's History", () => {
     renderApp("/history");
     await timeline();
 
-    await pick(/Person$/, "Ruwan");
+    await pick("Person", "Ruwan");
     await waitFor(() => expect(api.lastQuery().get("userId")).toBe("70"));
 
-    await pick(/Kind of change$/, "Bookings");
-    await pick(/What happened$/, "Booking cancelled");
+    await pick("Kind of change", "Bookings");
+    await pick("What happened", "Booking cancelled");
     await waitFor(() => expect(api.lastQuery().get("action")).toBe("booking.cancelled"));
     expect(api.lastQuery().get("subjectType")).toBe("booking");
 
-    fireEvent.click(screen.getByRole("radio", { name: "Today" }));
+    await pick("When", "Today");
     // Midnight starting 20 Jan in Colombo, not in the browser's New York.
     await waitFor(() => expect(api.lastQuery().get("from")).toBe("2027-01-19T18:30:00.000Z"));
   });
@@ -205,13 +209,13 @@ describe("HIS-03 the tenant's History", () => {
     });
     renderApp("/history");
     await timeline();
-    await pick(/Person$/, "Ruwan");
-    expect(await screen.findByText("1 change")).toBeInTheDocument();
+    await pick("Person", "Ruwan");
+    await waitFor(() => expect(screen.queryByText("Venue changed")).toBeNull());
 
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
 
     expect(await screen.findByText("2 changes")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Person$/ })).toHaveTextContent("Everyone");
+    expect(screen.getByRole("radio", { name: "Everyone" })).toBeChecked();
   });
 
   it("showOlder_addsTheNextPageBelow", async () => {
@@ -228,7 +232,9 @@ describe("HIS-03 the tenant's History", () => {
           : ok(page([cancelled], 0, PAGE_SIZE + 1)),
     });
     renderApp("/history");
-    await timeline();
+    const firstPage = await timeline();
+    // The oldest day shown may go on into the next page.
+    expect(firstPage.getByText("1 so far")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Show older" }));
 
@@ -236,6 +242,7 @@ describe("HIS-03 the tenant's History", () => {
     expect(await list.findByText("Booking expired")).toBeInTheDocument();
     expect(list.getByText("by TurfTap")).toBeInTheDocument();
     expect(list.getByText("Booking cancelled")).toBeInTheDocument();
+    expect(list.getByText("2 changes")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("button", { name: "Show older" })).toBeNull());
   });
 
@@ -246,9 +253,47 @@ describe("HIS-03 the tenant's History", () => {
     renderApp("/history");
     await timeline();
 
-    await pick(/Person$/, "Ruwan");
+    await pick("Person", "Ruwan");
 
     expect(await screen.findByText("No changes match.")).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: "Clear" }).at(-1)!);
+    expect(await screen.findByText("Booking cancelled")).toBeInTheDocument();
+  });
+
+  it("pickDays_asksTheApiForThoseWholeDaysOnTheVenuesClock", async () => {
+    const api = mockHistoryApi();
+    renderApp("/history");
+    await timeline();
+
+    fireEvent.click(screen.getByRole("button", { name: "Pick days" }));
+    const calendar = within(await screen.findByRole("application", { name: /Pick days/ }));
+    fireEvent.click(calendar.getByRole("button", { name: /January 12, 2027/ }));
+    fireEvent.click(calendar.getByRole("button", { name: /January 14, 2027/ }));
+
+    // From midnight on the 12th to midnight after the 14th, in Colombo.
+    await waitFor(() => expect(api.lastQuery().get("from")).toBe("2027-01-11T18:30:00.000Z"));
+    expect(api.lastQuery().get("to")).toBe("2027-01-14T18:30:00.000Z");
+    expect(await screen.findByText("Tue 12 Jan – Thu 14 Jan")).toBeInTheDocument();
+  });
+
+  it("people_foldAfterEightSoABigTeamDoesntBuryTheOtherFilters", async () => {
+    const team = Array.from({ length: 12 }, (_, at) => ({
+      ...ruwan,
+      id: 100 + at,
+      userId: 200 + at,
+      name: `Staff ${String(at + 1).padStart(2, "0")}`,
+    }));
+    mockHistoryApi({ staff: team });
+    renderApp("/history");
+    await timeline();
+
+    const people = within(await screen.findByRole("radiogroup", { name: "Person" }));
+    expect(await people.findByRole("radio", { name: "Staff 07" })).toBeInTheDocument();
+    expect(people.queryByRole("radio", { name: "Staff 08" })).toBeNull();
+
+    fireEvent.click(people.getByRole("button", { name: "5 more" }));
+
+    expect(people.getByRole("radio", { name: "Staff 12" })).toBeInTheDocument();
   });
 
   it("venueFilter_andVenueNames_showOnlyWithMoreThanOneVenue", async () => {
@@ -256,7 +301,7 @@ describe("HIS-03 the tenant's History", () => {
     renderApp("/history");
 
     const list = await timeline();
-    expect(screen.getByRole("button", { name: /Venue$/ })).toBeInTheDocument();
+    expect(screen.getByRole("radiogroup", { name: "Venue" })).toBeInTheDocument();
     const booking = within(list.getByText("Booking cancelled").closest("li")!);
     expect(booking.getByText("Kick Off Arena")).toBeInTheDocument();
   });
