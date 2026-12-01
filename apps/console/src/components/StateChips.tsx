@@ -1,8 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import type { CSSProperties } from "react";
 
-import { sweepIndex } from "../../components/look";
-import m from "../../i18n/en/calendar";
+import { sweepIndex } from "./look";
 
 export type StateChip<Show> = {
   show: Show | undefined;
@@ -14,9 +13,11 @@ export type StateChip<Show> = {
 };
 
 type Props<Show> = {
+  /** What the chips count, for screen readers: "Bookings by state". */
+  label: string;
   chips: StateChip<Show>[];
-  /** How much of the open time shown is taken, from 0 to 1, drawn as a ring on the first chip. */
-  share: number | undefined;
+  /** A share from 0 to 1, drawn as a ring on the first chip, with what screen readers hear. */
+  share?: { value: number; label: (percent: number) => string };
   show: Show | undefined;
   onShow: (show: Show | undefined) => void;
 };
@@ -26,11 +27,11 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 const PERCENT = 100;
 
 /** Counts that double as filters, small enough to leave the grid the room; pressing again clears. */
-export function StateChips<Show>({ chips, share, show, onShow }: Props<Show>) {
+export function StateChips<Show>({ label, chips, share, show, onShow }: Props<Show>) {
   return (
     <div
       role="group"
-      aria-label={m.byState}
+      aria-label={label}
       className="-m-1 flex min-w-0 gap-2 overflow-x-auto p-1 tt-sweep [scrollbar-width:none]"
     >
       {chips.map((chip, index) => {
@@ -46,8 +47,8 @@ export function StateChips<Show>({ chips, share, show, onShow }: Props<Show>) {
             style={{ ...sweepIndex(index), "--c": chip.colour } as CSSProperties}
             className={`group inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full border ps-1.5 pe-3.5 text-sm font-medium whitespace-nowrap outline-none transition-[translate,scale,box-shadow,background-color,border-color,opacity] duration-(--tt-dur-2) ease-(--tt-ease) focus-visible:ring-2 focus-visible:ring-focus enabled:hover:-translate-y-0.5 enabled:hover:shadow-[var(--tt-shadow-raised)] enabled:active:translate-y-0 enabled:active:scale-[0.97] disabled:cursor-default ${isOn ? "border-[color-mix(in_oklab,var(--c)_55%,transparent)] bg-[color-mix(in_oklab,var(--c)_12%,var(--tt-panel))] ring-2 ring-[color-mix(in_oklab,var(--c)_22%,transparent)]" : "border-[var(--tt-line)] bg-[var(--tt-panel)]/85 enabled:hover:border-[color-mix(in_oklab,var(--c)_45%,transparent)]"} ${isEmpty && !isOn ? "opacity-70" : ""}`}
           >
-            {index === 0 && share !== undefined ? (
-              <ShareRing share={share} isOn={isOn} />
+            {index === 0 && share ? (
+              <ShareRing share={share.value} isOn={isOn} />
             ) : (
               <span
                 aria-hidden
@@ -63,8 +64,8 @@ export function StateChips<Show>({ chips, share, show, onShow }: Props<Show>) {
             >
               {chip.count ?? "–"}
             </span>
-            {index === 0 && share !== undefined && (
-              <span className="sr-only">{m.booked(Math.round(share * PERCENT))}</span>
+            {index === 0 && share && (
+              <span className="sr-only">{share.label(Math.round(share.value * PERCENT))}</span>
             )}
           </button>
         );
@@ -104,7 +105,7 @@ function ShareRing({ share, isOn }: { share: number; isOn: boolean }) {
         aria-hidden
         className={`relative text-[9px] font-bold tabular-nums ${isOn ? "text-white" : "text-[var(--c)]"}`}
       >
-        {m.percent(percent)}
+        {`${percent}%`}
       </span>
     </span>
   );
