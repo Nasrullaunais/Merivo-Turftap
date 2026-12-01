@@ -1,1 +1,502 @@
-/* Looks for the mine pages (portal-design.md). */
+/* My bookings and the status pages (portal-design.md §4, §9). */
+
+/* ---------- Status marks, also used on light pages elsewhere ---------- */
+
+/* A soft wash in the tone of what went wrong, centred behind the status badge. */
+@utility tt-status-glow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    60% 45% at 50% 38%,
+    color-mix(in oklab, var(--tt-tone) 16%, transparent),
+    transparent 75%
+  );
+  animation: tt-glow-in 900ms var(--tt-ease) both;
+}
+
+@utility tt-status-badge {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 1.375rem;
+  color: color-mix(in oklab, var(--tt-tone) 80%, black);
+  background: color-mix(in oklab, var(--tt-tone) 14%, var(--tt-panel));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--tt-tone) 24%, transparent),
+    var(--tt-shadow-card);
+  animation: tt-pop 420ms var(--tt-ease-pop) both;
+}
+
+/* Rings that spread out once from the badge, drawing the eye to it. */
+@utility tt-status-ring {
+  position: absolute;
+  inset: 1.25rem;
+  border-radius: 1.75rem;
+  border: 1.5px solid color-mix(in oklab, var(--tt-tone) 45%, transparent);
+  animation: tt-ripple 1400ms var(--tt-ease) 160ms both;
+}
+
+/* ---------- The status page: a cobalt scene of its own ---------- */
+
+/* The badge on cobalt: a white tile with the tone's icon, lit from behind in the tone. */
+@utility tt-status-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 6.5rem;
+  height: 6.5rem;
+  border-radius: 2rem;
+  color: color-mix(in oklab, var(--tt-tone) 85%, black);
+  background: linear-gradient(160deg, white, color-mix(in oklab, var(--tt-tone) 12%, white));
+  box-shadow:
+    inset 0 -4px 0 color-mix(in oklab, var(--tt-tone) 20%, transparent),
+    0 0 0 8px color-mix(in oklab, var(--tt-tone) 22%, transparent),
+    0 24px 60px -12px color-mix(in oklab, var(--tt-tone) 70%, transparent);
+  animation: tt-status-land 800ms var(--tt-ease-pop) 120ms both;
+}
+@keyframes tt-status-land {
+  from {
+    opacity: 0;
+    transform: translateY(-40px) rotate(-12deg) scale(0.6);
+  }
+}
+@utility tt-status-wave {
+  position: absolute;
+  inset: 0;
+  border-radius: 2rem;
+  border: 2px solid color-mix(in oklab, var(--tt-tone) 60%, white);
+  animation: tt-status-wave 1800ms var(--tt-ease) both;
+  animation-delay: var(--tt-wave-delay, 700ms);
+}
+@keyframes tt-status-wave {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
+/* The address the customer opened, as a glass pill on cobalt. */
+@utility tt-address {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.25rem;
+  padding-inline: 0.875rem;
+  border-radius: 9999px;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  color: rgb(255 255 255 / 0.85);
+  background: rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18);
+  backdrop-filter: blur(10px);
+}
+
+/* ---------- My bookings ---------- */
+
+/* The Upcoming / Past / Memberships switch, on the band. */
+@utility tt-mine-switch {
+  position: relative;
+  display: flex;
+  width: 100%;
+  padding: 0.375rem;
+  border-radius: 9999px;
+  background: rgb(6 21 69 / 0.45);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+  backdrop-filter: blur(14px) saturate(1.4);
+  @media (width >= 40rem) {
+    width: fit-content;
+  }
+}
+
+/* A booking as a white ticket: it lifts when its top part is hovered, not its buttons. */
+@utility tt-mine-ticket {
+  position: relative;
+  isolation: isolate;
+  background: var(--tt-panel);
+  border-radius: 1.5rem;
+  box-shadow: var(--tt-shadow-card);
+  transition:
+    translate 320ms var(--tt-ease),
+    box-shadow 320ms var(--tt-ease),
+    scale var(--tt-dur-1) var(--tt-ease),
+    opacity var(--tt-dur-3) var(--tt-ease);
+  &:has(.tt-mine-face:hover) {
+    translate: 0 -5px;
+    box-shadow: var(--tt-shadow-raised);
+  }
+  &:has(.tt-mine-face:active) {
+    scale: 0.99;
+  }
+  &[data-finished="true"] {
+    opacity: 0.72;
+    box-shadow: inset 0 0 0 1px var(--tt-line);
+  }
+}
+
+/* The booking to look at first, and every live membership: a cobalt card with a toned photo. */
+@utility tt-mine-cobalt {
+  position: relative;
+  isolation: isolate;
+  color: white;
+  border-radius: 1.75rem;
+  background: var(--tt-cobalt);
+  box-shadow:
+    0 10px 20px -12px rgb(6 21 69 / 0.5),
+    0 34px 64px -30px rgb(6 21 69 / 0.75);
+  transition:
+    translate 320ms var(--tt-ease),
+    box-shadow 320ms var(--tt-ease),
+    scale var(--tt-dur-1) var(--tt-ease);
+  &:has(.tt-mine-face:hover) {
+    translate: 0 -5px;
+    box-shadow:
+      0 14px 24px -12px rgb(6 21 69 / 0.55),
+      0 44px 80px -30px rgb(6 21 69 / 0.85);
+  }
+  &:has(.tt-mine-face:active) {
+    scale: 0.99;
+  }
+}
+/* Its photo layer: clipped to the card, so a relic can still hang over the corner. */
+@utility tt-mine-photo {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(
+        60% 80% at 100% 0%,
+        color-mix(in oklab, var(--tt-sky) 40%, transparent),
+        transparent 70%
+      ),
+      linear-gradient(
+        100deg,
+        color-mix(in oklab, var(--tt-cobalt-deep) 92%, transparent) 0%,
+        color-mix(in oklab, var(--tt-cobalt) 72%, transparent) 55%,
+        color-mix(in oklab, var(--tt-cobalt) 45%, transparent) 100%
+      );
+  }
+}
+
+/* Where a ticket tears: a dashed line with a notch bitten out of each edge. It spans the card and
+   clips its notches, so only the bite inside the card shows. */
+@utility tt-mine-tear {
+  position: relative;
+  z-index: 1;
+  height: 1.25rem;
+  margin-block: -0.625rem;
+  padding-inline: 1.25rem;
+  overflow: hidden;
+  background: linear-gradient(90deg, var(--tt-tear, var(--tt-line-strong)) 55%, transparent 0) 50%
+    50% / 0.75rem 2px repeat-x;
+  background-origin: content-box;
+  background-clip: content-box;
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 9999px;
+    background: var(--tt-canvas);
+    box-shadow: inset 0 2px 3px rgb(10 36 112 / 0.14);
+  }
+  &::before {
+    left: -0.625rem;
+  }
+  &::after {
+    right: -0.625rem;
+  }
+}
+/* The same tear standing up, between a wide ticket and its stub. */
+@utility tt-mine-tear-v {
+  position: relative;
+  z-index: 1;
+  width: 1.25rem;
+  margin-inline: -0.625rem;
+  padding-block: 1.25rem;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--tt-tear, var(--tt-line-strong)) 55%, transparent 0) 50%
+    50% / 2px 0.75rem repeat-y;
+  background-origin: content-box;
+  background-clip: content-box;
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 9999px;
+    background: var(--tt-canvas);
+    box-shadow: inset 0 2px 3px rgb(10 36 112 / 0.14);
+  }
+  &::before {
+    top: -0.625rem;
+  }
+  &::after {
+    bottom: -0.625rem;
+  }
+}
+
+/* A calendar leaf in scoreboard letters: solid cobalt while it is still to come. */
+@utility tt-mine-leaf {
+  display: grid;
+  flex-shrink: 0;
+  justify-items: center;
+  align-content: center;
+  width: 4.25rem;
+  padding-block: 0.625rem 0.5rem;
+  border-radius: 1.125rem;
+  color: white;
+  background: linear-gradient(
+    165deg,
+    color-mix(in oklab, var(--tt-cobalt) 78%, var(--tt-sky)),
+    var(--tt-cobalt-deep)
+  );
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    0 10px 20px -10px rgb(10 36 112 / 0.7);
+  animation: tt-pop 420ms var(--tt-ease-pop) both;
+  animation-delay: inherit;
+  --tt-leaf-month: var(--tt-volt);
+  &[data-look="quiet"] {
+    color: var(--tt-cobalt);
+    background: color-mix(in oklab, var(--tt-cobalt) 6%, var(--tt-panel));
+    box-shadow: inset 0 0 0 1px var(--tt-line);
+    --tt-leaf-month: var(--accent);
+  }
+  &[data-look="glass"] {
+    background: rgb(255 255 255 / 0.1);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
+    backdrop-filter: blur(10px);
+  }
+}
+
+/* A state pill on cobalt: solid enough to read on a photo. */
+@utility tt-mine-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 1.625rem;
+  padding-inline: 0.625rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: color-mix(in oklab, var(--tt-tone) 65%, black);
+  background: color-mix(in oklab, var(--tt-tone) 20%, white);
+}
+/* Words in a state's tone on cobalt, light enough to read. */
+@utility tt-mine-tone-on {
+  color: color-mix(in oklab, var(--tt-tone) 42%, white);
+}
+
+/* Buttons inside cards: quiet on white, glass on cobalt, sky when it is the one to press here. */
+@utility tt-mine-quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  height: 2.75rem;
+  padding-inline: 1.125rem;
+  border-radius: 9999px;
+  font-size: 0.875rem;
+  font-weight: 650;
+  color: var(--tt-ink);
+  background: var(--tt-panel);
+  box-shadow: inset 0 0 0 1.5px var(--tt-line-strong);
+  transition:
+    background-color var(--tt-dur-2) var(--tt-ease),
+    box-shadow var(--tt-dur-2) var(--tt-ease),
+    scale var(--tt-dur-1) var(--tt-ease);
+  &:hover,
+  &[aria-expanded="true"] {
+    background: color-mix(in oklab, var(--tt-cobalt) 6%, var(--tt-panel));
+    box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--tt-cobalt) 35%, transparent);
+  }
+  &:active {
+    scale: 0.96;
+  }
+  &:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+@utility tt-mine-glass {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  height: 2.75rem;
+  padding-inline: 1.125rem;
+  border-radius: 9999px;
+  font-size: 0.875rem;
+  font-weight: 650;
+  color: white;
+  background: rgb(255 255 255 / 0.1);
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.26);
+  backdrop-filter: blur(10px);
+  transition:
+    background-color var(--tt-dur-2) var(--tt-ease),
+    scale var(--tt-dur-1) var(--tt-ease);
+  &:hover,
+  &[aria-expanded="true"] {
+    background: rgb(255 255 255 / 0.2);
+  }
+  &:active {
+    scale: 0.96;
+  }
+  &:focus-visible {
+    outline: 3px solid var(--tt-volt);
+    outline-offset: 2px;
+  }
+}
+@utility tt-mine-sky {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  height: 2.75rem;
+  padding-inline: 1.125rem;
+  border-radius: 9999px;
+  font-size: 0.875rem;
+  font-weight: 650;
+  color: var(--accent-foreground);
+  background: var(--accent);
+  box-shadow: 0 8px 18px -8px color-mix(in oklab, var(--accent) 80%, transparent);
+  transition:
+    background-color var(--tt-dur-2) var(--tt-ease),
+    translate var(--tt-dur-2) var(--tt-ease),
+    scale var(--tt-dur-1) var(--tt-ease);
+  &:hover {
+    background: var(--accent-hover);
+    translate: 0 -1px;
+  }
+  &:active {
+    scale: 0.96;
+    translate: 0;
+  }
+  &:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+/* The arrow that says the top of a card opens it: it fills and slides while the card is hovered. */
+@utility tt-mine-go {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 9999px;
+  color: var(--tt-cobalt);
+  background: color-mix(in oklab, var(--tt-cobalt) 7%, var(--tt-panel));
+  transition:
+    background-color var(--tt-dur-2) var(--tt-ease),
+    color var(--tt-dur-2) var(--tt-ease);
+  & svg {
+    transition: translate 300ms var(--tt-ease-pop);
+  }
+  .tt-mine-face:hover & {
+    color: white;
+    background: var(--accent);
+  }
+  .tt-mine-face:hover & svg {
+    translate: 3px 0;
+  }
+  &[data-on="cobalt"] {
+    color: white;
+    background: rgb(255 255 255 / 0.12);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
+  }
+  .tt-mine-face:hover &[data-on="cobalt"] {
+    color: var(--tt-cobalt);
+    background: white;
+  }
+}
+
+/* A relic hanging over a card's corner: it floats, and spins a little while the card is hovered. */
+@utility tt-mine-relic {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  filter: drop-shadow(0 14px 16px rgb(3 10 40 / 0.45));
+  transition:
+    rotate 700ms var(--tt-ease-pop),
+    translate 700ms var(--tt-ease-pop);
+  animation: tt-relic-in 1000ms var(--tt-ease) both;
+  animation-delay: var(--tt-relic-delay, 400ms);
+  --tt-relic-from-x: 60px;
+  --tt-relic-from-y: -40px;
+  --tt-relic-spin: 140deg;
+  :has(.tt-mine-face:hover) > & {
+    rotate: 28deg;
+    translate: 0 -6px;
+  }
+}
+
+/* The volt button on a card lands when its list says (--tt-volt-at), so the eye ends on it. */
+@utility tt-mine-volt-lands {
+  --tt-arrive-delay: var(--tt-volt-at, 900ms);
+}
+
+/* The days-used bar of a membership, on cobalt: volt filling up, amber near the end. */
+@utility tt-mine-meter {
+  display: block;
+  height: 0.625rem;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.14);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.2);
+  & > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--tt-meter, var(--tt-volt));
+    box-shadow: 0 0 16px color-mix(in oklab, var(--tt-meter, var(--tt-volt)) 60%, transparent);
+    transform-origin: left;
+    animation: tt-grow 1100ms var(--tt-ease) 500ms both;
+  }
+}
+
+/* The invitation shown when a list is empty: a small cobalt scene inside the sheet. */
+@utility tt-mine-invite {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: white;
+  border-radius: 2rem;
+  background: var(--tt-cobalt);
+  box-shadow: 0 34px 64px -30px rgb(6 21 69 / 0.75);
+}
+
+/* Skeletons shaped like what is coming: a cobalt ticket first, white ones after. */
+@utility tt-mine-ghost-card {
+  border-radius: 1.75rem;
+  background: linear-gradient(90deg, transparent 30%, rgb(255 255 255 / 0.1) 50%, transparent 70%) 0
+    0 / 200% 100% color-mix(in oklab, var(--tt-cobalt) 88%, var(--tt-canvas));
+  animation: tt-shimmer 1.6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tt-mine-relic,
+  .tt-status-wave {
+    animation: none !important;
+  }
+}
