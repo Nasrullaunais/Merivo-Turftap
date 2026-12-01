@@ -78,7 +78,8 @@ describe("PLA-03 a tenant that TurfTap turned off", () => {
     signInForTesting(me.phone);
     mockApi({ "GET /v1/me": meWith(false), "GET /v1/venues": page });
     renderApp("/venues");
-    expect(await screen.findByRole("status")).toHaveTextContent(PAUSED);
+    const banner = (await screen.findByText(PAUSED)).closest('[role="status"]');
+    expect(banner).toBeInTheDocument();
 
     cleanup();
     await openConsole("/venues");
@@ -99,8 +100,10 @@ describe("PLA-03 a tenant that TurfTap turned off", () => {
     renderApp("/venues");
     fireEvent.click(await screen.findByRole("button", { name: "Add a venue" }));
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "City Arena" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
     fireEvent.change(screen.getByLabelText(/^Address/), { target: { value: "Galle Road" } });
     fireEvent.change(screen.getByLabelText(/^Phone number/), { target: { value: "0112345678" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(screen.queryByText(PAUSED)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Add venue" }));
     expect(await screen.findByText(PAUSED)).toBeInTheDocument();

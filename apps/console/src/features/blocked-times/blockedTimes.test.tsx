@@ -163,7 +163,8 @@ describe("VEN-07 block a resource", () => {
     type(/^From time/, "09:00");
     type(/^To time/, "12:00");
     fireEvent.click(screen.getByRole("button", { name: "Block" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(clash);
+    // Found by its words: a role query over the whole page is slow enough to time out.
+    expect((await screen.findByText(clash)).closest("[role=alert]")).not.toBeNull();
   });
 
   it("manager_unblocksATime", async () => {

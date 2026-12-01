@@ -4,6 +4,7 @@
 As an **Owner**, I want to add a venue with its address, phone number and opening hours, so that customers can book there.
 - Opening hours are set per weekday and can differ each day. A day can be closed.
 - Given a venue name already used in my tenant (ignoring case), when I save, then I'm told it's taken.
+- Later, the Owner can change the name, address, phone number and opening hours. Bookings already made are kept when the hours change (open question OQ-05).
 
 ## VEN-02 Close a venue for a day
 As a **Manager**, I want to mark a date as closed (a holiday), so that nobody can book it.

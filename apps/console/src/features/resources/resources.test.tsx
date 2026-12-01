@@ -66,9 +66,13 @@ const table = {
 const choiceIn = (group: string) => (name: string) =>
   within(screen.getByRole("radiogroup", { name: group })).getByRole("radio", { name });
 const slotChoice = choiceIn("Slot length");
+// The dashed card that ends the list; a venue without resources also leads with the same button.
 const openAddForm = async () =>
-  fireEvent.click(await screen.findByRole("button", { name: "Add a resource" }));
+  fireEvent.click((await screen.findAllByRole("button", { name: "Add a resource" })).at(-1)!);
 const intervalChoice = choiceIn("Bookings start every");
+const pickType = (name: RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+const nameField = () => screen.getByRole("textbox", { name: "Name" });
+const venueParts = { "GET /v1/photos": page([]), "GET /v1/closed-dates": page([]) };
 
 describe("VEN-04 add resources to a venue", () => {
   it("venueName_opensItsResources", async () => {
@@ -95,6 +99,7 @@ describe("VEN-04 add resources to a venue", () => {
     const fetch = mockApi({
       "GET /v1/me": meAs("MANAGER"),
       "GET /v1/venues/3": arena,
+      ...venueParts,
       "GET /v1/resources": () => ok(page(resources)),
       "POST /v1/resources": async (request: Request) => {
         sent.push(await request.json());
@@ -105,8 +110,9 @@ describe("VEN-04 add resources to a venue", () => {
     renderApp("/venues/3");
     await screen.findByText("Court 1");
     await openAddForm();
-    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Pool Table 3" } });
-    fireEvent.click(screen.getByRole("radio", { name: "Pool table" }));
+    pickType(/^Pool table/);
+    expect(nameField()).toHaveValue("Pool Table 1");
+    fireEvent.change(nameField(), { target: { value: "Pool Table 3" } });
     fireEvent.click(slotChoice("30 minutes"));
     fireEvent.click(intervalChoice("15 minutes"));
     fireEvent.change(screen.getByLabelText(/^Price per slot/), { target: { value: "600" } });
@@ -129,15 +135,57 @@ describe("VEN-04 add resources to a venue", () => {
     expect(listed.every((url) => url.searchParams.get("venueId") === "3")).toBe(true);
   });
 
+  it("addResource_ofATypeAlreadyThere_startsFromTheLatestOne", async () => {
+    signInForTesting(PHONE);
+    const sent: unknown[] = [];
+    const court2 = { ...court, id: 13, name: "Court 2", slotMinutes: 30, startIntervalMinutes: 15 };
+    mockApi({
+      "GET /v1/me": meAs("MANAGER"),
+      "GET /v1/venues/3": arena,
+      ...venueParts,
+      "GET /v1/resources": page([court, court2]),
+      "POST /v1/resources": async (request: Request) => {
+        sent.push(await request.json());
+        return Response.json({ status: 201, message: "success", data: court }, { status: 201 });
+      },
+    });
+    renderApp("/venues/3");
+    await screen.findByText("Court 2");
+    await openAddForm();
+    pickType(/^Futsal court/);
+    expect(nameField()).toHaveValue("Court 3");
+    expect(slotChoice("30 minutes")).toBeChecked();
+    expect(intervalChoice("15 minutes")).toBeChecked();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Like Court 1/ }));
+    expect(nameField()).toHaveValue("Court 3");
+    expect(slotChoice("60 minutes")).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Add resource" }));
+    await waitFor(() =>
+      expect(sent).toEqual([
+        {
+          venueId: 3,
+          name: "Court 3",
+          type: "FUTSAL_COURT",
+          slotMinutes: 60,
+          startIntervalMinutes: 30,
+          price: court.price,
+        },
+      ]),
+    );
+  });
+
   it("addResource_neverStartsBookingsLessOftenThanOneSlot", async () => {
     signInForTesting(PHONE);
     mockApi({
       "GET /v1/me": meAs("MANAGER"),
       "GET /v1/venues/3": arena,
+      ...venueParts,
       "GET /v1/resources": page([]),
     });
     renderApp("/venues/3");
     await openAddForm();
+    pickType(/^Table tennis table/);
     expect(slotChoice("60 minutes")).toBeChecked();
     expect(intervalChoice("30 minutes")).toBeChecked();
 
@@ -152,6 +200,7 @@ describe("VEN-04 add resources to a venue", () => {
     mockApi({
       "GET /v1/me": meAs("MANAGER"),
       "GET /v1/venues/3": arena,
+      ...venueParts,
       "GET /v1/resources": page([court]),
       "POST /v1/resources": () =>
         apiError(409, "tt_ven_004", "Another resource at this venue already has this name"),
@@ -159,8 +208,8 @@ describe("VEN-04 add resources to a venue", () => {
     renderApp("/venues/3");
     await screen.findByText("Court 1");
     await openAddForm();
-    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "court 1" } });
-    fireEvent.change(screen.getByLabelText(/^Price per slot/), { target: { value: "4500" } });
+    pickType(/^Futsal court/);
+    fireEvent.change(nameField(), { target: { value: "court 1" } });
     fireEvent.click(screen.getByRole("button", { name: "Add resource" }));
     expect(
       await screen.findByText("Another resource at this venue already has this name"),

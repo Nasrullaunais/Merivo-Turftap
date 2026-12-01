@@ -88,7 +88,8 @@ describe("VEN-08 gym on the venue", () => {
 
     fireEvent.click(await screen.findByRole("switch", { name: "This venue has a gym" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(IN_USE);
+    // Found by its words: a role query over the whole venue page is slow enough to time out.
+    expect((await screen.findByText(IN_USE)).closest("[role=alert]")).not.toBeNull();
     expect(screen.getByRole("switch", { name: "This venue has a gym" })).toBeChecked();
   });
 

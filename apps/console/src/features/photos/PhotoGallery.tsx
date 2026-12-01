@@ -13,9 +13,15 @@ import { type PhotoOwner, usePhotos } from "./usePhotos";
 
 const SKELETON_PHOTOS = 3;
 
-type Props = { owner: PhotoOwner; canAdd: boolean; canMove: boolean; canDelete: boolean };
+type Props = {
+  owner: PhotoOwner;
+  canAdd: boolean;
+  canMove: boolean;
+  canDelete: boolean;
+  lively?: boolean;
+};
 
-export function PhotoGallery({ owner, canAdd, canMove, canDelete }: Props) {
+export function PhotoGallery({ owner, canAdd, canMove, canDelete, lively }: Props) {
   const { data: photos, isPending } = usePhotos(owner);
   const shown = usePresence(photos ?? [], (photo) => photo.id);
   const addPhoto = useAddPhoto(owner);
@@ -33,7 +39,7 @@ export function PhotoGallery({ owner, canAdd, canMove, canDelete }: Props) {
   };
 
   return (
-    <Section hue="place" icon={Images} title={m.title} count={photos?.length}>
+    <Section lively={lively} hue="place" icon={Images} title={m.title} count={photos?.length}>
       <div className="grid gap-3 p-4">
         {isPending && (
           <div

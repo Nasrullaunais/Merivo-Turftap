@@ -159,3 +159,18 @@
     }
   }
 }
+
+@theme {
+  --animate-tt-pin-drop: tt-pin-drop 520ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+
+  /* Venues: a map pin drops onto its spot with a small bounce, one per venue. */
+  @keyframes tt-pin-drop {
+    from {
+      opacity: 0;
+      transform: translateY(-26px);
+    }
+    60% {
+      opacity: 1;
+    }
+  }
+}

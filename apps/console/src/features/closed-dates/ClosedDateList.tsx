@@ -18,7 +18,7 @@ export function ClosedDateList({ venueId, canReopen, addSlot }: Props) {
   const { data: closedDates, isPending } = useClosedDates(venueId);
 
   return (
-    <Section hue="plain" icon={CalendarOff} title={m.title} count={closedDates?.length}>
+    <Section lively hue="plain" icon={CalendarOff} title={m.title} count={closedDates?.length}>
       {isPending && (
         <div className="p-3">
           <SkeletonRows label={m.loading} rows={2} />

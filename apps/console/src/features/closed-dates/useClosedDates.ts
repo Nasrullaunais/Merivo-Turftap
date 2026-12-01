@@ -17,6 +17,15 @@ export function useClosedDates(venueId: number) {
   });
 }
 
+/** The venue's opening hours, to show which days it isn't open anyway. */
+export function useOpeningDays(venueId: number) {
+  const { data: weekdays } = useQuery({
+    ...getVenueOptions({ path: { id: venueId } }),
+    select: (reply) => new Set(reply.data.openingHours.map((day) => day.weekday)),
+  });
+  return weekdays;
+}
+
 export function useVenueTimeZone(venueId: number) {
   const { data: timeZone } = useQuery({
     ...getVenueOptions({ path: { id: venueId } }),
