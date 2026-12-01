@@ -71,6 +71,8 @@ export default {
   receipt: "Transfer Receipt",
   openReceipt: "Open full size",
   noReceipt: "The receipt file is missing.",
+  pdfReceipt: "PDF receipt",
+  receiptNotLoaded: "The receipt didn't load",
   reading: "What the AI read",
   /** The one line at the top of a check that says what to look at. */
   verdicts: {
