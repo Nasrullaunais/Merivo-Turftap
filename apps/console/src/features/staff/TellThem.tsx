@@ -1,8 +1,9 @@
 import { Button, buttonVariants } from "@heroui/react";
-import type { StaffRole } from "@turftap/contract";
-import { Check, CircleCheck, Copy, Send, UserPlus } from "lucide-react";
+import { phoneShown, type StaffRole } from "@turftap/contract";
+import { Check, Copy, MessageCircle, Send, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { TONE_CLASS } from "../../components/look";
 import m from "../../i18n/en/staff";
 import tenants from "../../i18n/en/tenants";
 
@@ -11,12 +12,16 @@ const COPIED_SHOWN_MS = 2000;
 type Props = {
   person: { phone: string; role: StaffRole };
   tenantName: string;
-  onAddAnother: () => void;
+  /** True right after adding them: the window says so, with a tick. */
+  isNew: boolean;
+  onAddAnother?: () => void;
+  onDone: () => void;
 };
 
 /** SIG-03 (D-51): the Owner sends the sign-in link from their own WhatsApp, not TurfTap's number. */
-export function TellThem({ person, tenantName, onAddAnother }: Props) {
+export function TellThem({ person, tenantName, isNew, onAddAnother, onDone }: Props) {
   const role = tenants.roles[person.role];
+  const phone = phoneShown(person.phone);
   const message = m.signInMessage(tenantName, role, window.location.origin);
   const whatsAppLink = `https://wa.me/${person.phone.slice("+".length)}?text=${encodeURIComponent(message)}`;
   const [copied, setCopied] = useState(false);
@@ -33,23 +38,45 @@ export function TellThem({ person, tenantName, onAddAnother }: Props) {
   };
 
   return (
-    <div className="grid animate-tt-rise gap-4">
-      <p role="status" className="inline-flex items-center gap-2 font-medium">
-        <CircleCheck aria-hidden size={18} className="animate-tt-pop tt-tone-good tt-tone-text" />
-        {m.added(person.phone, role)}
-      </p>
-      <figure className="grid gap-2">
-        <figcaption className="text-sm text-muted">{m.tellThem}</figcaption>
-        <blockquote className="rounded-2xl rounded-tl-sm bg-[var(--tt-field)] px-4 py-3 text-sm leading-relaxed">
+    <div className="grid animate-tt-rise gap-5">
+      {isNew && (
+        <div className={`flex items-center gap-3.5 ${TONE_CLASS.good}`}>
+          <span className="relative grid size-11 shrink-0 place-items-center">
+            <span
+              aria-hidden
+              className="absolute inset-0 rounded-full bg-[var(--tt-tone)] tt-ripple"
+            />
+            <span className="relative grid size-11 animate-tt-pop place-items-center rounded-full bg-[var(--tt-tone)] text-white">
+              <Check aria-hidden size={22} strokeWidth={3} />
+            </span>
+          </span>
+          <div className="grid min-w-0 gap-0.5">
+            <p role="status" className="font-semibold">
+              {m.added(phone, role)}
+            </p>
+            <p className="text-sm text-muted">{m.tellThem}</p>
+          </div>
+        </div>
+      )}
+
+      <figure className="grid gap-2 rounded-2xl bg-[var(--tt-field)] p-4">
+        <figcaption className="flex items-center gap-1.5 text-xs font-medium text-muted">
+          <MessageCircle aria-hidden size={13} />
+          {m.whatsAppTo(phone)}
+        </figcaption>
+        <blockquote
+          className={`max-w-md animate-tt-pop justify-self-start rounded-2xl rounded-tl-md px-3.5 py-2.5 text-sm leading-relaxed shadow-[var(--tt-shadow-card)] [animation-delay:150ms] tt-bubble ${TONE_CLASS.good}`}
+        >
           {message}
         </blockquote>
       </figure>
+
       <div className="flex flex-wrap items-center gap-2">
         <a
           href={whatsAppLink}
           target="_blank"
           rel="noreferrer"
-          className={buttonVariants({ variant: "primary" })}
+          className={`${buttonVariants({ variant: "primary" })} shadow-[0_6px_14px_-6px_var(--accent)]`}
         >
           <Send aria-hidden size={16} />
           {m.sendOnWhatsApp}
@@ -75,11 +102,24 @@ export function TellThem({ person, tenantName, onAddAnother }: Props) {
             </span>
           </span>
         </Button>
-        <Button variant="ghost" onPress={onAddAnother}>
-          <UserPlus aria-hidden size={16} />
-          {m.addAnother}
-        </Button>
+        {!onAddAnother && (
+          <Button variant="tertiary" onPress={onDone} className="ms-auto">
+            {m.done}
+          </Button>
+        )}
       </div>
+
+      {onAddAnother && (
+        <div className="flex flex-wrap items-center gap-2 border-t border-[var(--tt-line)] pt-4">
+          <Button variant="ghost" onPress={onAddAnother}>
+            <UserPlus aria-hidden size={16} />
+            {m.addAnother}
+          </Button>
+          <Button variant="tertiary" onPress={onDone} className="ms-auto">
+            {m.done}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

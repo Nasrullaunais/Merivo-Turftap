@@ -10,6 +10,7 @@ import { myTenant } from "../../test/tenants";
 const OWNER_PHONE = "+94771234567";
 const added = {
   id: 9,
+  userId: 19,
   phone: "+94770001111",
   name: null,
   role: "MANAGER",
@@ -18,7 +19,7 @@ const added = {
   createdAt: "2026-11-22T04:00:00.000Z",
   updatedAt: "2026-11-22T04:00:00.000Z",
 };
-const owner = { ...added, id: 1, phone: OWNER_PHONE, name: "Demo Owner", role: "OWNER" };
+const owner = { ...added, id: 1, userId: 1, phone: OWNER_PHONE, name: "Demo Owner", role: "OWNER" };
 const page = (content: object[]) => ({
   content,
   page: 0,
@@ -35,14 +36,44 @@ const meAs = (role: StaffRole) => ({
 });
 const created = (body: object) =>
   Response.json({ status: 201, message: "success", data: body }, { status: 201 });
+const ok = (data: unknown) => Response.json({ status: 200, message: "success", data });
+const venue = (id: number, name: string) => ({
+  id,
+  name,
+  description: null,
+  address: "12 Galle Road, Colombo 03",
+  phone: "+94112345678",
+  timeZone: "Asia/Colombo",
+  bankAccount: null,
+  advancePercent: 100,
+  paymentTimeLimitMinutes: 30,
+  cancellationCutOffHours: 6,
+  payAtVenue: false,
+  seriesPaymentDaysBefore: 2,
+  hasGym: false,
+  openingHours: [],
+  active: true,
+  createdAt: "2026-11-22T04:00:00.000Z",
+  updatedAt: "2026-11-22T04:00:00.000Z",
+});
+const oneVenue = page([venue(2, "Colombo Arena")]);
+const twoVenues = page([venue(2, "Colombo Arena"), venue(3, "Kandy Arena")]);
+const methodsCalled = (fetch: ReturnType<typeof mockApi>) =>
+  fetch.mock.calls.map(([request]) => (request as Request).method);
 
 const openAddForm = async () =>
   fireEvent.click(await screen.findByRole("button", { name: "Add staff" }));
+const addWindow = () => screen.getByRole("dialog", { name: "Add staff" });
 
-function addStaff(phone: string, role: string) {
-  fireEvent.change(screen.getByLabelText(/Phone number/), { target: { value: phone } });
-  fireEvent.click(screen.getByRole("radio", { name: role }));
-  fireEvent.click(screen.getByRole("button", { name: "Add" }));
+async function answerPhone(phone: string) {
+  fireEvent.change(within(addWindow()).getByRole("textbox", { name: /Phone number/ }), {
+    target: { value: phone },
+  });
+  fireEvent.click(within(addWindow()).getByRole("button", { name: "Next" }));
+}
+
+async function pickRole(role: string) {
+  fireEvent.click(await within(addWindow()).findByRole("button", { name: role }));
 }
 
 async function addAManager() {
@@ -50,22 +81,26 @@ async function addAManager() {
   mockApi({
     "GET /v1/me": meAs("OWNER"),
     "GET /v1/staff": page([owner]),
+    "GET /v1/venues": oneVenue,
     "POST /v1/staff": () => created(added),
   });
   renderApp("/staff");
   await screen.findByText("Demo Owner");
   await openAddForm();
-  addStaff("077 000 1111", "Manager");
+  await answerPhone("077 000 1111");
+  await pickRole("Manager");
+  fireEvent.click(await within(addWindow()).findByRole("button", { name: "Add staff" }));
 }
 
 describe("SIG-03 invite staff from the Staff Console", () => {
-  it("owner_addsSomeoneByPhoneWithARole", async () => {
+  it("owner_addsSomeoneByPhoneThenRole_andTheirCardLands", async () => {
     signInForTesting(OWNER_PHONE);
     const sent: unknown[] = [];
     let staff: object[] = [owner];
     mockApi({
       "GET /v1/me": meAs("OWNER"),
-      "GET /v1/staff": () => Response.json({ status: 200, message: "success", data: page(staff) }),
+      "GET /v1/staff": () => ok(page(staff)),
+      "GET /v1/venues": oneVenue,
       "POST /v1/staff": async (request: Request) => {
         sent.push(await request.json());
         staff = [owner, added];
@@ -75,14 +110,22 @@ describe("SIG-03 invite staff from the Staff Console", () => {
     renderApp("/staff");
     expect(await screen.findByText("Demo Owner")).toBeInTheDocument();
     await openAddForm();
-    addStaff("077 000 1111", "Manager");
+    await answerPhone("077 000 1111");
+    await pickRole("Manager");
+    // With one venue there is nothing to pick, so the check comes next.
+    expect(await within(addWindow()).findByRole("heading", { name: "Add them?" })).toBeVisible();
+    fireEvent.click(within(addWindow()).getByRole("button", { name: "Add staff" }));
+
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "+94770001111 is added as Manager.",
+      "077 000 1111 is added as Manager.",
     );
     expect(sent).toEqual([
       { phone: "077 000 1111", role: "MANAGER", allVenues: true, venueIds: [] },
     ]);
-    expect(await screen.findByText("Hasn't signed in yet")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    const cards = screen.getByRole("list", { name: "Staff" });
+    expect(await within(cards).findByText("077 000 1111")).toBeInTheDocument();
+    expect(within(cards).getByText("No name yet")).toBeInTheDocument();
   });
 
   it("afterAdding_sendOnWhatsApp_opensAChatWithThemHoldingTheSignInLink", async () => {
@@ -110,53 +153,107 @@ describe("SIG-03 invite staff from the Staff Console", () => {
     );
   });
 
-  it("afterAdding_addSomeoneElse_bringsBackAnEmptyForm", async () => {
+  it("afterAdding_addSomeoneElse_startsAgainFromThePhoneNumber", async () => {
     await addAManager();
     fireEvent.click(await screen.findByRole("button", { name: "Add someone else" }));
-    expect(await screen.findByLabelText(/Phone number/)).toHaveValue("");
+    expect(await screen.findByRole("textbox", { name: /Phone number/ })).toHaveValue("");
     expect(screen.queryByRole("link", { name: "Send on WhatsApp" })).not.toBeInTheDocument();
   });
 
-  it("owner_isToldWhenTheyAreAlreadyStaff", async () => {
+  it("aNumberAlreadyStaff_isCaughtAsItIsTyped", async () => {
+    signInForTesting(OWNER_PHONE);
+    const fetch = mockApi({
+      "GET /v1/me": meAs("OWNER"),
+      "GET /v1/staff": page([owner]),
+      "GET /v1/venues": oneVenue,
+    });
+    renderApp("/staff");
+    await screen.findByText("Demo Owner");
+    await openAddForm();
+    await answerPhone("077 123 4567");
+    expect(
+      await within(addWindow()).findByText("Demo Owner is already staff here, as Owner"),
+    ).toBeInTheDocument();
+    expect(
+      within(addWindow()).getByRole("heading", { name: "What's their phone number?" }),
+    ).toBeVisible();
+    expect(methodsCalled(fetch)).not.toContain("POST");
+  });
+
+  it("theApisRefusal_showsOnTheLastStep", async () => {
     signInForTesting(OWNER_PHONE);
     mockApi({
       "GET /v1/me": meAs("OWNER"),
       "GET /v1/staff": page([owner]),
+      "GET /v1/venues": oneVenue,
       "POST /v1/staff": () => apiError(409, "tt_stf_002", "This person is already staff here"),
     });
     renderApp("/staff");
     await screen.findByText("Demo Owner");
     await openAddForm();
-    addStaff(OWNER_PHONE, "Owner");
-    expect(await screen.findByText("This person is already staff here")).toBeInTheDocument();
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    await answerPhone("077 000 1111");
+    await pickRole("Front Desk");
+    fireEvent.click(await within(addWindow()).findByRole("button", { name: "Add staff" }));
+    expect(
+      await within(addWindow()).findByText("This person is already staff here"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Send on WhatsApp" })).not.toBeInTheDocument();
   });
 
   it("addStaff_refusesSomethingThatIsNotAPhoneNumber", async () => {
     signInForTesting(OWNER_PHONE);
-    const fetch = mockApi({ "GET /v1/me": meAs("OWNER"), "GET /v1/staff": page([owner]) });
+    const fetch = mockApi({
+      "GET /v1/me": meAs("OWNER"),
+      "GET /v1/staff": page([owner]),
+      "GET /v1/venues": oneVenue,
+    });
     renderApp("/staff");
     await screen.findByText("Demo Owner");
     await openAddForm();
-    addStaff("hello", "Manager");
+    await answerPhone("hello");
     expect(await screen.findByText("Enter a phone number like 077 123 4567")).toBeInTheDocument();
-    const methods = fetch.mock.calls.map(([request]) => (request as Request).method);
-    expect(methods).not.toContain("POST");
+    expect(methodsCalled(fetch)).not.toContain("POST");
+  });
+
+  it("owner_tellsSomeoneWhereToSignInAgain", async () => {
+    signInForTesting(OWNER_PHONE);
+    mockApi({
+      "GET /v1/me": meAs("OWNER"),
+      "GET /v1/staff": page([owner, added]),
+      "GET /v1/venues": oneVenue,
+    });
+    renderApp("/staff");
+    expect(screen.queryByRole("button", { name: /^Tell Demo Owner/ })).not.toBeInTheDocument();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Tell 077 000 1111 where to sign in" }),
+    );
+    const window_ = await screen.findByRole("dialog", {
+      name: "Tell 077 000 1111 where to sign in",
+    });
+    expect(within(window_).getByRole("link", { name: "Send on WhatsApp" })).toHaveAttribute(
+      "href",
+      expect.stringContaining("https://wa.me/94770001111?text="),
+    );
   });
 
   it("manager_seesTheStaffButCannotChangeThem", async () => {
     signInForTesting(OWNER_PHONE);
-    mockApi({ "GET /v1/me": meAs("MANAGER"), "GET /v1/staff": page([owner]) });
+    mockApi({
+      "GET /v1/me": meAs("MANAGER"),
+      "GET /v1/staff": page([owner, added]),
+      "GET /v1/venues": oneVenue,
+    });
     renderApp("/staff");
     expect(await screen.findByText("Demo Owner")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Add staff" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add staff" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Remove/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Role for/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Tell/ })).not.toBeInTheDocument();
   });
 });
 
 describe("SIG-04 change or remove staff from the Staff Console", () => {
-  const noContent = () => Response.json({ status: 200, message: "success", data: null });
+  const noContent = () => ok(null);
 
   it("owner_changesSomeonesRole", async () => {
     signInForTesting(OWNER_PHONE);
@@ -164,20 +261,20 @@ describe("SIG-04 change or remove staff from the Staff Console", () => {
     let person = added;
     mockApi({
       "GET /v1/me": meAs("OWNER"),
-      "GET /v1/staff": () =>
-        Response.json({ status: 200, message: "success", data: page([owner, person]) }),
+      "GET /v1/staff": () => ok(page([owner, person])),
+      "GET /v1/venues": oneVenue,
       "PATCH /v1/staff/9": async (request: Request) => {
         sent.push(await request.json());
         person = { ...added, role: "FRONT_DESK" };
-        return Response.json({ status: 200, message: "success", data: person });
+        return ok(person);
       },
     });
     renderApp("/staff");
-    fireEvent.click(await screen.findByRole("button", { name: /Role for \+94770001111/ }));
-    fireEvent.click(await screen.findByRole("option", { name: "Front Desk" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Role for 077 000 1111/ }));
+    fireEvent.click(await screen.findByRole("option", { name: /Front Desk/ }));
     await waitFor(() => expect(sent).toEqual([{ role: "FRONT_DESK" }]));
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: /Role for \+94770001111/ })).toHaveTextContent(
+      expect(screen.getByRole("button", { name: /Role for 077 000 1111/ })).toHaveTextContent(
         "Front Desk",
       ),
     );
@@ -188,35 +285,63 @@ describe("SIG-04 change or remove staff from the Staff Console", () => {
     let staff: object[] = [owner, added];
     const fetch = mockApi({
       "GET /v1/me": meAs("OWNER"),
-      "GET /v1/staff": () => Response.json({ status: 200, message: "success", data: page(staff) }),
+      "GET /v1/staff": () => ok(page(staff)),
+      "GET /v1/venues": oneVenue,
       "DELETE /v1/staff/9": () => {
         staff = [owner];
         return noContent();
       },
     });
-    const deletes = () =>
-      fetch.mock.calls.filter(([request]) => (request as Request).method === "DELETE");
+    const deletes = () => methodsCalled(fetch).filter((method) => method === "DELETE");
     renderApp("/staff");
 
-    fireEvent.click(await screen.findByRole("button", { name: "Remove +94770001111" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove 077 000 1111" }));
     fireEvent.click(await screen.findByRole("button", { name: "Keep them" }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Keep them" })).toBeNull());
     expect(deletes()).toHaveLength(0);
-    expect(screen.getByText("+94770001111")).toBeInTheDocument();
+    expect(screen.getByText("077 000 1111")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Remove +94770001111" }));
-    const dialog = await screen.findByRole("alertdialog", { name: "Remove +94770001111?" });
+    fireEvent.click(screen.getByRole("button", { name: "Remove 077 000 1111" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Remove 077 000 1111?" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
-    await waitFor(() => expect(screen.queryByText("+94770001111")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("077 000 1111")).not.toBeInTheDocument());
     expect(deletes()).toHaveLength(1);
   });
 
-  it("owner_isToldTheyAreTheLastOwner", async () => {
+  it("theOnlyOwner_isShownWhyTheyCantGoOrChange_beforeTrying", async () => {
     signInForTesting(OWNER_PHONE);
+    const fetch = mockApi({
+      "GET /v1/me": meAs("OWNER"),
+      "GET /v1/staff": page([owner, added]),
+      "GET /v1/venues": oneVenue,
+    });
+    renderApp("/staff");
+    fireEvent.click(await screen.findByRole("button", { name: /Role for Demo Owner/ }));
+    expect(await screen.findByRole("option", { name: /Manager/ })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    expect(
+      screen.getByText("A tenant needs at least one Owner. Make someone else an Owner first."),
+    ).toBeInTheDocument();
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove Demo Owner" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Demo Owner is the only Owner" });
+    expect(within(dialog).queryByRole("button", { name: "Remove" })).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Got it" }));
+    expect(methodsCalled(fetch)).not.toContain("PATCH");
+    expect(methodsCalled(fetch)).not.toContain("DELETE");
+  });
+
+  it("theApisLastOwnerRefusal_isShown", async () => {
+    signInForTesting(OWNER_PHONE);
+    const otherOwner = { ...added, name: "Other Owner", role: "OWNER" };
     mockApi({
       "GET /v1/me": meAs("OWNER"),
-      "GET /v1/staff": page([owner]),
-      "PATCH /v1/staff/1": () =>
+      "GET /v1/staff": page([owner, otherOwner]),
+      "GET /v1/venues": oneVenue,
+      "PATCH /v1/staff/9": () =>
         apiError(
           409,
           "tt_stf_003",
@@ -224,8 +349,8 @@ describe("SIG-04 change or remove staff from the Staff Console", () => {
         ),
     });
     renderApp("/staff");
-    fireEvent.click(await screen.findByRole("button", { name: /Role for Demo Owner/ }));
-    fireEvent.click(await screen.findByRole("option", { name: "Manager" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Role for Other Owner/ }));
+    fireEvent.click(await screen.findByRole("option", { name: /Manager/ }));
     expect(
       await screen.findByText(
         "A tenant needs at least one Owner. Make someone else an Owner first.",
@@ -233,12 +358,43 @@ describe("SIG-04 change or remove staff from the Staff Console", () => {
     ).toBeInTheDocument();
   });
 
+  it("anOwnerMakingThemselvesManager_confirmsFirst", async () => {
+    signInForTesting(OWNER_PHONE);
+    const sent: unknown[] = [];
+    const otherOwner = { ...added, name: "Other Owner", role: "OWNER" };
+    mockApi({
+      "GET /v1/me": meAs("OWNER"),
+      "GET /v1/staff": page([owner, otherOwner]),
+      "GET /v1/venues": oneVenue,
+      "PATCH /v1/staff/1": async (request: Request) => {
+        sent.push(await request.json());
+        return ok({ ...owner, role: "MANAGER" });
+      },
+    });
+    renderApp("/staff");
+    const pickManager = async () => {
+      fireEvent.click(await screen.findByRole("button", { name: /Role for Demo Owner/ }));
+      fireEvent.click(await screen.findByRole("option", { name: /Manager/ }));
+    };
+    await pickManager();
+    let dialog = await screen.findByRole("alertdialog", { name: "Make yourself Manager?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Stay Owner" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(sent).toEqual([]);
+
+    await pickManager();
+    dialog = await screen.findByRole("alertdialog", { name: "Make yourself Manager?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Make me Manager" }));
+    await waitFor(() => expect(sent).toEqual([{ role: "MANAGER" }]));
+  });
+
   it("owner_whoRemovesThemselvesLosesAccessToTheTenant", async () => {
     signInForTesting(OWNER_PHONE);
     let me = meAs("OWNER");
     mockApi({
-      "GET /v1/me": () => Response.json({ status: 200, message: "success", data: me }),
+      "GET /v1/me": () => ok(me),
       "GET /v1/staff": page([owner, { ...added, role: "OWNER" }]),
+      "GET /v1/venues": oneVenue,
       "DELETE /v1/staff/1": () => {
         me = { ...me, tenants: [] };
         return noContent();
@@ -246,7 +402,8 @@ describe("SIG-04 change or remove staff from the Staff Console", () => {
     });
     renderApp("/staff");
     fireEvent.click(await screen.findByRole("button", { name: "Remove Demo Owner" }));
-    const dialog = await screen.findByRole("alertdialog", { name: "Remove Demo Owner?" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Remove yourself?" });
+    expect(dialog).toHaveTextContent("You lose access to Demo Sports straight away.");
     fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
     expect(await screen.findByText("You don't have access to any venue yet")).toBeInTheDocument();
   });
@@ -275,29 +432,28 @@ describe("SIG-05 what each role can see in the Staff Console", () => {
     const paths = fetch.mock.calls.map(([request]) => new URL((request as Request).url).pathname);
     expect(paths).not.toContain("/v1/staff");
   });
+
+  it("eachRoleCard_saysWhatThatRoleCanOpen", async () => {
+    signInForTesting(OWNER_PHONE);
+    mockApi({
+      "GET /v1/me": meAs("OWNER"),
+      "GET /v1/staff": page([owner]),
+      "GET /v1/venues": oneVenue,
+    });
+    renderApp("/staff");
+    await screen.findByText("Demo Owner");
+    await openAddForm();
+    await answerPhone("077 000 1111");
+    const frontDesk = await within(addWindow()).findByRole("button", { name: "Front Desk" });
+    expect(frontDesk).toHaveAccessibleDescription(/Staff: Can't open/);
+    expect(frontDesk).toHaveAccessibleDescription(/Bookings: Can change/);
+    expect(
+      within(addWindow()).getByRole("button", { name: "Manager" }),
+    ).toHaveAccessibleDescription(/Staff: Can only look/);
+  });
 });
 
 describe("SIG-06 choose which venues staff work at", () => {
-  const venue = (id: number, name: string) => ({
-    id,
-    name,
-    description: null,
-    address: "12 Galle Road, Colombo 03",
-    phone: "+94112345678",
-    timeZone: "Asia/Colombo",
-    bankAccount: null,
-    advancePercent: 100,
-    paymentTimeLimitMinutes: 30,
-    cancellationCutOffHours: 6,
-    payAtVenue: false,
-    seriesPaymentDaysBefore: 2,
-    hasGym: false,
-    openingHours: [],
-    active: true,
-    createdAt: "2026-11-22T04:00:00.000Z",
-    updatedAt: "2026-11-22T04:00:00.000Z",
-  });
-  const venues = page([venue(2, "Colombo Arena"), venue(3, "Kandy Arena")]);
   const limited = { ...added, allVenues: false, venueIds: [3] };
 
   it("owner_limitsANewManagerToOneVenue", async () => {
@@ -306,7 +462,7 @@ describe("SIG-06 choose which venues staff work at", () => {
     mockApi({
       "GET /v1/me": meAs("OWNER"),
       "GET /v1/staff": page([owner]),
-      "GET /v1/venues": venues,
+      "GET /v1/venues": twoVenues,
       "POST /v1/staff": async (request: Request) => {
         sent.push(await request.json());
         return created(limited);
@@ -315,9 +471,11 @@ describe("SIG-06 choose which venues staff work at", () => {
     renderApp("/staff");
     await screen.findByText("Demo Owner");
     await openAddForm();
-    fireEvent.click(screen.getByRole("checkbox", { name: "All venues" }));
-    fireEvent.click(await screen.findByRole("checkbox", { name: "Kandy Arena" }));
-    addStaff("077 000 1111", "Manager");
+    await answerPhone("077 000 1111");
+    await pickRole("Manager");
+    fireEvent.click(await within(addWindow()).findByRole("checkbox", { name: /Kandy Arena/ }));
+    fireEvent.click(within(addWindow()).getByRole("button", { name: "Next" }));
+    fireEvent.click(await within(addWindow()).findByRole("button", { name: "Add staff" }));
     await waitFor(() =>
       expect(sent).toEqual([
         { phone: "077 000 1111", role: "MANAGER", allVenues: false, venueIds: [3] },
@@ -325,30 +483,53 @@ describe("SIG-06 choose which venues staff work at", () => {
     );
   });
 
+  it("allVenues_answersTheQuestionInOnePress", async () => {
+    signInForTesting(OWNER_PHONE);
+    mockApi({
+      "GET /v1/me": meAs("OWNER"),
+      "GET /v1/staff": page([owner]),
+      "GET /v1/venues": twoVenues,
+    });
+    renderApp("/staff");
+    await screen.findByText("Demo Owner");
+    await openAddForm();
+    await answerPhone("077 000 1111");
+    await pickRole("Front Desk");
+    fireEvent.click(await within(addWindow()).findByRole("button", { name: /All venues/ }));
+    expect(await within(addWindow()).findByRole("heading", { name: "Add them?" })).toBeVisible();
+  });
+
   it("owner_isToldToPickAVenue", async () => {
     signInForTesting(OWNER_PHONE);
     const fetch = mockApi({
       "GET /v1/me": meAs("OWNER"),
       "GET /v1/staff": page([owner]),
-      "GET /v1/venues": venues,
+      "GET /v1/venues": twoVenues,
     });
     renderApp("/staff");
     await screen.findByText("Demo Owner");
     await openAddForm();
-    fireEvent.click(screen.getByRole("checkbox", { name: "All venues" }));
-    addStaff("077 000 1111", "Manager");
+    await answerPhone("077 000 1111");
+    await pickRole("Manager");
+    await within(addWindow()).findByRole("heading", { name: "Where do they work?" });
+    fireEvent.click(within(addWindow()).getByRole("button", { name: "Next" }));
     expect(await screen.findByText("Pick at least one venue")).toBeInTheDocument();
-    const methods = fetch.mock.calls.map(([request]) => (request as Request).method);
-    expect(methods).not.toContain("POST");
+    expect(methodsCalled(fetch)).not.toContain("POST");
   });
 
   it("owner_addingAnOwnerHasNoVenueChoice", async () => {
     signInForTesting(OWNER_PHONE);
-    mockApi({ "GET /v1/me": meAs("OWNER"), "GET /v1/staff": page([]), "GET /v1/venues": venues });
+    mockApi({
+      "GET /v1/me": meAs("OWNER"),
+      "GET /v1/staff": page([]),
+      "GET /v1/venues": twoVenues,
+    });
     renderApp("/staff");
     await openAddForm();
-    fireEvent.click(screen.getByRole("radio", { name: "Owner" }));
-    expect(screen.queryByRole("checkbox", { name: "All venues" })).not.toBeInTheDocument();
+    await answerPhone("077 000 1111");
+    await pickRole("Owner");
+    expect(await within(addWindow()).findByRole("heading", { name: "Add them?" })).toBeVisible();
+    expect(within(addWindow()).queryByRole("checkbox")).not.toBeInTheDocument();
   });
 
   it("list_showsWhereEachPersonWorks", async () => {
@@ -356,12 +537,28 @@ describe("SIG-06 choose which venues staff work at", () => {
     mockApi({
       "GET /v1/me": meAs("MANAGER"),
       "GET /v1/staff": page([owner, limited]),
-      "GET /v1/venues": venues,
+      "GET /v1/venues": twoVenues,
     });
     renderApp("/staff");
-    expect(await screen.findByText("Kandy Arena")).toBeInTheDocument();
-    expect(screen.getByText("All venues")).toBeInTheDocument();
+    const cards = await screen.findByRole("list", { name: "Staff" });
+    expect(await within(cards).findByText("Kandy Arena")).toBeInTheDocument();
+    expect(within(cards).getByText("All venues")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Change venues/ })).not.toBeInTheDocument();
+  });
+
+  it("venuePills_showOnlyThePeopleWhoWorkThere", async () => {
+    signInForTesting(OWNER_PHONE);
+    mockApi({
+      "GET /v1/me": meAs("OWNER"),
+      "GET /v1/staff": page([owner, limited]),
+      "GET /v1/venues": twoVenues,
+    });
+    renderApp("/staff");
+    const cards = await screen.findByRole("list", { name: "Staff" });
+    expect(await within(cards).findByText("077 000 1111")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("radio", { name: "Colombo Arena" }));
+    await waitFor(() => expect(within(cards).queryByText("077 000 1111")).toBeNull());
+    expect(within(cards).getByText("Demo Owner")).toBeInTheDocument();
   });
 
   it("owner_changesSomeonesVenues", async () => {
@@ -370,25 +567,64 @@ describe("SIG-06 choose which venues staff work at", () => {
     let person: object = added;
     mockApi({
       "GET /v1/me": meAs("OWNER"),
-      "GET /v1/staff": () =>
-        Response.json({ status: 200, message: "success", data: page([owner, person]) }),
-      "GET /v1/venues": venues,
+      "GET /v1/staff": () => ok(page([owner, person])),
+      "GET /v1/venues": twoVenues,
       "PATCH /v1/staff/9": async (request: Request) => {
         sent.push(await request.json());
         person = limited;
-        return Response.json({ status: 200, message: "success", data: person });
+        return ok(person);
       },
     });
     renderApp("/staff");
-    const change = await screen.findByRole("button", { name: "Change venues for +94770001111" });
+    const change = await screen.findByRole("button", { name: "Change venues for 077 000 1111" });
     expect(screen.queryByRole("button", { name: "Change venues for Demo Owner" })).toBeNull();
     fireEvent.click(change);
-    const picker = await screen.findByRole("dialog", { name: "Change venues for +94770001111" });
-    fireEvent.click(within(picker).getByRole("checkbox", { name: "All venues" }));
-    fireEvent.click(await within(picker).findByRole("checkbox", { name: "Kandy Arena" }));
+    const picker = await screen.findByRole("dialog", { name: "Change venues for 077 000 1111" });
+    fireEvent.click(await within(picker).findByRole("checkbox", { name: /Kandy Arena/ }));
     fireEvent.click(within(picker).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(sent).toEqual([{ allVenues: false, venueIds: [3] }]));
-    const card = screen.getByText("+94770001111").closest("li")!;
+    const card = screen.getByText("077 000 1111").closest("li")!;
     expect(await within(card).findByText("Kandy Arena")).toBeInTheDocument();
+  });
+});
+
+describe("Staff page filters", () => {
+  it("aRoleTile_showsOnlyThatRole_andPressingAgainShowsEveryone", async () => {
+    signInForTesting(OWNER_PHONE);
+    mockApi({
+      "GET /v1/me": meAs("OWNER"),
+      "GET /v1/staff": page([owner, added]),
+      "GET /v1/venues": oneVenue,
+    });
+    renderApp("/staff");
+    const cards = await screen.findByRole("list", { name: "Staff" });
+    await within(cards).findByText("Demo Owner");
+    const managers = within(screen.getByRole("list", { name: "Staff by role" })).getByRole(
+      "button",
+      { name: "Managers" },
+    );
+    fireEvent.click(managers);
+    await waitFor(() => expect(within(cards).queryByText("Demo Owner")).toBeNull());
+    expect(screen.getByText("1 of 2 people")).toBeInTheDocument();
+    fireEvent.click(managers);
+    expect(await within(cards).findByText("Demo Owner")).toBeInTheDocument();
+  });
+
+  it("nothingMatching_offersToShowEveryone", async () => {
+    signInForTesting(OWNER_PHONE);
+    mockApi({
+      "GET /v1/me": meAs("OWNER"),
+      "GET /v1/staff": page([owner, added]),
+      "GET /v1/venues": oneVenue,
+    });
+    renderApp("/staff");
+    await screen.findByText("Demo Owner");
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search" }), {
+      target: { value: "nobody" },
+    });
+    expect(await screen.findByText("No one matches.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show everyone" }));
+    expect(await screen.findByText("Demo Owner")).toBeInTheDocument();
+    expect(screen.getByRole("searchbox", { name: "Search" })).toHaveValue("");
   });
 });
