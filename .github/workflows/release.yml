@@ -86,6 +86,9 @@ jobs:
           scp compose.prod.yaml "$SERVER:/opt/turftap/compose.yaml"
           scp infra/deploy/release.sh "$SERVER:/opt/turftap/release.sh"
           scp infra/postgres/init.prod.sql "$SERVER:/opt/turftap/init.sql"
+          # Emptied, not replaced: n8n's container keeps the folder it started with.
+          ssh "$SERVER" 'mkdir -p /opt/turftap/n8n && find /opt/turftap/n8n -mindepth 1 -delete'
+          tar -c n8n/setup.sh n8n/schema.sql n8n/fake-meta.sql n8n/workflows | ssh "$SERVER" tar -x -C /opt/turftap
       - name: Release
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}

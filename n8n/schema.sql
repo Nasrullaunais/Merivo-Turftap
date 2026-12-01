@@ -1,5 +1,5 @@
 -- Tables the Assistant keeps in n8n's own database; n8n never touches the app database (ADR 0006).
--- Applied by `bun run assistant:setup` locally, and by hand on the server.
+-- Applied by n8n/setup.sh: `bun run assistant:setup` locally, and every release on the demo server.
 
 -- T35's name step, replaced by the agent asking in its reply (D-44).
 DROP TABLE IF EXISTS assistant_name_asks;

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Releases one version on the server: back up, migrate, start, check, or go back.
+# Releases one version on the server: back up, migrate, start, check, or go back, then load the Assistant.
 # Usage, from /opt/turftap: ./release.sh v1.2.3
 set -euo pipefail
 
@@ -19,7 +19,7 @@ if grep -qx 'SITE_MODE=demo' .env && ! grep -qE '^DEMO_KEY=[0-9a-f]{32,}$' .env;
 fi
 
 step "Pulling $version"
-compose pull api migrate web
+compose pull api migrate web n8n
 
 step "Starting the database"
 compose up -d --wait postgres
@@ -38,6 +38,9 @@ step "Starting $version"
 if compose up -d --wait --wait-timeout "$WAIT_SECONDS" api web; then
   echo "$version" > .version
   docker image prune -f > /dev/null
+  step "Loading the Assistant"
+  compose up -d --wait --wait-timeout "$WAIT_SECONDS" n8n
+  TURFTAP_VERSION="$version" n8n/setup.sh
   step "$version is live"
   exit 0
 fi

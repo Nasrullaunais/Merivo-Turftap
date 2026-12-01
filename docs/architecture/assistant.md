@@ -170,3 +170,12 @@ bun run emulator          # WhatsApp-style chat on http://localhost:5175
 The **chat emulator** ([`tools/chat-emulator`](../../tools/chat-emulator), adapted from GenexoAI's) sends each message the way Meta does, signed with the app secret from `.env`, to the business number picked in its settings (tap the business's name, as for contact info in WhatsApp), and shows the answers from pretend Meta's inbox, with their reply buttons and lists. Tapping one sends the tap the way Meta does. The paperclip sends a file and the camera a photo, with the typed text as the caption. It copies WhatsApp's look, light or dark like the computer. It's a testing tool, so the portal and console rules don't apply to it. Opened with `?business=<Meta id>&phone=<customer phone>&name=<business>`, as `bun run demo` does, it starts with those settings and looks like the customer's chat with that business.
 
 n8n runs in Docker and reaches the API on your computer at `host.docker.internal`. If your computer runs the `ufw` firewall, let Docker's networks through to the API once: `sudo ufw allow in from 172.16.0.0/12 to any port 3000 proto tcp`.
+
+## On the demo server
+
+The dev and demo server runs the Assistant the same way, with pretend Meta, so venue owners can try it on their phones ([deployment.md](deployment.md#demo)):
+
+- n8n runs from `compose.prod.yaml` with the same settings as locally, except `TURFTAP_API_URL` is `http://api:3000`. Its app secret and verify token are made up for that server, never Meta's real ones.
+- Each release runs `n8n/setup.sh`, the same script as `bun run assistant:setup`, after the API is up.
+- Caddy serves the built emulator at `chat.<domain>`, behind the demo key like the other addresses. Only `/webhook/whatsapp`, `/webhook/fake-meta/inbox` and `/webhook/fake-meta/media` go through to n8n.
+- The emulator reads the app secret from `/emulator-settings.json` when it starts: Vite serves it from `.env` locally, and Caddy from the server's `.env`. Anyone with the demo link can sign messages, which only reach pretend Meta's chats.

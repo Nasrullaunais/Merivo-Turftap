@@ -2,19 +2,23 @@
 
 ## v1 setup
 
-One VPS (a rented server, OVH, Ubuntu 26.04) running Docker Compose from [`compose.prod.yaml`](../../compose.prod.yaml), copied to the server as `/opt/turftap/compose.yaml`:
+Two servers, each running Docker Compose from [`compose.prod.yaml`](../../compose.prod.yaml), copied to the server as `/opt/turftap/compose.yaml`:
+
+- **The dev and demo server** (now): a rented VPS (OVH, Ubuntu 26.04) at `turftap.online`, in `demo` mode for good, with test sign-in, demo data and the Assistant talking to pretend Meta. It's where every tag is tried and where venue owners see TurfTap.
+- **The live server** (at go-live): a second server, set up the same way, in `live` mode with the real adapters. Test data and fake sign-in never sit next to real data, and the demo keeps running after go-live (see [Going live](#going-live)).
 
 | Service | Notes |
 |---|---|
+
 | `web` | Caddy, the only thing open to the internet (ports 80/443). Its image also holds the built portal and console. HTTPS for `<domain>`, `console.<domain>`, `api.<domain>` and the wildcard `*.<domain>` for tenant portals. The wildcard certificate needs the DNS challenge, so the image is built with Caddy's Cloudflare plugin. On the portal and console addresses, `/v1` goes to the API, so the apps call it on their own address. |
 | `api` | One image of the backend. Also runs the pg-boss jobs. Not published on any port. |
 | `migrate` | The API image running `scripts/migrate.ts`. Started only by the release. |
 | `postgres` | Two databases: `turftap` (app) and `n8n`. Named volume. |
-| `n8n` | Not yet. Added when the Assistant goes live with the real WhatsApp connection (T40): its webhook goes behind Caddy, its editor behind basic auth, with the settings in [assistant.md](assistant.md#settings) and `n8n/schema.sql` applied to the `n8n` database. Pretend Meta is never loaded there. |
+| `n8n` | The Assistant, with pretend Meta in place of Meta ([assistant.md](assistant.md#on-the-demo-server)). In `demo` mode Caddy serves the chat emulator at `chat.<domain>` and passes only its three webhooks through to n8n. The editor is reached only by SSH tunnel. The release loads the Assistant's tables, credentials and workflows with `n8n/setup.sh`. The real WhatsApp connection replaces pretend Meta on the live server (T40). |
 
 Uploaded files are not on the server: they live in a Cloudflare R2 bucket ([ADR 0012](../adr/0012-files-in-cloudflare-r2.md)).
 
-- Only `web` publishes ports. Docker's published ports skip the `ufw` firewall, so nothing else may publish one.
+- Only `web` publishes ports to the internet. Docker's published ports skip the `ufw` firewall, so nothing else may publish one. The one exception is n8n's editor, published on `127.0.0.1:5678` only, which the internet can't reach: open it with `ssh -L 5678:localhost:5678 turftap` and http://localhost:5678.
 - Every volume is **named**, never anonymous, so recreating a container can't silently start an empty database.
 - `restart: unless-stopped` on every service, and logs are capped at 5 × 10 MB per service.
 - The production project is named `turftap-prod`, so it can never take over the local `turftap` containers.
@@ -25,7 +29,7 @@ Uploaded files are not on the server: they live in a Cloudflare R2 bucket ([ADR 
 `SITE_MODE` in the server's `.env` picks one of three Caddy setups in [`infra/web/`](../../infra/web/):
 
 - **`hidden`**: every address shows a "coming soon" page, and the API can't be reached from the internet. Releases still run in full, so the pipeline is tested on every tag. The API runs with `NODE_ENV=development` and the fake adapters, which is safe only because nobody outside can reach it.
-- **`demo`** (now): the real portal and console with the demo tenant and test sign-in, for showing TurfTap to venue owners on their own phones. Only people given the demo link get in: opening any address with `?demo=<DEMO_KEY>` sets a cookie for 30 days, and without it every address, `/v1` included, shows "coming soon". `api.<domain>` stays closed. Anyone with the link can sign in as anyone, so the database must hold demo data only (see [Demo](#demo)).
+- **`demo`** (now): the real portal and console with the demo tenant and test sign-in, plus the chat emulator at `chat.<domain>`, for showing TurfTap to venue owners on their own phones. Only people given the demo link get in: opening any address with `?demo=<DEMO_KEY>` sets a cookie for 30 days and drops the key from the address, keeping the rest of it. Without the cookie every address, `/v1` and the chat's webhooks included, shows "coming soon". `api.<domain>` stays closed. Anyone with the link can sign in as anyone, so the database must hold demo data only (see [Demo](#demo)).
 - **`live`**: the real apps on the real addresses. Needs `NODE_ENV=production`, so every fake must be replaced first (see [Going live](#going-live)).
 
 For the demo, `BASE_DOMAIN` is `turftap.online` (DNS on Cloudflare). `turftap.lk` is still the planned address for go-live. The portal reads the tenant from the first part of its address, so the same image works on any domain.
@@ -92,7 +96,7 @@ In v1 a Platform Admin creates tenants (`bun run tenant:create <slug> <name> <ow
 1. A pull request merges into `main` after CI passes (lint, type check, all tests).
 2. Tag the commit on `main` and push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
 3. [`release.yml`](../../.github/workflows/release.yml) checks that the tag is on `main`, runs the full check, builds the `api` and `web` images and pushes them to GHCR as `ghcr.io/nasrullaunais/turftap-<api|web>:<tag>`.
-4. It then connects to the server as the `deploy` user and runs [`infra/deploy/release.sh`](../../infra/deploy/release.sh): pull → start Postgres → back up (the last 10 backups stay in `/opt/turftap/backups`) → migrate → start the new version → wait up to 2 minutes for both services to be healthy (`/health/ready` for the API).
+4. It then copies the Assistant's files (`n8n/setup.sh`, the SQL files and the workflows) to `/opt/turftap/n8n`, connects to the server as the `deploy` user and runs [`infra/deploy/release.sh`](../../infra/deploy/release.sh): pull → start Postgres → back up (the last 10 backups stay in `/opt/turftap/backups`) → migrate → start the new version → wait up to 2 minutes for both services to be healthy (`/health/ready` for the API) → load the Assistant into n8n.
 5. If the new version isn't healthy, the script starts the previous one again and the run fails, so GitHub emails you. The migration stays: migrations only add, and removals take two releases (see [Database changes](#database-changes)).
 
 **Going back by hand:** in GitHub, open Actions → release → Run workflow, pick the older tag under "Use workflow from", and run it. It skips the build and releases that tag's images.
@@ -107,19 +111,22 @@ In v1 a Platform Admin creates tenants (`bun run tenant:create <slug> <name> <ow
 
 ### Demo
 
-1. Point the domain's DNS at the server as in [Going live](#going-live) steps 1 and 2.
+1. Point the domain's DNS at the server as in [Going live](#going-live) steps 2 and 3.
 2. In `/opt/turftap/.env`: `SITE_MODE=demo`, `BASE_DOMAIN`, `CLOUDFLARE_API_TOKEN`, `DEMO_KEY=$(openssl rand -hex 32)`, and `CONSOLE_URL`/`CORS_ORIGINS` set to `https://console.<domain>`. The release refuses to start demo mode without a `DEMO_KEY`.
-3. Run the release again for the current tag (Run workflow), then load the demo data: `TURFTAP_VERSION=$(cat .version) docker compose run --rm migrate bun scripts/seed.ts`.
-4. Share `https://demo.<domain>/?demo=<DEMO_KEY>` (portal) and `https://console.<domain>/?demo=<DEMO_KEY>` (console). To shut everyone out, change `DEMO_KEY` and recreate `web`.
-
-Before going live, the demo data comes out: start from an empty database.
+3. For the Assistant, also: `WHATSAPP_APP_SECRET=$(openssl rand -hex 32)` and `WHATSAPP_VERIFY_TOKEN=$(openssl rand -hex 32)`, made up here and never Meta's real ones, and `GEMINI_API_KEY`.
+4. Run the release again for the current tag (Run workflow), then load the demo data: `TURFTAP_VERSION=$(cat .version) docker compose run --rm migrate bun scripts/seed.ts`, and give the demo tenant a made-up WhatsApp number: the same command with `bun scripts/whatsapp-link.ts demo 100000000000001 +94770000500`.
+5. Share `https://demo.<domain>/?demo=<DEMO_KEY>` (portal), `https://console.<domain>/?demo=<DEMO_KEY>` (console) and `https://chat.<domain>/?demo=<DEMO_KEY>&business=100000000000001&phone=<customer phone>&name=Demo%20Sports` (the Assistant). Give each person their own customer phone: two people on the same one share a chat. To shut everyone out, change `DEMO_KEY` and recreate `web`.
 
 ### Going live
 
-1. Buy the domain and move its DNS to Cloudflare. Add `A` records for the domain and `*` pointing at the server, unproxied (grey cloud).
-2. Make a Cloudflare API token with **Zone > DNS > Edit** on that zone.
-3. In `/opt/turftap/.env`: `BASE_DOMAIN`, `CLOUDFLARE_API_TOKEN`, `CONSOLE_URL`, `CORS_ORIGINS`, the real adapters (Auth0, R2, WhatsApp, SMS, receipt reader), `NODE_ENV=production` and `SITE_MODE=live`.
-4. Run the release again for the current tag (Run workflow). Check `https://api.<domain>/health/ready`, the console, and one tenant's portal.
+Go-live is on a second server, starting from an empty database; the dev and demo server keeps running as it is.
+
+1. Rent the server and follow [Server setup](#server-setup-once-per-server) on it.
+2. Buy the domain and move its DNS to Cloudflare. Add `A` records for the domain and `*` pointing at the new server, unproxied (grey cloud).
+3. Make a Cloudflare API token with **Zone > DNS > Edit** on that zone.
+4. In the new server's `/opt/turftap/.env`: `BASE_DOMAIN`, `CLOUDFLARE_API_TOKEN`, `CONSOLE_URL`, `CORS_ORIGINS`, the real adapters (Auth0, R2, WhatsApp, SMS, receipt reader), `NODE_ENV=production` and `SITE_MODE=live`.
+5. Make the release workflow deploy to both servers, with the live one in its own GitHub environment. The live server's n8n needs the real WhatsApp connection in place of pretend Meta first (T40).
+6. Run the release for the current tag. Check `https://api.<domain>/health/ready`, the console, and one tenant's portal.
 
 ## Backups
 
