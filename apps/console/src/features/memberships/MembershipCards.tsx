@@ -144,7 +144,7 @@ function MembershipCard({ membership, today, venueName, index, ...on }: CardProp
             <button
               type="button"
               onClick={() => on.onOpen(membership)}
-              className={`cursor-pointer text-start ${CARD_LINK}`}
+              className={`max-w-full cursor-pointer truncate text-start ${CARD_LINK}`}
             >
               {membership.customerName}
             </button>

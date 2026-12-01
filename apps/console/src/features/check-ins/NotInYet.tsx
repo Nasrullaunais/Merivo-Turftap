@@ -159,7 +159,7 @@ function FaceCard({ face, today, timeZone, canCheckIn, canTakeCash, onOpen, ...o
           <button
             type="button"
             onClick={() => onOpen(face)}
-            className={`cursor-pointer text-start ${CARD_LINK}`}
+            className={`max-w-full cursor-pointer truncate text-start ${CARD_LINK}`}
           >
             {face.name}
           </button>

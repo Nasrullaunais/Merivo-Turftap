@@ -217,7 +217,7 @@ function PlanStep({ places, picked, onPick }: PlanStepProps) {
                   </span>
                   <span
                     aria-hidden
-                    className="grid size-6 shrink-0 scale-75 place-items-center rounded-full bg-[var(--tt-hue-membership)] text-white opacity-0 transition-[opacity,scale] duration-(--tt-dur-2) ease-(--tt-ease-pop) group-hover:scale-90 group-hover:opacity-40 group-aria-pressed:scale-100 group-aria-pressed:opacity-100"
+                    className="grid size-6 shrink-0 scale-75 place-items-center rounded-full bg-[var(--tt-hue-membership)] text-white opacity-0 transition-[opacity,scale] duration-(--tt-dur-2) ease-(--tt-ease-pop) group-aria-pressed:scale-100 group-aria-pressed:opacity-100"
                   >
                     <Check size={13} strokeWidth={3.5} />
                   </span>

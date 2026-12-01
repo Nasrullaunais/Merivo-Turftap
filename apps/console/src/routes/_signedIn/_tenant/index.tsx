@@ -97,7 +97,8 @@ function Today({ tenant, name }: { tenant: MyTenant; name: string }) {
   const timeZoneOf = (venueId: number) => venueOf.get(venueId)?.timeZone ?? "UTC";
   const shownIds = new Set(shown?.map((venue) => venue.id));
   const sellAt = places?.filter((place) => shownIds.has(place.venue.id));
-  const hasGym = shown?.some((venue) => venue.hasGym) ?? false;
+  const gymsShown = shown?.filter((venue) => venue.hasGym) ?? [];
+  const hasGym = gymsShown.length > 0;
 
   const openBooking = (booking: Booking, ready?: "cash") => {
     const resource = resources.get(booking.resourceId);
@@ -136,6 +137,7 @@ function Today({ tenant, name }: { tenant: MyTenant; name: string }) {
     <Shortcuts
       onWalkIn={canBook ? () => openWalkIn() : undefined}
       checkIn={canOpen(tenant, "/check-ins") && hasGym}
+      checkInAt={gymsShown.length === 1 ? gymsShown[0]!.id : undefined}
       onSell={
         can(tenant, "memberships:create") && sellAt?.length ? () => setSelling(true) : undefined
       }

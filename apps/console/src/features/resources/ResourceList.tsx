@@ -23,9 +23,11 @@ type Props = { venueId: number; canTurnOff: boolean; onAdd?: () => void };
 
 export function ResourceList({ venueId, canTurnOff, onAdd }: Props) {
   const { data: resources, isPending } = useResources(venueId);
+  // The same count as the venue header's tile: turned-off ones stay listed, greyed, but don't count.
+  const working = resources?.filter((resource) => resource.active).length;
 
   return (
-    <Section lively hue="place" icon={LayoutGrid} title={m.title} count={resources?.length}>
+    <Section lively hue="place" icon={LayoutGrid} title={m.title} count={working}>
       <div className="p-4">
         {isPending && <SkeletonCards label={m.loading} cards={2} min={CARD_MIN} />}
         {resources?.length === 0 && !onAdd && <EmptyLine>{m.none}</EmptyLine>}

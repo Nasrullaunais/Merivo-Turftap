@@ -31,6 +31,7 @@ import { countByType } from "../../components/resourceLook";
 import closedText from "../../i18n/en/closedDates";
 import resourceText from "../../i18n/en/resources";
 import m from "../../i18n/en/venues";
+import { rememberDeskVenue } from "../../lib/gym/deskVenue";
 import { useVenueToday } from "../../lib/time/useVenueToday";
 import { MiniWeek } from "./MiniWeek";
 import { OpenPill } from "./OpenPill";
@@ -172,7 +173,7 @@ function WorkLink({
     );
   if (!venue.hasGym) return null;
   return (
-    <Link to="/check-ins" className={look}>
+    <Link to="/check-ins" onClick={() => rememberDeskVenue(venue.id)} className={look}>
       <DoorOpen aria-hidden size={16} />
       {m.openCheckIns}
     </Link>

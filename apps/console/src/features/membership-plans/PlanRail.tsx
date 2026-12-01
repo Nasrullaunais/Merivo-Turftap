@@ -191,7 +191,7 @@ function PlanCard({ plan, active, onSell, canTurnOff }: CardProps) {
             <button
               type="button"
               onClick={() => onSell(plan)}
-              className={`cursor-pointer text-start ${CARD_LINK}`}
+              className={`max-w-full cursor-pointer truncate text-start ${CARD_LINK}`}
             >
               <span className="sr-only">{m.sellPrefix}</span> {plan.name}
             </button>

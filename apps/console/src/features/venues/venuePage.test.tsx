@@ -145,6 +145,30 @@ describe("VEN-01 to VEN-04 a venue's page leads to what it still needs", () => {
     expect(tile(/^Resources/)).not.toHaveAccessibleName(/Set up$/);
   });
 
+  it("venuePage_aGymsOpenCheckIns_opensTheDeskAtThatGym", async () => {
+    const otherGym = { ...arena, id: 5, name: "Kandy Fitness", hasGym: true, payAtVenue: true };
+    const cityGym = { ...arena, hasGym: true, payAtVenue: true };
+    signInForTesting(PHONE);
+    mockApi({
+      "GET /v1/me": meAs("MANAGER"),
+      "GET /v1/venues": page([otherGym, cityGym]),
+      "GET /v1/venues/3": cityGym,
+      "GET /v1/resources": page([]),
+      "GET /v1/photos": page([]),
+      "GET /v1/closed-dates": page([]),
+      "GET /v1/check-ins": page([]),
+      "GET /v1/memberships": page([]),
+      "GET /v1/membership-plans": page([]),
+    });
+    localStorage.setItem("tt.checkInVenue", String(otherGym.id));
+    renderApp("/venues/3");
+
+    fireEvent.click(await screen.findByRole("link", { name: "Open check-ins" }));
+
+    const desk = await screen.findByRole("radiogroup", { name: "Venue" });
+    expect(within(desk).getByRole("radio", { name: "City Arena" })).toBeChecked();
+  });
+
   it("venuePage_aGymWithResources_isReadyForBookings", async () => {
     venueAs("MANAGER", { ...arena, hasGym: true, payAtVenue: true }, [court]);
     renderApp("/venues/3");
