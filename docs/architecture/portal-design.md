@@ -60,13 +60,13 @@ Sports things drawn in SVG with light from the top left: football, cricket ball,
 
 ## 4. Status pages (`components/StatusPage.tsx`)
 
-One layout for every "can't open" case: a badge with the icon in the tone's colour, rings spreading out once from it, a title, one sentence, the address the customer opened, and "Bookings by TurfTap" at the bottom.
+One layout for every "can't open" case. It has no top bar, so it is a full cobalt scene of its own: the floodlit stadium toned in, film grain, and two relics left lying about (one near and sharp, one far and blurred). In the middle a white badge with the icon in the tone's colour, lit from behind in that tone, drops in with a small spin and sends two rings out once; then the title in upper-case scoreboard letters slides up, one sentence, the address the customer opened as a glass pill (`tt-address`), and "Bookings by TurfTap" at the bottom. Its utilities (`tt-status-mark`, `tt-status-wave`, `tt-address`) live in `styles/mine.css`, beside the light-page status badge (`tt-status-badge`, `tt-status-ring`, `tt-status-glow`) that other pages use.
 
-| Case | API reply | Tone | Icon | Action |
-|---|---|---|---|---|
-| Venue not found (`POR-01`) | 404 `tt_plt_001` | off (grey) | `MapPinOff` | none |
-| Not available (`PLA-03`) | 403 `tt_plt_010` | watch (amber): it may come back | `CalendarOff` | none |
-| Couldn't connect | anything else | bad (red) | `WifiOff` | Try again |
+| Case | API reply | Tone | Icon | Relics | Action |
+|---|---|---|---|---|---|
+| Venue not found (`POR-01`) | 404 `tt_plt_001` | off (grey) | `MapPinOff` | cone, football | none |
+| Not available (`PLA-03`) | 403 `tt_plt_010` | watch (amber): it may come back | `CalendarOff` | stopwatch, cone | none |
+| Couldn't connect | anything else | bad (red) | `WifiOff` | football, stopwatch | volt **Try again** |
 
 ## 5. The home page (`/`)
 
@@ -143,18 +143,22 @@ After **Book** the customer goes **confirm → transfer → send the receipt**, 
 
 | Page | Address | What it shows |
 |---|---|---|
-| My bookings | `/me?show=upcoming\|past\|memberships` | A switch, then one list. Signing in comes first. |
+| My bookings | `/me?show=upcoming\|past\|memberships` | A cobalt band with a hello and the switch, then one list on the sheet. Signing in comes first. |
 
-- **Switch**: **Upcoming**, **Past** and **Memberships**, each as wide as its label, with a white pill that slides to the chosen one. Upcoming and Memberships carry a teal count (live bookings, active memberships). Memberships shows only when a venue has a gym or the customer has one. The choice is in the address, so Back keeps it.
-- **Booking card**: the calendar leaf, the resource's icon and name, the venue, "6:00 PM – 8:00 PM · 2 hours" and the state pill (beside the name from 640px, under the time on phones). The top part opens the booking's page. Under a dashed line, what the customer can do now:
-  - Waiting for payment: the time left to pay (amber, red in the last 5 minutes), **Cancel** and a purple **Send receipt**, which opens the booking's page (§8).
-  - Waiting for receipt check: a blue "The venue is checking your receipt" and **Call** with the venue's phone.
-  - Confirmed: green "Paid" or purple "LKR 4,500 to pay at the venue", then "Free to cancel until 6:00 PM, Sun 29 Nov" and **Cancel**. After the Cancellation Cut-off the line says why it can't be cancelled here and **Call** replaces Cancel (`BKG-06`).
-  - Started, cancelled, expired and past bookings have no footer.
-- **Cancel**: a red question folds open inside the card: "Cancel this booking?", that the time goes back for others, what was paid ("Any refund is arranged with the venue"), **Keep it** (focused) and **Yes, cancel**. When it lands, the card glides down to **Cancelled or expired**, a quiet group at the end of Upcoming. If the server refuses, its message shows as a toast and the list reloads.
-- **Past** loads 20 at a time, latest first, with **Show older bookings**.
-- **Membership card**: the plan on a membership tile, the venue, "Thu 26 Nov → Fri 25 Dec" and the state pill; an active one has the days-used bar and "29 days left" (amber from 3 days left, as in the console). The top part opens the membership's page (§10). Under a dashed line: waiting for payment has the time left, **Cancel** (the same red question, "Cancel this membership?") and **Send receipt**; waiting for receipt check says so; active has "Renew now and the next one starts Sat 26 Dec." and an orange **Renew**, or "Next one starts …" once renewed, or "Renew it at the desk" at a Pay at Venue venue (`MEM-04`).
-- Empty lists show one panel with an icon; Upcoming offers **See venues**.
+- **Band** (`MineBand.tsx`): the floodlights toned in, "MY BOOKINGS", and one line built from the data: "Hi Amaya." then "A booking is waiting for your payment.", "Your next booking is tomorrow at 9:00 AM." (today / tomorrow / on Thu 3 Dec) or "Ready when you are." The relics are the sports this customer books (and the kettlebell with a membership), else everything the business offers; they fly in once the lists are known and never swap afterwards. On phones they sit beside the title, never over the line under it.
+- **Switch**: **Upcoming**, **Past** and **Memberships** on a dark glass track on the band. A volt pill springs (a slight overshoot) to the chosen one, whose words turn cobalt. Upcoming and Memberships carry a count (live bookings, active memberships): cobalt with volt figures on the chosen tab, white on the others. Memberships shows only when a venue has a gym or the customer has one. The choice is in the address, so Back keeps it; the new list slides in from the side of the tab picked.
+- **Order**: the booking to look at now comes first and largest: one waiting for payment, else the soonest still to come. The rest follow by time, two across from 768px, then **Cancelled or expired**, a quiet group at the end of Upcoming.
+- **Lead ticket** (cobalt): the resource's own photo, else a stock photo of the sport toned in, under a cobalt shade and blooming to colour on hover, the sport's relic hanging over the top right corner and turning when the ticket is hovered, a glass calendar leaf, the resource's name in scoreboard letters, the venue, the times big ("7:00 PM → 9:00 PM", the arrow in volt), the state pill and the length. From 768px it is one wide ticket with a stub on the right, torn by a dashed line with a notch bitten out of each edge; on phones the stub is underneath. Its action, when there is one to do, is **the page's only volt button** and lands last.
+- **Ticket** (white): a solid cobalt calendar leaf (day big in scoreboard letters, the month in volt), the resource's icon and name, the venue, the times in cobalt scoreboard numerals, the state pill and the length. Started, cancelled and expired ones have a quiet pale leaf and fade. The top part opens the booking's page, lifts on hover and fills its arrow with sky. Under the tear, what the customer can do now:
+  - Waiting for payment: the time left to pay (amber, red in the last 5 minutes), **Cancel** and **Send receipt** (volt on the lead ticket, sky elsewhere), which opens the booking's page (§8).
+  - Waiting for receipt check: "The venue is checking your receipt" in teal and **Call** with the venue's phone.
+  - Confirmed: green "Paid" or "LKR 4,500 to pay at the venue", then "Free to cancel until 6:00 PM, Sun 29 Nov" and **Cancel**. After the Cancellation Cut-off the line says why it can't be cancelled here and **Call** replaces Cancel (`BKG-06`).
+  - Started, cancelled, expired and past bookings have no stub.
+- **Cancel**: a red question folds open inside the ticket (in the stub on a wide lead ticket, so the ticket's face doesn't move): a red tile, "Cancel this booking?" in scoreboard letters, that the time goes back for others, what was paid ("Any refund is arranged with the venue"), **Keep it** (focused) and **Yes, cancel**. When it lands, the ticket glides down to **Cancelled or expired** and the next booking becomes the lead. If the server refuses, its message shows as a toast and the list reloads.
+- **Past** loads 20 at a time, latest first, with **Show older bookings**; nothing played yet shows a quiet white panel.
+- **Membership pass** (cobalt while it is live, white and faded once it has ended): the gym photo toned in, a kettlebell on the first pass's corner, the plan in scoreboard letters, the venue; an active one has "29 days left" big and a volt days-used bar (both amber from 3 days left, as in the console); then the state pill and "Thu 26 Nov → Fri 25 Dec". The top part opens the membership's page (§10). Under the tear: waiting for payment has the time left, **Cancel** (the same red question, "Cancel this membership?") and **Send receipt**; waiting for receipt check says so; active has "Renew now and the next one starts Sat 26 Dec." and **Renew**, or "Next one starts …" once renewed, or "Renew it at the desk" at a Pay at Venue venue (`MEM-04`). One action on the list is volt: paying for a membership first, else renewing one; the others are glass.
+- **Empty Upcoming or Memberships**: an invitation, a small cobalt scene inside the sheet with a toned photo, two floating relics, "NOTHING BOOKED YET" (or "NO MEMBERSHIPS") and one volt button: **Find a time** (the sports on the home page) or **Find a gym** (the venues with a gym).
+- **Loading**: a cobalt block shaped like the lead ticket or pass, then two white tickets.
 
 ## 10. Buying and renewing a membership (T32)
 

@@ -13,6 +13,7 @@ export const Route = createFileRoute("/me")({
   beforeLoad: ({ location }) => {
     if (!isSignedIn()) throw redirect({ to: "/sign-in", search: { back: location.href } });
   },
+  staticData: { fullBleed: true },
   component: MePage,
 });
 
