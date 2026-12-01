@@ -8,7 +8,7 @@ import { OFFER_ICONS, bySport } from "../../components/sportLook";
 import resourcesText from "../../i18n/en/resources";
 import m from "../../i18n/en/sports";
 import { FreeTodayPill } from "../../components/FreeTodayPill";
-import { useLowestPrice } from "./useLowestPrice";
+import { useLowestPrice } from "../../components/useLowestPrice";
 
 const CARDS_START_MS = 220;
 

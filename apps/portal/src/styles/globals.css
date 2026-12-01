@@ -1,7 +1,61 @@
 @import "@turftap/ui/theme.css";
+@import "@fontsource-variable/archivo/wdth";
+@import "@fontsource-variable/big-shoulders-display";
+/* Each area's own utilities, kept apart so areas can be restyled independently. */
+@import "./browse.css";
+@import "./slots.css";
+@import "./pay.css";
+@import "./mine.css";
 
-/* Portal-only looks on top of the shared tokens (docs/architecture/portal-design.md). */
+/* The portal's own colours: cobalt leads, sky acts, volt calls (docs/architecture/portal-design.md §1). */
+:root,
+[data-theme="light"] {
+  --tt-cobalt: #0a2470;
+  --tt-cobalt-deep: #061545;
+  --tt-sky: #2f7bff;
+  --tt-volt: #e3ff3c;
+  --tt-ink: #0b1b45;
+
+  --accent: #1f66f2;
+  --accent-foreground: #fff;
+  --accent-hover: #1755d1;
+  --foreground: var(--tt-ink);
+  --background: #f2f5fc;
+  --muted: #56618a;
+  --default: #e6ecf8;
+  --surface-secondary: #eaf0fb;
+  --surface-tertiary: #e2e9f7;
+  --border: #dce3f3;
+  --separator: #e2e8f5;
+  --focus: var(--accent);
+
+  --tt-canvas: #f2f5fc;
+  --tt-panel: #fff;
+  --tt-field: #e9eef9;
+  --tt-hover: #e4eaf8;
+  --tt-line: rgb(10 36 112 / 0.1);
+  --tt-line-strong: rgb(10 36 112 / 0.18);
+  --tt-shadow-card: 0 1px 2px rgb(10 36 112 / 0.06), 0 10px 28px -12px rgb(10 36 112 / 0.2);
+  --tt-shadow-raised:
+    0 6px 14px -4px rgb(10 36 112 / 0.14), 0 28px 56px -18px rgb(10 36 112 / 0.38);
+
+  /* Customers see three colours: sports and bookings in sky, the gym and money in cobalt. */
+  --tt-hue-place: var(--accent);
+  --tt-hue-membership: var(--tt-cobalt);
+  --tt-hue-money: var(--tt-cobalt);
+  /* "Being checked" can't be blue here: blue is the colour you press. */
+  --tt-tone-busy: oklch(0.55 0.1 200);
+}
+
 @theme {
+  --font-sans: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Big Shoulders Display Variable", "Archivo Variable", ui-sans-serif, sans-serif;
+  --color-cobalt: var(--tt-cobalt);
+  --color-cobalt-deep: var(--tt-cobalt-deep);
+  --color-sky: var(--tt-sky);
+  --color-volt: var(--tt-volt);
+  --color-ink: var(--tt-ink);
+
   --animate-tt-drop: tt-drop var(--tt-dur-3) var(--tt-ease) both;
 
   @keyframes tt-drop {
@@ -24,7 +78,7 @@
 
 /* Room the phone's bottom nav takes (POR-05); bars pinned to the bottom sit above it. */
 :root {
-  --tt-nav-space: calc(4rem + env(safe-area-inset-bottom));
+  --tt-nav-space: calc(4.75rem + env(safe-area-inset-bottom));
   @media (width >= 40rem) {
     --tt-nav-space: 0px;
   }
@@ -289,5 +343,328 @@
   100% {
     opacity: 0;
     transform: scale(1.7);
+  }
+}
+
+/* ---------- The portal's look (portal-design.md) ---------- */
+
+body {
+  font-family: var(--font-sans);
+  color: var(--foreground);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Scoreboard lettering for headings, times and prices. */
+@utility tt-display {
+  font-family: var(--font-display);
+  font-weight: 850;
+  line-height: 0.88;
+  letter-spacing: 0.004em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The one thing to press on a screen: volt, with cobalt letters and a glow. */
+@utility tt-volt-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  min-height: 3.25rem;
+  padding-inline: 1.5rem;
+  border-radius: 9999px;
+  font-weight: 700;
+  font-stretch: 110%;
+  color: var(--tt-cobalt);
+  background: var(--tt-volt);
+  box-shadow:
+    inset 0 -3px 0 rgb(10 36 112 / 0.14),
+    0 10px 30px -8px color-mix(in oklab, var(--tt-volt) 70%, transparent);
+  transition:
+    translate var(--tt-dur-2) var(--tt-ease),
+    scale var(--tt-dur-1) var(--tt-ease),
+    box-shadow var(--tt-dur-2) var(--tt-ease),
+    background-color var(--tt-dur-2) var(--tt-ease);
+  & svg {
+    transition: translate var(--tt-dur-2) var(--tt-ease);
+  }
+  &:hover {
+    translate: 0 -2px;
+    background: color-mix(in oklab, var(--tt-volt) 88%, white);
+    box-shadow:
+      inset 0 -3px 0 rgb(10 36 112 / 0.14),
+      0 16px 40px -8px color-mix(in oklab, var(--tt-volt) 85%, transparent);
+  }
+  &:hover svg {
+    translate: 3px 0;
+  }
+  &:active {
+    scale: 0.97;
+    translate: 0;
+  }
+  &:focus-visible {
+    outline: 3px solid white;
+    outline-offset: 3px;
+  }
+  &:disabled,
+  &[aria-disabled="true"] {
+    opacity: 0.55;
+    pointer-events: none;
+  }
+}
+
+/* A quiet partner to the volt button, on cobalt. */
+@utility tt-ghost-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 3.25rem;
+  padding-inline: 1.375rem;
+  border-radius: 9999px;
+  font-weight: 600;
+  color: white;
+  background: rgb(255 255 255 / 0.1);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.28);
+  backdrop-filter: blur(10px);
+  transition:
+    background-color var(--tt-dur-2) var(--tt-ease),
+    scale var(--tt-dur-1) var(--tt-ease);
+  &:hover {
+    background: rgb(255 255 255 / 0.2);
+  }
+  &:active {
+    scale: 0.97;
+  }
+  &:focus-visible {
+    outline: 3px solid var(--tt-volt);
+    outline-offset: 3px;
+  }
+}
+
+/* A cobalt band with a stock or venue photo toned into it (photos: components/photos.ts). */
+@utility tt-band {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: white;
+  background: var(--tt-cobalt);
+}
+@utility tt-band-photo {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: grayscale(1) contrast(1.25);
+  mix-blend-mode: luminosity;
+  opacity: 0.62;
+}
+/* A venue's own photo keeps its colours: customers want to see the real place. */
+@utility tt-band-photo-true {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+@utility tt-band-shade {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      70% 60% at 85% 10%,
+      color-mix(in oklab, var(--tt-sky) 45%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      40% 35% at 8% 12%,
+      color-mix(in oklab, var(--tt-volt) 16%, transparent),
+      transparent 70%
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--tt-cobalt-deep) 55%, transparent) 0%,
+      color-mix(in oklab, var(--tt-cobalt) 25%, transparent) 40%,
+      var(--tt-cobalt-deep) 100%
+    );
+}
+
+/* Film grain over cobalt, so big flat colour feels printed rather than flat. */
+@utility tt-grain {
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0.09;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+}
+
+/* The page under a band: a light sheet that rises over the band's bottom edge. */
+@utility tt-sheet {
+  position: relative;
+  z-index: 1;
+  margin-top: -2rem;
+  border-radius: 2rem 2rem 0 0;
+  background: var(--tt-canvas);
+}
+
+/* ----- Relics: sports things floating over bands (components/RelicField.tsx) ----- */
+
+@utility tt-relic {
+  position: absolute;
+  pointer-events: none;
+  translate: -50% -50%;
+  animation: tt-relic-in 1100ms var(--tt-ease) both;
+  animation-delay: var(--tt-relic-delay, 0ms);
+  filter: drop-shadow(0 18px 22px rgb(3 10 40 / 0.45)) blur(var(--tt-relic-blur, 0));
+}
+@utility tt-relic-float {
+  display: block;
+  animation: tt-float var(--tt-float-for, 7s) ease-in-out var(--tt-float-delay, 0s) infinite
+    alternate;
+}
+@utility tt-relic-drift {
+  display: block;
+}
+@supports (animation-timeline: scroll()) {
+  .tt-relic-drift {
+    animation: tt-drift linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 100vh;
+  }
+}
+@keyframes tt-relic-in {
+  from {
+    opacity: 0;
+    transform: translate(var(--tt-relic-from-x, 0), var(--tt-relic-from-y, 60px))
+      rotate(var(--tt-relic-spin, -90deg)) scale(0.4);
+  }
+}
+@keyframes tt-float {
+  from {
+    transform: translateY(0) rotate(var(--tt-tilt, 0deg));
+  }
+  to {
+    transform: translateY(var(--tt-float-by, -14px)) rotate(calc(var(--tt-tilt, 0deg) + 8deg));
+  }
+}
+@keyframes tt-drift {
+  to {
+    transform: translateY(calc(var(--tt-depth, 1) * -90px));
+  }
+}
+
+/* ----- The first load: one orchestrated entrance ----- */
+
+/* A headline line slides up from behind its own edge. */
+@utility tt-line {
+  display: block;
+  overflow: clip;
+  overflow-clip-margin: 0.12em;
+  padding-bottom: 0.04em;
+  & > span {
+    display: block;
+    animation: tt-line-up 800ms var(--tt-ease) both;
+    animation-delay: var(--tt-line-delay, 0ms);
+  }
+}
+@keyframes tt-line-up {
+  from {
+    transform: translateY(108%);
+  }
+}
+@utility tt-photo-settle {
+  animation: tt-photo-settle 1600ms var(--tt-ease) both;
+}
+@keyframes tt-photo-settle {
+  from {
+    opacity: 0;
+    transform: scale(1.14);
+  }
+}
+@utility tt-arrive {
+  animation: tt-arrive 700ms var(--tt-ease) both;
+  animation-delay: var(--tt-arrive-delay, 0ms);
+}
+@keyframes tt-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+/* The volt button lands last and pulses once, so the eye ends on it. */
+@utility tt-volt-arrive {
+  animation:
+    tt-volt-pop 600ms var(--tt-ease-pop) both,
+    tt-volt-ring 1400ms var(--tt-ease) both;
+  animation-delay: var(--tt-arrive-delay, 0ms), calc(var(--tt-arrive-delay, 0ms) + 450ms);
+}
+@keyframes tt-volt-pop {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+@keyframes tt-volt-ring {
+  from {
+    box-shadow:
+      inset 0 -3px 0 rgb(10 36 112 / 0.14),
+      0 0 0 0 color-mix(in oklab, var(--tt-volt) 70%, transparent);
+  }
+  to {
+    box-shadow:
+      inset 0 -3px 0 rgb(10 36 112 / 0.14),
+      0 0 0 22px transparent;
+  }
+}
+
+/* A section scrolled into view rises once (the only scroll-triggered motion). */
+@utility tt-reveal {
+  @supports (animation-timeline: view()) {
+    animation: tt-arrive linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 55%;
+  }
+}
+
+/* The top bar: see-through over the first band, cobalt glass once the page scrolls. */
+@utility tt-bar {
+  background: color-mix(in oklab, var(--tt-cobalt-deep) 82%, transparent);
+  backdrop-filter: saturate(1.4) blur(16px);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.08);
+  @supports (animation-timeline: scroll()) {
+    animation: tt-bar-solid linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 140px;
+  }
+}
+@keyframes tt-bar-solid {
+  from {
+    background: transparent;
+    backdrop-filter: none;
+    box-shadow: 0 1px 0 transparent;
+  }
+}
+
+html {
+  scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .tt-reveal,
+  .tt-relic-drift,
+  .tt-bar {
+    animation: none !important;
   }
 }

@@ -5,54 +5,50 @@ import { TenantMark } from "../components/TenantMark";
 import m from "../i18n/en/shell";
 import { SECTIONS, useSectionIndex } from "./navigation";
 
-/** The tenant's name, always on top: customers see whose portal they are on (POR-01). */
+/** The tenant's name, always on top (POR-01): see-through over the first band, cobalt once scrolled. */
 export function TopBar({ name }: { name?: string }) {
   const current = useSectionIndex();
   return (
     <header
       style={{ viewTransitionName: "tt-top-bar" }}
-      className="tt-glass sticky top-0 z-30 animate-tt-drop border-b border-[var(--tt-line)]"
+      className="tt-bar sticky top-0 z-40 text-white"
     >
-      <div className="mx-auto flex h-16 max-w-5xl items-center px-4">
+      <div className="mx-auto flex h-16 max-w-6xl animate-tt-drop items-center gap-4 px-4">
         {name ? (
           <Link
             to="/"
-            className="tt-t1 -mx-2 flex min-w-0 items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-[var(--tt-hover)] active:scale-[0.98]"
+            className="group -mx-2 flex min-w-0 items-center gap-3 rounded-2xl px-2 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-volt active:scale-[0.98]"
           >
             <TenantMark name={name} />
-            <span className="animate-tt-fade truncate text-base font-semibold tracking-tight">
+            <span className="tt-display animate-tt-fade truncate text-2xl tracking-wide">
               {name}
             </span>
           </Link>
         ) : (
           <div role="status" aria-label={m.loading} className="flex items-center gap-3">
-            <Skeleton className="size-9 rounded-[10px]" />
-            <Skeleton className="h-4 w-36 rounded-md" />
+            <Skeleton className="size-10 rounded-xl bg-white/15" />
+            <Skeleton className="h-5 w-36 rounded-md bg-white/15" />
           </div>
         )}
         {name && (
-          <nav
-            aria-label={m.nav.label}
-            className="relative ml-auto hidden animate-tt-fade grid-cols-2 rounded-full bg-[var(--tt-hover)] p-1 sm:grid"
-          >
-            <span
-              aria-hidden
-              style={{ translate: `${current * 100}% 0` }}
-              className="pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-[var(--tt-panel)] shadow-[var(--tt-shadow-card)] transition-[translate] duration-300 ease-[var(--tt-ease)]"
-            />
+          <nav aria-label={m.nav.label} className="ml-auto hidden animate-tt-fade gap-1 sm:flex">
             {SECTIONS.map(({ to, label, icon: Icon }, index) => (
               <Link
                 key={to}
                 to={to}
                 aria-current={index === current ? "page" : undefined}
-                className="tt-t1 group relative flex h-9 items-center justify-center gap-2 rounded-full px-4 text-sm font-medium text-muted hover:text-foreground active:scale-[0.97] aria-[current=page]:text-foreground"
+                className="group relative flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold text-white/75 outline-none transition-[background-color,color,scale] duration-200 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-volt active:scale-[0.97] aria-[current=page]:bg-white/12 aria-[current=page]:text-white"
               >
                 <Icon
                   size={17}
                   aria-hidden
-                  className="transition-colors group-aria-[current=page]:text-accent"
+                  className="transition-[color,rotate] duration-200 group-hover:-rotate-6 group-aria-[current=page]:text-volt"
                 />
                 {label}
+                <span
+                  aria-hidden
+                  className="absolute inset-x-5 -bottom-0.5 h-0.5 origin-center scale-x-0 rounded-full bg-volt transition-transform duration-300 ease-[var(--tt-ease)] group-aria-[current=page]:scale-x-100"
+                />
               </Link>
             ))}
           </nav>

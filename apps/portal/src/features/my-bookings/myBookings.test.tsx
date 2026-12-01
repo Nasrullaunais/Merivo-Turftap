@@ -156,7 +156,7 @@ describe("POR-04 my bookings", () => {
       "aria-current",
       "page",
     );
-    expect(within(nav!).getByRole("link", { name: "Venues" })).not.toHaveAttribute("aria-current");
+    expect(within(nav!).getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
   });
 
   it("memberships_showTheirDaysLeft", async () => {
