@@ -44,7 +44,7 @@ export default {
   },
   hero: {
     loading: "Loading the venues' summary",
-    venues: (count: number) => plural(count, "venue", "venues"),
+    venuesWord: (count: number) => (count === 1 ? "venue" : "venues"),
     openNow: (count: number, of: number) => `${count} of ${of} open now`,
     toFinish: (count: number) => plural(count, "venue to finish", "venues to finish"),
     allReady: "All ready for bookings",
