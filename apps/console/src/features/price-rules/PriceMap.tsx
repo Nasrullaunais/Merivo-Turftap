@@ -277,7 +277,7 @@ function DayRow(props: RowProps) {
                   </span>
                 )}
                 {isFreeToPrice && (
-                  <span className="pointer-events-none absolute inset-0 grid place-items-center rounded-md border-2 border-dashed border-accent bg-accent-soft text-accent opacity-0 transition-opacity duration-(--tt-dur-1) group-hover/run:opacity-100">
+                  <span className="pointer-events-none absolute inset-0 grid place-items-center rounded-md border-2 border-dashed border-accent bg-accent-soft text-accent-soft-foreground opacity-0 transition-opacity duration-(--tt-dur-1) group-hover/run:opacity-100">
                     <span className="inline-flex items-center gap-0.5 truncate px-1">
                       <Plus aria-hidden size={13} className="shrink-0" />
                       {pxOf(run.to - run.from) >= LABEL_MIN_PX * 2 && m.map.priceIt}
