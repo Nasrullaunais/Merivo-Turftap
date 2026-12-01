@@ -1,7 +1,9 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { StaffRole } from "@turftap/contract";
+import { addDays, onVenueClock } from "@turftap/ui";
 import { describe, expect, it } from "vitest";
 
+import m from "../../i18n/en/closedDates";
 import { signInForTesting } from "../../lib/auth/session";
 import { mockApi } from "../../test/mockApi";
 import { renderApp } from "../../test/renderApp";
@@ -85,6 +87,7 @@ const morning = bookingOnChristmas({
   endsAt: "2026-12-25T02:30:00.000Z",
 });
 
+const day = m.day;
 const requestsOf = (fetch: ReturnType<typeof mockApi>, method: string) =>
   fetch.mock.calls.map(([request]) => request as Request).filter((r) => r.method === method);
 
@@ -96,6 +99,7 @@ function closeChristmasAs(holding: { status: string }[]) {
     "GET /v1/me": meAs("MANAGER"),
     "GET /v1/venues/3": arena,
     "GET /v1/resources": page([court]),
+    "GET /v1/photos": page([]),
     "GET /v1/closed-dates": () => ok(page(closed)),
     "GET /v1/bookings": (request: Request) => {
       const status = new URL(request.url).searchParams.get("status");
@@ -117,7 +121,7 @@ const openCloseForm = async () => {
 
 const pickChristmas = async () => {
   await openCloseForm();
-  fireEvent.change(screen.getByLabelText(/^Date/), { target: { value: "2026-12-25" } });
+  fireEvent.change(screen.getByLabelText(/^Another date/), { target: { value: "2026-12-25" } });
   fireEvent.click(screen.getByRole("button", { name: "Close this date" }));
 };
 
@@ -145,7 +149,7 @@ describe("VEN-02 close a venue for a day", () => {
     const fetch = closeChristmasAs([]);
     expect(await screen.findByText("No upcoming Closed Dates.")).toBeInTheDocument();
     await openCloseForm();
-    fireEvent.change(screen.getByLabelText(/^Date/), { target: { value: "2026-12-25" } });
+    fireEvent.change(screen.getByLabelText(/^Another date/), { target: { value: "2026-12-25" } });
     fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: " Christmas " } });
     fireEvent.click(screen.getByRole("button", { name: "Close this date" }));
     expect(await screen.findByText("Fri, 25 Dec 2026")).toBeInTheDocument();
@@ -195,6 +199,38 @@ describe("VEN-02 close a venue for a day", () => {
     answer(ok(null));
     await waitFor(() => expect(reopen).not.toHaveAttribute("data-pending"));
     expect(requestsOf(fetch, "DELETE")).toHaveLength(1);
+  });
+
+  it("manager_picksTomorrowAndAReasonWithoutTyping", async () => {
+    const fetch = closeChristmasAs([]);
+    await openCloseForm();
+    const tomorrow = addDays(onVenueClock(new Date(), arena.timeZone).date, 1);
+    const strip = screen.getByRole("list", { name: "The next two weeks" });
+    fireEvent.click(within(strip).getByRole("button", { name: new RegExp(`^${day(tomorrow)}`) }));
+    fireEvent.click(screen.getByRole("button", { name: "Poya day" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close this date" }));
+    await waitFor(() => expect(requestsOf(fetch, "POST")).toHaveLength(1));
+    expect(await requestsOf(fetch, "POST")[0]!.clone().json()).toEqual({
+      venueId: 3,
+      date: tomorrow,
+      reason: "Poya day",
+    });
+  });
+
+  it("closeForm_cannotPickADayThatIsAlreadyClosed", async () => {
+    signInForTesting(PHONE);
+    const tomorrow = addDays(onVenueClock(new Date(), arena.timeZone).date, 1);
+    mockApi({
+      "GET /v1/me": meAs("MANAGER"),
+      "GET /v1/venues/3": arena,
+      "GET /v1/resources": page([]),
+      "GET /v1/photos": page([]),
+      "GET /v1/closed-dates": page([{ ...christmas, date: tomorrow }]),
+    });
+    renderApp("/venues/3");
+    await openCloseForm();
+    const strip = screen.getByRole("list", { name: "The next two weeks" });
+    expect(within(strip).getByRole("button", { name: `${day(tomorrow)}, Closed` })).toBeDisabled();
   });
 
   it("manager_closingADateWithBookings_seesThemInTheVenuesTimeBeforeSaving", async () => {

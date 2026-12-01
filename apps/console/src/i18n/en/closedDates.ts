@@ -24,6 +24,21 @@ export default {
   reopenFor: (day: string) => `Reopen ${day}`,
   addTitle: "Close the venue for a day",
   dateLabel: "Date",
+  anotherDate: "Another date",
+  soonLabel: "The next two weeks",
+  /** "Fri 25 Dec" for short places. */
+  shortDay: (date: string) =>
+    new Intl.DateTimeFormat("en-GB", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    }).format(new Date(`${date}T00:00:00Z`)),
+  alreadyClosed: "Closed",
+  notOpen: "Not open",
+  today: "Today",
+  reasons: ["Poya day", "Public holiday", "Maintenance", "Private event"],
+  reasonsLabel: "Common reasons",
   reasonLabel: "Reason customers see (optional)",
   submit: "Close this date",
   affectedTitle: (count: number, day: string) =>

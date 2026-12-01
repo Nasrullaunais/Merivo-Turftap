@@ -7,14 +7,13 @@ import { AddCard, CARD_LINK, CardCell, CardGrid } from "../../components/CardGri
 import { EmptyLine, Section } from "../../components/Section";
 import { SkeletonCards } from "../../components/SkeletonRows";
 import { StatePill } from "../../components/StatePill";
-import { TopicTile } from "../../components/TopicTile";
 import { usePresence } from "../../components/usePresence";
 import m from "../../i18n/en/resources";
 import { TYPE_ICONS } from "../../components/resourceLook";
 import { TurnOffResource } from "./TurnOffResource";
 import { useResources } from "./useResources";
 
-const CARD_MIN = "15rem";
+const CARD_MIN = "14rem";
 
 type Props = { venueId: number; canTurnOff: boolean; onAdd?: () => void };
 
@@ -22,7 +21,7 @@ export function ResourceList({ venueId, canTurnOff, onAdd }: Props) {
   const { data: resources, isPending } = useResources(venueId);
 
   return (
-    <Section hue="place" icon={LayoutGrid} title={m.title} count={resources?.length}>
+    <Section lively hue="place" icon={LayoutGrid} title={m.title} count={resources?.length}>
       <div className="p-4">
         {isPending && <SkeletonCards label={m.loading} cards={2} min={CARD_MIN} />}
         {resources?.length === 0 && !onAdd && <EmptyLine>{m.none}</EmptyLine>}
@@ -31,6 +30,15 @@ export function ResourceList({ venueId, canTurnOff, onAdd }: Props) {
         )}
       </div>
     </Section>
+  );
+}
+
+function TypeTile({ type }: { type: Resource["type"] }) {
+  const Icon = TYPE_ICONS[type];
+  return (
+    <span className="size-11 rounded-xl tt-tile-solid tt-hue-place transition-transform duration-(--tt-dur-2) group-hover:scale-105 group-hover:-rotate-3">
+      <Icon aria-hidden size={21} />
+    </span>
   );
 }
 
@@ -51,15 +59,10 @@ function ResourceCards({
         return (
           <CardCell key={present.key} present={present} index={index}>
             <article
-              className={`relative flex w-full flex-col gap-3 tt-card p-4 ${resource.active ? "" : "opacity-70"}`}
+              className={`group relative flex w-full flex-col gap-3 rounded-[18px] tt-card p-4 ${resource.active ? "" : "opacity-70"}`}
             >
               <div className="flex items-start gap-3">
-                <TopicTile
-                  hue="place"
-                  icon={TYPE_ICONS[resource.type]}
-                  size={40}
-                  className="rounded-xl"
-                />
+                <TypeTile type={resource.type} />
                 <div className="grid min-w-0 flex-1">
                   <Link
                     to="/resources/$resourceId"
@@ -87,7 +90,7 @@ function ResourceCards({
                 ) : (
                   <StatePill tone="off" icon={PowerOff} label={m.turnedOff} />
                 )}
-                <span className="font-semibold tabular-nums tt-hue-money text-[color-mix(in_oklab,var(--tt-hue)_80%,black)]">
+                <span className="text-base font-semibold tabular-nums tt-hue-money text-[color-mix(in_oklab,var(--tt-hue)_80%,black)]">
                   {formatMoney(resource.price)}
                 </span>
               </div>

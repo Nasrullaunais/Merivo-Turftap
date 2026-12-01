@@ -19,7 +19,7 @@ export function GymSettings({ venueId, canChange }: Props) {
   const change = (body: Change) => changeVenue.mutate({ path: { id: venueId }, body });
 
   return (
-    <Section hue="membership" icon={Dumbbell} title={m.gym.title}>
+    <Section lively hue="membership" icon={Dumbbell} title={m.gym.title}>
       <div className="grid gap-3 p-4">
         {canChange && (
           <SettingSwitch
