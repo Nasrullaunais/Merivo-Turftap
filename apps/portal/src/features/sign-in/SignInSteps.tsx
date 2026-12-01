@@ -1,5 +1,5 @@
-import { Button, Spinner } from "@heroui/react";
-import { CloudOff } from "lucide-react";
+import { Spinner } from "@heroui/react";
+import { CloudOff, RotateCw } from "lucide-react";
 import { useEffect, useEffectEvent } from "react";
 
 import m from "../../i18n/en/signIn";
@@ -28,11 +28,18 @@ export function SignInSteps({ onDone }: { onDone: () => void }) {
   if (!signedIn) return <PhoneStep key="phone" />;
   if (mine.isError || me.isError) {
     const retry = () => void Promise.all([mine.refetch(), me.refetch()]);
+    const busy = mine.isFetching || me.isFetching;
     return (
-      <StepCard icon={CloudOff} hue="tt-hue-plain" title={m.failed.title} body={m.failed.body}>
-        <Button onPress={retry} isPending={mine.isFetching || me.isFetching}>
+      <StepCard icon={CloudOff} title={m.failed.title} body={m.failed.body}>
+        <button
+          type="button"
+          onClick={retry}
+          disabled={busy}
+          className="tt-volt-button w-full text-lg"
+        >
           {m.failed.retry}
-        </Button>
+          {busy ? <Spinner color="current" size="sm" /> : <RotateCw size={18} aria-hidden />}
+        </button>
       </StepCard>
     );
   }
@@ -42,10 +49,10 @@ export function SignInSteps({ onDone }: { onDone: () => void }) {
   return (
     <p
       role="status"
-      className="mx-auto flex w-fit animate-tt-fade items-center gap-2 py-16 text-sm text-muted"
+      className="flex min-h-64 animate-tt-fade flex-col items-center justify-center gap-4 text-white/85"
     >
-      <Spinner size="sm" color="current" />
-      {m.checking}
+      <Spinner size="lg" color="current" className="text-volt" />
+      <span className="font-semibold">{m.checking}</span>
     </p>
   );
 }

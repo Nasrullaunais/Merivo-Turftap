@@ -1,15 +1,18 @@
 import type { ResourceType } from "@turftap/contract";
 import { onVenueClock } from "@turftap/ui";
-import { MapPin } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { CoverPhoto } from "./CoverPhoto";
 import common from "../i18n/en/common";
+import m from "../i18n/en/booking";
 import slots from "../i18n/en/slots";
+import sports from "../i18n/en/sports";
+import { OFFER_PHOTOS } from "./photos";
 import { TYPE_ICONS } from "./resourceLook";
+import { Flap, TicketField, TicketHeader, TicketStub } from "./TicketParts";
 
 const MS_PER_MINUTE = 60_000;
-const SEGMENT_STAGGER_MS = 90;
+const PIECE_START_MS = 380;
+const PIECE_STAGGER_MS = 90;
 
 type Props = {
   resource: { id: number; name: string; type: ResourceType; slotMinutes: number };
@@ -23,7 +26,7 @@ type Props = {
   stamp?: ReactNode;
 };
 
-/** What is booked, drawn as a ticket: the day, start to end with one piece per slot, and whose it is. */
+/** What is booked, drawn as a matchday ticket: the day, start to end on split-flap tiles, whose it is. */
 export function BookingTicket({
   resource,
   venueName,
@@ -40,68 +43,61 @@ export function BookingTicket({
 
   return (
     <div className="tt-ticket-shadow">
-      <section className="tt-ticket grid [--tt-stub:3.5rem]">
-        <CoverPhoto of={{ resourceId: resource.id }} alt={resource.name} className="h-32 sm:h-40" />
-        <div className="grid gap-5 p-5 pb-6">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="tt-tile tt-hue-place size-11 animate-tt-pop rounded-xl">
-                <Icon size={22} aria-hidden />
-              </span>
-              <div className="grid min-w-0">
-                <h2 className="truncate text-lg leading-tight font-semibold tracking-tight">
-                  {resource.name}
-                </h2>
-                <p className="flex items-center gap-1 truncate text-sm text-muted">
-                  <MapPin size={14} aria-hidden className="shrink-0" />
-                  {venueName}
-                </p>
-              </div>
-            </div>
-            <DayLeaf date={date} />
+      <section className="tt-ticket group grid [--tt-stub:4.75rem]">
+        <TicketHeader
+          photoOf={{ resourceId: resource.id }}
+          stock={OFFER_PHOTOS[resource.type][0]}
+          alt={resource.name}
+          kicker={
+            <>
+              <Icon size={14} aria-hidden />
+              {sports.names[resource.type]}
+            </>
+          }
+          title={resource.name}
+          place={venueName}
+          stamp={stamp}
+        />
+
+        <div className="grid gap-5 px-5 pt-5 pb-7">
+          <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+            <TicketField label={m.ticket.day}>
+              <span className="tt-display text-3xl text-cobalt">{slots.shortDate(date)}</span>
+            </TicketField>
+            <TicketField label={m.ticket.length} end>
+              <span className="tt-display text-3xl text-accent">{common.lengthOf(minutes)}</span>
+            </TicketField>
           </div>
 
-          <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-3">
-            <Clock instant={startsAt} timeZone={timeZone} />
-            <div className="grid gap-1.5 pb-2">
-              <span className="tt-hue-booking justify-self-center rounded-full bg-[color-mix(in_oklab,var(--tt-hue)_12%,var(--tt-panel))] px-2 py-0.5 text-xs font-medium whitespace-nowrap text-[var(--tt-hue)]">
-                {common.lengthOf(minutes)}
-              </span>
-              <span className="flex gap-1" aria-hidden>
-                {Array.from({ length: pieces }, (_, index) => (
-                  <span
-                    key={index}
-                    className="h-1.5 flex-1 origin-left animate-tt-grow rounded-full bg-accent"
-                    style={{ animationDelay: `${200 + index * SEGMENT_STAGGER_MS}ms` }}
-                  />
-                ))}
-              </span>
-            </div>
-            <Clock instant={endsAt} timeZone={timeZone} end />
+          <div className="grid grid-cols-[auto_minmax(1.5rem,1fr)_auto] items-center gap-2.5">
+            <Flap {...clockParts(startsAt, timeZone)} delayMs={200} />
+            <span className="flex gap-1" aria-hidden>
+              {Array.from({ length: pieces }, (_, index) => (
+                <span
+                  key={index}
+                  className="h-2 flex-1 origin-left animate-tt-grow rounded-full bg-accent"
+                  style={{ animationDelay: `${PIECE_START_MS + index * PIECE_STAGGER_MS}ms` }}
+                />
+              ))}
+            </span>
+            <Flap {...clockParts(endsAt, timeZone)} delayMs={320} />
           </div>
           <span className="sr-only">{slots.range(startsAt, endsAt, timeZone)}</span>
         </div>
 
-        <div className="mx-4 border-t-2 border-dashed border-[var(--tt-line-strong)]" aria-hidden />
-        <div className="flex h-14 items-center justify-between gap-3 px-5">
-          {holder ? (
-            <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
-              <span className="tt-hue-people tt-tile size-7 rounded-full text-xs font-semibold">
-                {holder.trim().charAt(0).toUpperCase()}
-              </span>
-              <span className="truncate">{holder}</span>
-            </span>
-          ) : (
-            <span />
-          )}
-          {stamp}
-        </div>
+        <TicketStub holder={holder} seed={`${resource.id}${startsAt}${endsAt}`} />
       </section>
     </div>
   );
 }
 
-/** A calendar leaf: month on a teal band, the day's number big, the weekday under it. */
+/** "6:00 PM" → "6:00" big and "PM" small. */
+const clockParts = (instant: string, timeZone: string) => {
+  const [big = "", small] = slots.clock(instant, timeZone).split(" ");
+  return { big, small };
+};
+
+/** A calendar leaf: month on a band, the day's number big, the weekday under it. */
 export function DayLeaf({ date }: { date: string }) {
   return (
     <div className="grid w-14 shrink-0 animate-tt-pop overflow-hidden rounded-xl text-center shadow-[inset_0_0_0_1px_var(--tt-line)] [animation-delay:80ms]">
@@ -119,26 +115,5 @@ export function DayLeaf({ date }: { date: string }) {
         {slots.weekday(date)}
       </span>
     </div>
-  );
-}
-
-/** "10:00" big with "AM" small beside it, as on a departure board. */
-function Clock({
-  instant,
-  timeZone,
-  end = false,
-}: {
-  instant: string;
-  timeZone: string;
-  end?: boolean;
-}) {
-  const [time, half] = slots.clock(instant, timeZone).split("\u00a0");
-  return (
-    <span aria-hidden className={`flex items-baseline gap-1 ${end ? "justify-self-end" : ""}`}>
-      <span className="text-[1.75rem] leading-none font-bold tracking-tight tabular-nums">
-        {time}
-      </span>
-      <span className="text-xs font-semibold text-muted">{half}</span>
-    </span>
   );
 }

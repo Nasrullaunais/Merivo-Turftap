@@ -131,7 +131,7 @@ export function ChosenBlock(props: Props) {
         <div className="relative flex items-center justify-between gap-4 px-5 sm:grid sm:content-center sm:justify-items-stretch sm:px-6">
           <span
             aria-hidden
-            className="tt-perforation absolute inset-x-4 top-0 h-[1.5px] sm:inset-x-auto sm:inset-y-4 sm:left-0 sm:h-auto sm:w-[1.5px]"
+            className="tt-tear-line absolute inset-x-4 top-0 h-[1.5px] sm:inset-x-auto sm:inset-y-4 sm:left-0 sm:h-auto sm:w-[1.5px]"
           />
           <span className="min-h-8">
             {shown && (
