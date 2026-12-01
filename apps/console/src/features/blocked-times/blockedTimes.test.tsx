@@ -70,6 +70,8 @@ function resourcePageAs(role: StaffRole, blocks: object[]) {
     "GET /v1/venues/3": arena,
     "GET /v1/price-rules": page([]),
     "GET /v1/blocked-times": () => ok(page(current)),
+    "GET /v1/photos": page([]),
+    "GET /v1/payments": page([]),
     "POST /v1/blocked-times": () => {
       current = [repainting];
       return Response.json({ status: 201, message: "success", data: repainting }, { status: 201 });
@@ -151,6 +153,8 @@ describe("VEN-07 block a resource", () => {
       "GET /v1/venues/3": arena,
       "GET /v1/price-rules": page([]),
       "GET /v1/blocked-times": page([]),
+      "GET /v1/photos": page([]),
+      "GET /v1/payments": page([]),
       "POST /v1/blocked-times": () => apiError(409, "tt_ven_014", clash),
     });
     renderApp("/resources/11");
