@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
-import { Collapse } from "./Collapse";
+import { AnswerLine } from "./AnswerLine";
 import { SmoothHeight } from "./SmoothHeight";
 
 /** An answered step, folded into the line on top; `id` changes with the answer so it pops. */
@@ -22,9 +22,6 @@ type Props<K extends string> = {
   answersLabel: string;
   changeLabel: string;
 };
-
-const PART =
-  "inline-flex h-10 max-w-full cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium outline-none select-none tt-t1 hover:bg-[var(--tt-panel)] focus-visible:ring-2 focus-visible:ring-focus active:scale-[0.98] aria-[current=step]:bg-[var(--tt-panel)] aria-[current=step]:shadow-[var(--tt-shadow-card)]";
 
 /**
  * One question at a time (console-design.md §9 "Form"): answered steps fold into a line on top
@@ -49,37 +46,16 @@ export function StepFlow<K extends string>({ steps, current, onGo, ...labels }: 
   }, [index]);
 
   const step = steps[index]!;
-  const answered = steps.filter((each) => each.answer);
+  const chips = steps.flatMap(({ key, answer }) => (answer ? [{ step: key, ...answer }] : []));
   return (
     <div className="grid">
-      <Collapse isOpen={answered.length > 0}>
-        <div className="pb-5">
-          <ol
-            aria-label={labels.answersLabel}
-            className="flex flex-wrap items-center gap-1 rounded-2xl bg-accent-soft p-1 text-accent-soft-foreground"
-          >
-            {answered.map(({ key, answer }) => {
-              const Icon = answer!.icon;
-              return (
-                <li key={key} className="flex max-w-full animate-tt-pop">
-                  <button
-                    type="button"
-                    aria-current={key === current ? "step" : undefined}
-                    onClick={() => onGo(key)}
-                    className={PART}
-                  >
-                    <Icon aria-hidden size={16} className="shrink-0" />
-                    <span className="sr-only">{labels.changeLabel}</span>{" "}
-                    <span key={answer!.id} className="animate-tt-pop truncate">
-                      {answer!.label}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-        </div>
-      </Collapse>
+      <AnswerLine
+        label={labels.answersLabel}
+        changeLabel={labels.changeLabel}
+        chips={chips}
+        current={current}
+        onChange={onGo}
+      />
       <div className="relative">
         <Progress at={index} of={steps.length} />
         <SmoothHeight>
