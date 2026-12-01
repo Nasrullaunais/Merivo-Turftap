@@ -158,7 +158,7 @@ export function TimeStep(props: TimeProps) {
       <button
         type="button"
         onClick={props.onOtherDay}
-        className={`${PRESS} mt-1 inline-flex h-10 items-center gap-1.5 justify-self-start rounded-lg px-2 text-sm font-medium text-accent hover:bg-accent-soft`}
+        className={`${PRESS} mt-1 inline-flex h-10 items-center gap-1.5 justify-self-start rounded-lg px-2 text-sm font-medium text-accent hover:bg-accent-soft hover:text-accent-soft-foreground`}
       >
         <CalendarDays aria-hidden size={16} />
         {m.otherDay}
