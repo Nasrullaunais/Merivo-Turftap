@@ -2,7 +2,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   createPriceRuleMutation,
   deletePriceRuleMutation,
+  getResourceQueryKey,
   listPriceRulesQueryKey,
+  listResourcesQueryKey,
+  updateResourceMutation,
 } from "@turftap/contract/client/react-query";
 
 function useReloadList() {
@@ -16,4 +19,19 @@ export function useAddPriceRule() {
 
 export function useDeletePriceRule() {
   return useMutation({ ...deletePriceRuleMutation(), onSuccess: useReloadList() });
+}
+
+/** The default price is the resource's own; its page and its venue's cards both show it. */
+export function useChangeDefaultPrice(resourceId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    ...updateResourceMutation(),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: getResourceQueryKey({ path: { id: resourceId } }),
+        }),
+        queryClient.invalidateQueries({ queryKey: listResourcesQueryKey() }),
+      ]),
+  });
 }

@@ -11,6 +11,7 @@ import { SkeletonCards } from "../../components/SkeletonRows";
 import { StatePill } from "../../components/StatePill";
 import { countByType } from "../../components/resourceLook";
 import { TypeCounts } from "../../components/TypeCounts";
+import { VenueScene } from "../../components/VenueScene";
 import { usePresence } from "../../components/usePresence";
 import m from "../../i18n/en/venues";
 import { useVenueToday } from "../../lib/time/useVenueToday";
@@ -20,7 +21,6 @@ import { OpenPill } from "./OpenPill";
 import { ReadyRing } from "./ReadyRing";
 import { useVenueFacts } from "./useVenueFacts";
 import { useVenues } from "./useVenues";
-import { VenueScene } from "./VenueScene";
 import type { StepKey } from "./venueModel";
 
 const CARD_MIN = "20rem";

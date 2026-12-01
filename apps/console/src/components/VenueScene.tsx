@@ -95,7 +95,7 @@ type Props = {
   className?: string;
 };
 
-/** A line drawing of what the venue holds, in the venue's hue: its picture until a photo is added. */
+/** A line drawing of what a venue or resource holds, in its hue: its picture until a photo is added. */
 export function VenueScene({ types, hasGym, delay = 0, className = "" }: Props) {
   const main = types[0] ? DRAWINGS[types[0]] : hasGym ? gym : emptyPlot;
   return (

@@ -10,6 +10,8 @@ export default {
   menu: "Menu",
   closeMenu: "Close menu",
   back: "Back",
+  /** A step-by-step form moves on to its next question. */
+  next: "Next",
   nav: {
     today: "Today",
     calendar: "Calendar",

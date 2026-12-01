@@ -1,23 +1,22 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { Id } from "@turftap/contract";
-import { Tag } from "lucide-react";
+import { Ban } from "lucide-react";
+import { useState } from "react";
 
-import { AddSlot } from "../../../../components/AddSlot";
-import { Section } from "../../../../components/Section";
+import { FormModal } from "../../../../components/FormModal";
+import { Spot } from "../../../../components/Spot";
 import { canOpen } from "../../../../config/routePermissions";
 import { BlockedTimeList } from "../../../../features/blocked-times/BlockedTimeList";
-import { BlockResourceForm } from "../../../../features/blocked-times/BlockResourceForm";
+import { BlockFlow } from "../../../../features/blocked-times/BlockFlow";
 import { PhotoGallery } from "../../../../features/photos/PhotoGallery";
-import { AddPriceRuleForm } from "../../../../features/price-rules/AddPriceRuleForm";
-import { PriceRuleList } from "../../../../features/price-rules/PriceRuleList";
-import { DefaultPrice } from "../../../../features/resources/DefaultPrice";
+import { PriceBoard } from "../../../../features/price-rules/PriceBoard";
 import {
   ResourceBackLink,
-  ResourceHeader,
+  type ResourcePart,
+  ResourceHero,
   ResourceVenueName,
-} from "../../../../features/resources/ResourceHeading";
+} from "../../../../features/resources/ResourceHero";
 import blockedTimes from "../../../../i18n/en/blockedTimes";
-import prices from "../../../../i18n/en/prices";
 import { PageLayout, TwoColumns } from "../../../../layout/PageLayout";
 import { can } from "../../../../lib/tenant/activeTenant";
 
@@ -32,53 +31,88 @@ export const Route = createFileRoute("/_signedIn/_tenant/resources/$resourceId")
   component: ResourcePage,
 });
 
+/** The block window: closed, or open on a day pressed in the two-week view (or none). */
+type Blocking = { round: number; date?: string };
+
 function ResourcePage() {
   const { tenant } = Route.useRouteContext();
   const { resourceId } = Route.useParams();
+  const canBlock = can(tenant, "blocked-times:create");
+  const [asked, setAsked] = useState<{ part: ResourcePart; at: number }>();
+  const [blocking, setBlocking] = useState<Blocking>();
+  const [isBlocking, setIsBlocking] = useState(false);
+  const askedAt = (part: ResourcePart) => (asked?.part === part ? asked.at : undefined);
+  const block = (date?: string) => {
+    // A new round starts the steps again; the window keeps its content while it fades out.
+    setBlocking((last) => ({ round: (last?.round ?? 0) + 1, date }));
+    setIsBlocking(true);
+  };
 
   return (
     <PageLayout
       title={<ResourceVenueName resourceId={resourceId} />}
       back={<ResourceBackLink resourceId={resourceId} />}
     >
-      <ResourceHeader resourceId={resourceId} />
+      <ResourceHero
+        key={resourceId}
+        resourceId={resourceId}
+        onGo={(part) => setAsked({ part, at: Date.now() })}
+        onBlock={canBlock ? () => block() : undefined}
+      />
       <TwoColumns
         main={
-          <>
-            <Section hue="money" icon={Tag} title={prices.title}>
-              <DefaultPrice resourceId={resourceId} canChange={can(tenant, "resources:update")} />
-              <PriceRuleList
-                resourceId={resourceId}
-                canDelete={can(tenant, "price-rules:delete")}
-              />
-              {can(tenant, "price-rules:create") && (
-                <AddSlot label={prices.addRuleTitle}>
-                  {(fold) => <AddPriceRuleForm resourceId={resourceId} onAdded={fold} />}
-                </AddSlot>
-              )}
-            </Section>
-            <PhotoGallery
-              owner={{ resourceId }}
-              canAdd={can(tenant, "photos:create")}
-              canMove={can(tenant, "photos:update")}
-              canDelete={can(tenant, "photos:delete")}
+          <Spot hue="money" askedAt={askedAt("prices")}>
+            <PriceBoard
+              key={resourceId}
+              resourceId={resourceId}
+              canChangeDefault={can(tenant, "resources:update")}
+              canAdd={can(tenant, "price-rules:create")}
+              canDelete={can(tenant, "price-rules:delete")}
             />
-          </>
+          </Spot>
         }
         side={
-          <BlockedTimeList
-            resourceId={resourceId}
-            canUnblock={can(tenant, "blocked-times:delete")}
-            addSlot={
-              can(tenant, "blocked-times:create") && (
-                <AddSlot label={blockedTimes.addTitle}>
-                  {(fold) => <BlockResourceForm resourceId={resourceId} onBlocked={fold} />}
-                </AddSlot>
-              )
-            }
-          />
+          <>
+            <Spot hue="plain" askedAt={askedAt("blockedTimes")}>
+              <BlockedTimeList
+                key={resourceId}
+                resourceId={resourceId}
+                canUnblock={can(tenant, "blocked-times:delete")}
+                onBlock={canBlock ? block : undefined}
+              />
+            </Spot>
+            <Spot hue="place" askedAt={askedAt("photos")}>
+              <PhotoGallery
+                key={resourceId}
+                owner={{ resourceId }}
+                canAdd={can(tenant, "photos:create")}
+                canMove={can(tenant, "photos:update")}
+                canDelete={can(tenant, "photos:delete")}
+                lively
+              />
+            </Spot>
+          </>
         }
       />
+      {canBlock && (
+        <FormModal
+          isOpen={isBlocking}
+          onOpenChange={setIsBlocking}
+          hue="plain"
+          icon={Ban}
+          title={blockedTimes.addTitle}
+          size="lg"
+        >
+          {blocking && (
+            <BlockFlow
+              key={`${resourceId}-${blocking.round}`}
+              resourceId={resourceId}
+              date={blocking.date}
+              onBlocked={() => setIsBlocking(false)}
+            />
+          )}
+        </FormModal>
+      )}
     </PageLayout>
   );
 }

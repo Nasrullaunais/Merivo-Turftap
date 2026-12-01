@@ -174,3 +174,17 @@
     }
   }
 }
+
+@theme {
+  --animate-tt-reveal: tt-reveal 700ms var(--tt-ease) both;
+
+  /* Resource page: a row of prices or a day's track uncovers itself from the left, text unsquashed. */
+  @keyframes tt-reveal {
+    from {
+      clip-path: inset(0 100% 0 0 round 8px);
+    }
+    to {
+      clip-path: inset(0 0 0 0 round 8px);
+    }
+  }
+}
