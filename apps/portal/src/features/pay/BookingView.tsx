@@ -8,12 +8,12 @@ import { useEffect } from "react";
 
 import { BOOKING_ICONS, BOOKING_TONES } from "../../components/bookingLook";
 import { BookingTicket } from "../../components/BookingTicket";
+import { GlassPill } from "../../components/GlassPill";
 import { Journey } from "../../components/Journey";
-import { TONE_CLASS } from "../../components/look";
 import m from "../../i18n/en/booking";
-import { Outcome } from "./Outcome";
-import { PaySteps } from "./PaySteps";
 import { useNow } from "../../lib/time/useNow";
+import { Outcome } from "./Outcome";
+import { WaitingForPayment } from "./WaitingForPayment";
 
 const TICK_MS = 1000;
 
@@ -34,7 +34,7 @@ export function BookingView({ booking, resource, venue }: Props) {
       });
   }, [timedOut, booking.id, queryClient]);
 
-  const Stamp = BOOKING_ICONS[view];
+  const offers = [resource.type];
   const ticket = (
     <BookingTicket
       resource={resource}
@@ -44,28 +44,24 @@ export function BookingView({ booking, resource, venue }: Props) {
       timeZone={venue.timeZone}
       holder={booking.customerName}
       stamp={
-        <span key={view} className={`${TONE_CLASS[BOOKING_TONES[view]]} tt-pill animate-tt-pop`}>
-          <Stamp size={13} aria-hidden />
+        <GlassPill key={view} tone={BOOKING_TONES[view]} live={view === "AWAITING_PAYMENT"}>
           {m.status[view]}
-        </span>
+        </GlassPill>
       }
     />
   );
 
   if (view === "AWAITING_PAYMENT") {
     return (
-      <div className="mx-auto grid w-full max-w-lg gap-6 lg:max-w-5xl lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-8">
-        <PaySteps
-          payable={booking}
-          paysFor={{ bookingId: booking.id }}
-          leftMs={leftMs}
-          venuePhone={venue.phone}
-          timeZone={venue.timeZone}
-        />
-        <aside className="animate-tt-card-in [animation-delay:280ms] lg:sticky lg:top-20">
-          {ticket}
-        </aside>
-      </div>
+      <WaitingForPayment
+        key={view}
+        offers={offers}
+        payable={booking}
+        paysFor={{ bookingId: booking.id }}
+        leftMs={leftMs}
+        venue={venue}
+        ticket={ticket}
+      />
     );
   }
 
@@ -73,14 +69,11 @@ export function BookingView({ booking, resource, venue }: Props) {
     <Link
       to="/resources/$resourceId"
       params={{ resourceId: resource.id }}
-      className="tt-t1 group inline-flex h-10 items-center gap-1.5 rounded-full bg-accent px-5 text-sm font-medium text-accent-foreground hover:bg-[var(--accent-hover)] active:scale-[0.97]"
+      className="tt-volt-button tt-volt-arrive text-lg"
+      style={{ "--tt-arrive-delay": "520ms" } as React.CSSProperties}
     >
       {label}
-      <ArrowRight
-        size={16}
-        aria-hidden
-        className="transition-transform group-hover:translate-x-0.5"
-      />
+      <ArrowRight size={20} aria-hidden />
     </Link>
   );
   const outcome = {
@@ -103,14 +96,18 @@ export function BookingView({ booking, resource, venue }: Props) {
   const journeyAt =
     view === "AWAITING_CHECK" ? 3 : view === "CONFIRMED" ? (online ? 4 : 2) : undefined;
   return (
-    <div key={view} className="mx-auto grid w-full max-w-lg gap-5">
-      <Outcome tone={BOOKING_TONES[view]} icon={BOOKING_ICONS[view]} {...outcome} />
-      {journeyAt !== undefined && (
-        <div className="tt-panel animate-tt-rise p-5 [animation-delay:260ms]">
+    <Outcome
+      key={view}
+      offers={offers}
+      tone={BOOKING_TONES[view]}
+      icon={BOOKING_ICONS[view]}
+      {...outcome}
+      journey={
+        journeyAt !== undefined && (
           <Journey online={online} at={journeyAt} checking={view === "AWAITING_CHECK"} />
-        </div>
-      )}
-      <div className="animate-tt-card-in [animation-delay:320ms]">{ticket}</div>
-    </div>
+        )
+      }
+      ticket={ticket}
+    />
   );
 }

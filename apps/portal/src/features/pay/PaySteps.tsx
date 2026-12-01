@@ -1,90 +1,78 @@
 import type { Booking } from "@turftap/contract/client";
-import { formatMoney, onVenueClock } from "@turftap/ui";
-import { CalendarClock, Landmark, type LucideIcon, ReceiptText, Store } from "lucide-react";
-import type { ReactNode } from "react";
+import { formatMoney } from "@turftap/ui";
+import { Store } from "lucide-react";
+import { type ReactNode, useState } from "react";
 
-import { Journey } from "../../components/Journey";
 import m from "../../i18n/en/booking";
-import slots from "../../i18n/en/slots";
 import { BankDetails } from "./BankDetails";
-import { Countdown } from "./Countdown";
 import { ReceiptPicker } from "./ReceiptPicker";
 import { type PaysFor, useSendReceipt } from "./useSendReceipt";
 
-/** The parts of a booking or a membership that say what to pay, where and by when. */
-type Payable = Pick<Booking, "expiresAt" | "createdAt" | "price" | "amountDue" | "bankAccount">;
+/** The parts of a booking or a membership that say what to pay and where. */
+type Payable = Pick<Booking, "price" | "amountDue" | "bankAccount">;
 
-type Props = {
-  payable: Payable;
-  paysFor: PaysFor;
-  leftMs: number;
-  venuePhone: string;
-  timeZone: string;
-};
+type Props = { payable: Payable; paysFor: PaysFor; venuePhone: string };
 
-/** PAY-01, PAY-02: how much and by when, where to send it, then the receipt: in that order. */
-export function PaySteps({ payable, paysFor, leftMs, venuePhone, timeZone }: Props) {
+/**
+ * PAY-01, PAY-02: where to send the money, then the receipt, in that order. The transfer is in
+ * focus first; once something is copied or a receipt picked, the receipt is.
+ */
+export function PaySteps({ payable, paysFor, venuePhone }: Props) {
   const send = useSendReceipt(paysFor);
-  const expiresAt = payable.expiresAt ?? payable.createdAt;
-  const totalMs = Date.parse(expiresAt) - Date.parse(payable.createdAt);
+  const [focus, setFocus] = useState<1 | 2>(1);
   const atVenue = { ...payable.price, amount: payable.price.amount - payable.amountDue.amount };
 
   return (
-    <div className="grid gap-6">
-      <header className="flex animate-tt-rise items-center gap-4 [animation-delay:60ms]">
-        <Countdown leftMs={leftMs} totalMs={totalMs} />
-        <div className="grid gap-1.5">
-          <h1 className="text-2xl font-semibold tracking-tight text-balance">
-            {m.pay.title(formatMoney(payable.amountDue))}
-          </h1>
-          <p className="tt-tone-watch tt-tone-text flex items-center gap-1.5 text-sm font-medium">
-            <CalendarClock size={15} aria-hidden />
-            {m.pay.by(
-              slots.clock(expiresAt, timeZone),
-              slots.shortDate(onVenueClock(expiresAt, timeZone).date),
-            )}
-          </p>
-        </div>
-      </header>
-
-      <div className="animate-tt-rise [animation-delay:120ms]">
-        <Journey online at={1} what={"bookingId" in paysFor ? "booking" : "membership"} />
-      </div>
-
-      <Step icon={Landmark} title={m.pay.transferStep} delayMs={160}>
+    <div className="grid gap-5">
+      <Step number={1} title={m.pay.transferStep} focus={focus === 1} delayMs={140}>
         <BankDetails
           amount={payable.amountDue}
           bankAccount={payable.bankAccount}
           venuePhone={venuePhone}
+          onCopied={() => setFocus(2)}
         />
         {atVenue.amount > 0 && (
-          <p className="flex items-center gap-1.5 text-xs text-muted">
-            <Store size={14} aria-hidden />
+          <p className="flex items-center gap-2 text-sm text-muted">
+            <Store size={16} aria-hidden className="shrink-0" />
             {m.pay.restAtVenue(formatMoney(atVenue))}
           </p>
         )}
       </Step>
-      <Step icon={ReceiptText} title={m.pay.receiptStep} delayMs={220}>
-        <ReceiptPicker sending={send.isPending} onSend={(file) => send.mutate(file)} />
+      <Step number={2} title={m.pay.receiptStep} focus={focus === 2} delayMs={280}>
+        <ReceiptPicker
+          sending={send.isPending}
+          onSend={(file) => send.mutate(file)}
+          onPicked={() => setFocus(2)}
+        />
       </Step>
     </div>
   );
 }
 
-type StepProps = { icon: LucideIcon; title: string; delayMs: number; children: ReactNode };
+type StepProps = {
+  number: number;
+  title: string;
+  focus: boolean;
+  delayMs: number;
+  children: ReactNode;
+};
 
-/** Each step wears the icon of its dot on the steps above, so the two read as one. */
-function Step({ icon: Icon, title, delayMs, children }: StepProps) {
+/** A numbered step. The one in focus has a solid number and stands forward; the other waits outlined. */
+function Step({ number, title, focus, delayMs, children }: StepProps) {
   return (
     <section
-      className="tt-panel grid animate-tt-card-in gap-4 p-5"
-      style={{ animationDelay: `${delayMs}ms` }}
+      data-focus={focus}
+      className="tt-arrive grid gap-5 rounded-[2rem] bg-[var(--tt-panel)] p-5 shadow-[var(--tt-shadow-card)] ring-1 ring-[var(--tt-line)] transition-[box-shadow] duration-500 ease-[var(--tt-ease)] data-[focus=true]:shadow-[0_0_0_2px_color-mix(in_oklab,var(--accent)_45%,transparent),var(--tt-shadow-raised)] sm:p-7"
+      style={{ "--tt-arrive-delay": `${delayMs}ms` } as React.CSSProperties}
     >
-      <h2 className="tt-hue-money flex items-center gap-3 font-semibold tracking-tight">
-        <span className="tt-tile size-9 rounded-full" data-on="true">
-          <Icon size={17} aria-hidden />
+      <h2 className="flex items-center gap-4">
+        <span
+          aria-hidden
+          className={`tt-display text-7xl transition-[color,-webkit-text-stroke-color] duration-500 [-webkit-text-stroke:2px_var(--tt-cobalt)] ${focus ? "text-cobalt" : "text-transparent"}`}
+        >
+          {number}
         </span>
-        {title}
+        <span className="tt-display text-[2.1rem] text-cobalt sm:text-4xl">{title}</span>
       </h2>
       {children}
     </section>

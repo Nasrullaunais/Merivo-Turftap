@@ -19,6 +19,8 @@ export default {
       `After you confirm, you have ${minutes} to send the bank transfer.`,
     submit: "Confirm booking",
   },
+  /** Labels printed on the booking's ticket (components/BookingTicket.tsx). */
+  ticket: { day: "Day", length: "Length" },
   /** Shown back on the time list when the chosen time went to someone else. */
   justTaken: {
     title: "That time isn't free any more",
@@ -62,6 +64,7 @@ export default {
       return `${minutes}:${String(seconds % SECONDS_PER_MINUTE).padStart(2, "0")}`;
     },
     timeLeftLabel: (time: string) => `${time} left to pay`,
+    leftToPay: "Left to pay",
     transferStep: "Transfer the money",
     receiptStep: "Send the receipt",
     amount: "Amount",
@@ -79,6 +82,7 @@ export default {
   receipt: {
     choose: "Choose your receipt",
     chooseBody: "A photo or screenshot of the transfer",
+    from: "From your photos or files",
     rules: "JPG, PNG or PDF, up to 5 MB",
     drop: "Drop it here",
     wrongType: "That file isn't a JPG, PNG or PDF. Choose another one.",

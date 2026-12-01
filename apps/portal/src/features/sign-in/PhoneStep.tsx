@@ -1,4 +1,4 @@
-import { Button, FieldError, Form, Input, Label, TextField } from "@heroui/react";
+import { FieldError, Form, Input, Label, TextField } from "@heroui/react";
 import { PhoneInput } from "@turftap/contract";
 import { ArrowRight, FlaskConical, Smartphone } from "lucide-react";
 import type { FormEvent } from "react";
@@ -18,33 +18,31 @@ export function PhoneStep() {
   };
 
   return (
-    <StepCard icon={Smartphone} hue="tt-hue-booking" title={m.phone.title} body={m.phone.body}>
-      <Form className="grid gap-4" onSubmit={submit}>
+    <StepCard icon={Smartphone} title={m.phone.title} body={m.phone.body}>
+      <Form className="grid gap-5" onSubmit={submit}>
         <TextField
           name={PHONE_FIELD}
           type="tel"
           isRequired
+          className="grid gap-2"
           validate={(value) => (PhoneInput.safeParse(value).success ? null : m.phone.invalid)}
         >
-          <Label>{m.phone.label}</Label>
+          <Label className="text-sm font-semibold text-white/85">{m.phone.label}</Label>
           <Input
             autoFocus
             autoComplete="tel"
+            inputMode="tel"
             placeholder="077 123 4567"
-            className="h-12 text-lg tabular-nums"
+            className="tt-big-field tracking-[0.04em] tabular-nums"
           />
-          <FieldError />
+          <FieldError className="animate-tt-nudge text-sm font-semibold text-[#ffb4a8]" />
         </TextField>
-        <Button type="submit" fullWidth size="lg" className="group">
+        <button type="submit" className="tt-volt-button w-full text-lg">
           {m.phone.submit}
-          <ArrowRight
-            size={18}
-            aria-hidden
-            className="transition-transform group-hover:translate-x-0.5"
-          />
-        </Button>
-        <p className="flex gap-2 rounded-lg bg-[color-mix(in_oklab,var(--tt-tone)_12%,transparent)] p-3 text-xs tt-tone-watch tt-tone-text">
-          <FlaskConical aria-hidden size={14} className="mt-px shrink-0" />
+          <ArrowRight size={20} aria-hidden />
+        </button>
+        <p className="flex items-start gap-2 text-xs text-pretty text-white/70">
+          <FlaskConical aria-hidden size={14} className="mt-px shrink-0 text-volt" />
           {m.phone.testOnly}
         </p>
       </Form>

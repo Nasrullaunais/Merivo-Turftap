@@ -1,9 +1,9 @@
-import { Skeleton } from "@heroui/react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { Id } from "@turftap/contract";
 
 import { NotFoundPanel } from "../../components/NotFoundPanel";
 import { BookingView } from "../../features/pay/BookingView";
+import { PayFrame, PaySkeleton } from "../../features/pay/PaySkeleton";
 import { useBooking } from "../../features/pay/useBooking";
 import { useResource } from "../../features/resources/useResource";
 import { useVenue } from "../../features/venues/useVenue";
@@ -19,6 +19,7 @@ export const Route = createFileRoute("/bookings/$bookingId")({
   beforeLoad: ({ location }) => {
     if (!isSignedIn()) throw redirect({ to: "/sign-in", search: { back: location.href } });
   },
+  staticData: { fullBleed: true },
   component: BookingPage,
 });
 
@@ -29,29 +30,12 @@ function BookingPage() {
   const venue = useVenue(booking.data?.venueId);
 
   if (booking.isError || resource.isError || venue.isError) {
-    return <NotFoundPanel {...m.notFound} />;
-  }
-  if (!booking.data || !resource.data || !venue.data) {
     return (
-      <div
-        role="status"
-        aria-label={m.loading}
-        className="mx-auto grid w-full max-w-lg gap-6 lg:max-w-5xl lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-8"
-      >
-        <div className="grid content-start gap-6">
-          <div className="flex items-center gap-4">
-            <Skeleton className="size-22 rounded-full" />
-            <div className="grid flex-1 gap-2">
-              <Skeleton className="h-8 w-56 rounded-md" />
-              <Skeleton className="h-4 w-40 rounded-md" />
-            </div>
-          </div>
-          <Skeleton className="h-14 rounded-xl" />
-          <Skeleton className="h-80 rounded-xl" />
-        </div>
-        <Skeleton className="h-52 rounded-[1.25rem]" />
-      </div>
+      <PayFrame>
+        <NotFoundPanel {...m.notFound} />
+      </PayFrame>
     );
   }
+  if (!booking.data || !resource.data || !venue.data) return <PaySkeleton label={m.loading} />;
   return <BookingView booking={booking.data} resource={resource.data} venue={venue.data} />;
 }

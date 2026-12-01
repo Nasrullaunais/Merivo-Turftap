@@ -71,6 +71,17 @@ describe("BKG-02 book online", () => {
     });
   });
 
+  it("paidInFullOnline_showsNothingLeftForTheVenue", async () => {
+    api({ "GET /v1/venues/1": { ...venue, advancePercent: 100 } });
+    renderPortal(CONFIRM);
+
+    expect(
+      await screen.findByRole("img", { name: /^LKR.9,000 now, LKR.0 at the venue$/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Pay now")).toBeInTheDocument();
+    expect(screen.queryByText("At the venue")).not.toBeInTheDocument();
+  });
+
   it("confirm_booksTheChosenTime_andOpensHowToPay", async () => {
     const fetch = api();
     const router = renderPortal(CONFIRM);

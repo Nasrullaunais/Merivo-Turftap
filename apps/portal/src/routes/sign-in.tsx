@@ -1,6 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { Id } from "@turftap/contract";
 
+import type { Offer } from "../components/sportLook";
+import { SignInScene } from "../features/sign-in/SignInScene";
 import { SignInSteps } from "../features/sign-in/SignInSteps";
+import { useResource } from "../features/resources/useResource";
 
 type SignInSearch = { back?: string };
 
@@ -12,11 +16,31 @@ export const Route = createFileRoute("/sign-in")({
   validateSearch: (search): SignInSearch => ({
     back: typeof search.back === "string" && OWN_PAGE.test(search.back) ? search.back : undefined,
   }),
+  staticData: { fullBleed: true },
   component: SignInPage,
 });
+
+/** The court or table being booked, read from the page the customer will go back to. */
+const resourceIn = (back?: string) =>
+  back?.startsWith("/book")
+    ? Id.safeParse(Number(new URL(back, "http://portal").searchParams.get("resourceId"))).data
+    : undefined;
 
 function SignInPage() {
   const { back } = Route.useSearch();
   const navigate = Route.useNavigate();
-  return <SignInSteps onDone={() => void navigate({ href: back ?? "/", replace: true })} />;
+  const resourceId = resourceIn(back);
+  const resource = useResource(resourceId);
+  const offers: Offer[] | undefined = back?.startsWith("/plans/")
+    ? ["GYM"]
+    : resource.data
+      ? [resource.data.type]
+      : resourceId !== undefined && resource.isPending
+        ? undefined
+        : [];
+  return (
+    <SignInScene offers={offers}>
+      <SignInSteps onDone={() => void navigate({ href: back ?? "/", replace: true })} />
+    </SignInScene>
+  );
 }

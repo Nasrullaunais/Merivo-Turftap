@@ -2,29 +2,75 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { TONE_CLASS, type Tone } from "../../components/look";
+import { PageBand } from "../../components/PageBand";
+import type { Offer } from "../../components/sportLook";
 
-type Props = { tone: Tone; icon: LucideIcon; title: string; body?: string; action?: ReactNode };
+const RING_DELAYS_MS = [520, 900];
 
-/** Where a booking stands once there is nothing to pay online, in that state's tone. */
-export function Outcome({ tone, icon: Icon, title, body, action }: Props) {
+type Props = {
+  offers: Offer[];
+  tone: Tone;
+  icon: LucideIcon;
+  title: string;
+  body?: string;
+  /** The way forward, such as Book again: the page's one volt button. */
+  action?: ReactNode;
+  /** The steps, when the booking went through them. */
+  journey?: ReactNode;
+  ticket: ReactNode;
+};
+
+/**
+ * Where a booking or membership stands once there is nothing to pay online. The state's badge
+ * lands on the band; good news gets volt rings.
+ */
+export function Outcome({ offers, tone, icon: Icon, title, body, action, journey, ticket }: Props) {
+  const good = tone === "good";
   return (
-    <section
-      className={`${TONE_CLASS[tone]} tt-panel relative isolate grid animate-tt-rise justify-items-center gap-2 overflow-hidden px-6 py-10 text-center`}
-    >
-      <div className="tt-status-glow" aria-hidden />
-      <span className="tt-status-badge mb-2">
-        <span className="tt-status-ring" aria-hidden />
-        <Icon size={32} strokeWidth={1.75} aria-hidden />
-      </span>
-      <h1 className="animate-tt-rise text-2xl font-semibold tracking-tight [animation-delay:120ms]">
-        {title}
-      </h1>
-      {body && (
-        <p className="max-w-sm animate-tt-rise text-sm text-pretty text-muted [animation-delay:180ms]">
-          {body}
-        </p>
-      )}
-      {action && <div className="mt-2 animate-tt-rise [animation-delay:240ms]">{action}</div>}
-    </section>
+    <>
+      <PageBand
+        offers={offers}
+        alternate
+        top={
+          <span className={`${TONE_CLASS[tone]} tt-outcome-badge mt-2`}>
+            {(good ? RING_DELAYS_MS : RING_DELAYS_MS.slice(0, 1)).map((delay) => (
+              <span
+                key={delay}
+                aria-hidden
+                className="tt-outcome-ring"
+                style={
+                  {
+                    "--tt-ring-delay": `${delay}ms`,
+                    "--tt-ring": good ? "var(--tt-volt)" : "white",
+                  } as React.CSSProperties
+                }
+              />
+            ))}
+            <Icon size={38} strokeWidth={2} aria-hidden />
+          </span>
+        }
+        title={title}
+      >
+        {body && <p className="w-full max-w-md text-lg text-pretty">{body}</p>}
+        {action && <div className="mt-2">{action}</div>}
+      </PageBand>
+      <div className="tt-sheet">
+        <div className="mx-auto grid max-w-xl grid-cols-[minmax(0,1fr)] gap-6 px-4 pt-8 pb-24 sm:pt-10 lg:max-w-5xl lg:grid-cols-[minmax(0,1fr)_440px] lg:items-start lg:gap-10">
+          {journey && (
+            <div
+              className="tt-arrive rounded-[2rem] bg-[var(--tt-panel)] px-4 py-6 shadow-[var(--tt-shadow-card)] ring-1 ring-[var(--tt-line)] sm:px-6"
+              style={{ "--tt-arrive-delay": "240ms" } as React.CSSProperties}
+            >
+              {journey}
+            </div>
+          )}
+          <div
+            className={`animate-tt-card-in [animation-delay:360ms] ${journey ? "" : "lg:max-w-xl"}`}
+          >
+            {ticket}
+          </div>
+        </div>
+      </div>
+    </>
   );
 }
