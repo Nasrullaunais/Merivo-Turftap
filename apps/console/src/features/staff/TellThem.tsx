@@ -1,16 +1,18 @@
 import { Button, buttonVariants } from "@heroui/react";
 import { phoneShown, type StaffRole } from "@turftap/contract";
-import { Check, Copy, MessageCircle, Send, UserPlus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Check, CheckCheck, Copy, MessageCircle, Send, UserPlus } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 import { TONE_CLASS } from "../../components/look";
 import m from "../../i18n/en/staff";
 import tenants from "../../i18n/en/tenants";
+import { StaffFace } from "./StaffFace";
+import { whoIs } from "./staffModel";
 
 const COPIED_SHOWN_MS = 2000;
 
 type Props = {
-  person: { phone: string; role: StaffRole };
+  person: { phone: string; name: string | null; role: StaffRole };
   tenantName: string;
   /** True right after adding them: the window says so, with a tick. */
   isNew: boolean;
@@ -25,6 +27,9 @@ export function TellThem({ person, tenantName, isNew, onAddAnother, onDone }: Pr
   const message = m.signInMessage(tenantName, role, window.location.origin);
   const whatsAppLink = `https://wa.me/${person.phone.slice("+".length)}?text=${encodeURIComponent(message)}`;
   const [copied, setCopied] = useState(false);
+  // Where the clipboard is shut (an address without https), the message is selected to copy by hand.
+  const [selected, setSelected] = useState(false);
+  const bubble = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
     if (!copied) return;
@@ -33,8 +38,13 @@ export function TellThem({ person, tenantName, isNew, onAddAnother, onDone }: Pr
   }, [copied]);
 
   const copy = async () => {
-    await navigator.clipboard.writeText(message);
-    setCopied(true);
+    try {
+      await navigator.clipboard.writeText(message);
+      setCopied(true);
+    } catch {
+      if (bubble.current) window.getSelection()?.selectAllChildren(bubble.current);
+      setSelected(true);
+    }
   };
 
   return (
@@ -59,15 +69,23 @@ export function TellThem({ person, tenantName, isNew, onAddAnother, onDone }: Pr
         </div>
       )}
 
-      <figure className="grid gap-2 rounded-2xl bg-[var(--tt-field)] p-4">
-        <figcaption className="flex items-center gap-1.5 text-xs font-medium text-muted">
-          <MessageCircle aria-hidden size={13} />
-          {m.whatsAppTo(phone)}
+      <figure className="grid overflow-hidden rounded-2xl border border-[var(--tt-line)] bg-[var(--tt-field)]">
+        <figcaption className="flex items-center gap-2.5 border-b border-[var(--tt-line)] bg-[var(--tt-panel)] px-3.5 py-2.5">
+          <StaffFace name={person.name} size={32} />
+          <span className="grid min-w-0 flex-1">
+            <span className="truncate text-sm font-semibold">{whoIs(person)}</span>
+            <span className="text-xs text-muted">
+              {person.name ? m.whatsAppTo(phone) : m.whatsApp}
+            </span>
+          </span>
+          <MessageCircle aria-hidden size={18} className={`tt-tone-text ${TONE_CLASS.good}`} />
         </figcaption>
+        {/* The Owner sends it, so it sits on the right like any message they send. */}
         <blockquote
-          className={`max-w-md animate-tt-pop justify-self-start rounded-2xl rounded-tl-md px-3.5 py-2.5 text-sm leading-relaxed shadow-[var(--tt-shadow-card)] [animation-delay:150ms] tt-bubble ${TONE_CLASS.good}`}
+          className={`m-3.5 ms-10 grid max-w-md animate-tt-pop justify-self-end rounded-2xl rounded-tr-md px-3.5 pt-2.5 pb-1.5 text-sm leading-relaxed shadow-[var(--tt-shadow-card)] [animation-delay:150ms] tt-bubble ${TONE_CLASS.good}`}
         >
-          {message}
+          <p ref={bubble}>{message}</p>
+          <CheckCheck aria-hidden size={15} className="justify-self-end tt-tone-text opacity-70" />
         </blockquote>
       </figure>
 
@@ -102,24 +120,24 @@ export function TellThem({ person, tenantName, isNew, onAddAnother, onDone }: Pr
             </span>
           </span>
         </Button>
-        {!onAddAnother && (
-          <Button variant="tertiary" onPress={onDone} className="ms-auto">
-            {m.done}
-          </Button>
-        )}
       </div>
+      {selected && !copied && (
+        <p role="status" className="-mt-3 animate-tt-rise text-sm text-muted">
+          {m.copyByHand}
+        </p>
+      )}
 
-      {onAddAnother && (
-        <div className="flex flex-wrap items-center gap-2 border-t border-[var(--tt-line)] pt-4">
+      <div className="flex flex-wrap items-center gap-2 border-t border-[var(--tt-line)] pt-4">
+        {onAddAnother && (
           <Button variant="ghost" onPress={onAddAnother}>
             <UserPlus aria-hidden size={16} />
             {m.addAnother}
           </Button>
-          <Button variant="tertiary" onPress={onDone} className="ms-auto">
-            {m.done}
-          </Button>
-        </div>
-      )}
+        )}
+        <Button variant="tertiary" onPress={onDone} className="ms-auto">
+          {m.done}
+        </Button>
+      </div>
     </div>
   );
 }

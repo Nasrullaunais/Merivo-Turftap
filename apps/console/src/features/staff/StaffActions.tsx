@@ -7,7 +7,7 @@ import { useState } from "react";
 import { IconAction } from "../../components/IconAction";
 import m from "../../i18n/en/staff";
 import tenants from "../../i18n/en/tenants";
-import { ROLE_ICONS } from "./roleLook";
+import { ROLE_ICONS, TOUCH_SIZE } from "./roleLook";
 import { ReachStrip } from "./RoleReach";
 import { whoIs } from "./staffModel";
 import { useChangeStaff, useRemoveStaff } from "./useManageStaff";
@@ -191,6 +191,7 @@ export function RemoveStaff({ person, isMe, isOnlyOwner, tenantName }: RemovePro
         icon={UserX}
         label={m.removeFor(who)}
         hint={m.remove}
+        className={TOUCH_SIZE}
         isPending={removeStaff.isPending}
       />
       <AlertDialog.Backdrop>

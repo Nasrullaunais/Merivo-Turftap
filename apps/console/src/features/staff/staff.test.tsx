@@ -153,6 +153,17 @@ describe("SIG-03 invite staff from the Staff Console", () => {
     );
   });
 
+  it("afterAdding_copyMessage_withTheClipboardShut_selectsTheMessageToCopyByHand", async () => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: () => Promise.reject(new DOMException("Denied", "NotAllowedError")) },
+    });
+    await addAManager();
+    fireEvent.click(await screen.findByRole("button", { name: "Copy message" }));
+    expect(await screen.findByText(/The message is selected/)).toBeInTheDocument();
+    expect(window.getSelection()?.toString()).toContain("Hi! I've added you to Demo Sports");
+  });
+
   it("afterAdding_addSomeoneElse_startsAgainFromThePhoneNumber", async () => {
     await addAManager();
     fireEvent.click(await screen.findByRole("button", { name: "Add someone else" }));
@@ -278,6 +289,32 @@ describe("SIG-04 change or remove staff from the Staff Console", () => {
         "Front Desk",
       ),
     );
+  });
+
+  it("aChangedRole_leavesTheCardWhereItWas_soItDoesNotJumpAway", async () => {
+    signInForTesting(OWNER_PHONE);
+    const desk = { ...added, id: 10, userId: 20, phone: "+94770002222", role: "FRONT_DESK" };
+    let person = added;
+    mockApi({
+      "GET /v1/me": meAs("OWNER"),
+      "GET /v1/staff": () => ok(page([owner, person, desk])),
+      "GET /v1/venues": oneVenue,
+      "PATCH /v1/staff/9": () => {
+        person = { ...added, role: "FRONT_DESK", phone: "+94770003333" };
+        return ok(person);
+      },
+    });
+    renderApp("/staff");
+    const cards = await screen.findByRole("list", { name: "Staff" });
+    const names = () =>
+      within(cards)
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent);
+    await waitFor(() => expect(names()).toEqual(["Demo OwnerYou", "077 000 1111", "077 000 2222"]));
+    fireEvent.click(screen.getByRole("button", { name: /Role for 077 000 1111/ }));
+    fireEvent.click(await screen.findByRole("option", { name: /Front Desk/ }));
+    // Sorted afresh, 077 000 3333 would now come after 077 000 2222.
+    await waitFor(() => expect(names()).toEqual(["Demo OwnerYou", "077 000 3333", "077 000 2222"]));
   });
 
   it("owner_removesSomeoneOnlyAfterConfirming", async () => {
@@ -608,6 +645,40 @@ describe("Staff page filters", () => {
     expect(screen.getByText("1 of 2 people")).toBeInTheDocument();
     fireEvent.click(managers);
     expect(await within(cards).findByText("Demo Owner")).toBeInTheDocument();
+  });
+
+  it("aFaceInTheHeader_bringsBackThatPersonsCard_evenWhenARoleHidesIt", async () => {
+    signInForTesting(OWNER_PHONE);
+    mockApi({
+      "GET /v1/me": meAs("OWNER"),
+      "GET /v1/staff": page([owner, added]),
+      "GET /v1/venues": oneVenue,
+    });
+    renderApp("/staff");
+    const cards = await screen.findByRole("list", { name: "Staff" });
+    await within(cards).findByText("Demo Owner");
+    const roles = screen.getByRole("list", { name: "Staff by role" });
+    fireEvent.click(within(roles).getByRole("button", { name: "Managers" }));
+    await waitFor(() => expect(within(cards).queryByText("Demo Owner")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Show Demo Owner, Owner" }));
+    expect(await within(cards).findByText("Demo Owner")).toBeInTheDocument();
+    expect(within(roles).getByRole("button", { name: "Managers" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
+
+  it("aLoneOwner_isOfferedToInviteStaffBesideTheirOwnCard", async () => {
+    signInForTesting(OWNER_PHONE);
+    mockApi({
+      "GET /v1/me": meAs("OWNER"),
+      "GET /v1/staff": page([owner]),
+      "GET /v1/venues": oneVenue,
+    });
+    renderApp("/staff");
+    const cards = await screen.findByRole("list", { name: "Staff" });
+    fireEvent.click(await within(cards).findByRole("button", { name: "Invite staff" }));
+    expect(await screen.findByRole("dialog", { name: "Add staff" })).toBeInTheDocument();
   });
 
   it("nothingMatching_offersToShowEveryone", async () => {

@@ -4,12 +4,14 @@ import type { Staff, Venue } from "@turftap/contract/client";
 import { Phone, SearchX, Send, Users } from "lucide-react";
 import { useEffect, useRef } from "react";
 
-import { CardCell, CardGrid } from "../../components/CardGrid";
+import { AddCard, CardCell, CardGrid } from "../../components/CardGrid";
 import { EmptyState } from "../../components/EmptyState";
 import { IconAction } from "../../components/IconAction";
 import { sweepIndex } from "../../components/look";
+import { useGlide } from "../../components/useGlide";
 import { usePresence } from "../../components/usePresence";
 import m from "../../i18n/en/staff";
+import { TOUCH_SIZE } from "./roleLook";
 import { ReachStrip } from "./RoleReach";
 import { RemoveStaff, RoleBlock, RolePicker } from "./StaffActions";
 import { StaffFace } from "./StaffFace";
@@ -58,8 +60,10 @@ type Props = {
   /** Everyone on the page before filters, for the only-Owner rule. */
   all: Staff[];
   shown: Staff[];
-  /** Someone just added: once the add window closes, their card scrolls into view and lands. */
-  landingId?: number;
+  /** People just added: once the add window closes, their cards scroll into view and land. */
+  landingIds: ReadonlySet<number>;
+  /** A face pressed in the header: that card scrolls into view and flashes; `at` repeats it. */
+  spot?: { id: number; at: number };
   myUserId: number;
   tenantName: string;
   venues: Venue[] | undefined;
@@ -67,12 +71,23 @@ type Props = {
   canManage: boolean;
   /** Owners: send the sign-in link again. */
   onTell?: (person: Staff) => void;
+  /** Owners: while they are the whole team, a dashed card beside theirs adds the next person. */
+  onAdd?: () => void;
   onShowEveryone: () => void;
 };
 
 /** SIG-04 to SIG-06: each person as a card with their role, what it opens and where they work. */
-export function StaffCards({ all, shown, landingId, onShowEveryone, ...card }: Props) {
+export function StaffCards({
+  all,
+  shown,
+  landingIds,
+  spot,
+  onAdd,
+  onShowEveryone,
+  ...card
+}: Props) {
   const present = usePresence(shown, (person) => person.id);
+  const glide = useGlide<HTMLDivElement>();
   if (present.length === 0)
     return all.length > 0 ? (
       <EmptyState
@@ -92,39 +107,59 @@ export function StaffCards({ all, shown, landingId, onShowEveryone, ...card }: P
       </EmptyState>
     );
   return (
-    <CardGrid label={m.title} min={CARD_MIN}>
-      {present.map((one, index) => (
-        <CardCell
-          key={one.key}
-          present={{ ...one, isNew: one.item.id === landingId }}
-          index={index}
-        >
-          <StaffCard
-            person={one.item}
-            staff={all}
-            isLanding={one.item.id === landingId}
-            {...card}
-          />
-        </CardCell>
-      ))}
-    </CardGrid>
+    <div ref={glide}>
+      <CardGrid label={m.title} min={CARD_MIN}>
+        {present.map((one, index) => (
+          <CardCell
+            key={one.key}
+            glide={one.key}
+            present={{ ...one, isNew: landingIds.has(one.item.id) }}
+            index={index}
+          >
+            <StaffCard
+              person={one.item}
+              staff={all}
+              isLanding={landingIds.has(one.item.id)}
+              spotAt={spot?.id === one.item.id ? spot.at : undefined}
+              {...card}
+            />
+          </CardCell>
+        ))}
+        {onAdd && all.length === 1 && <AddCard label={m.inviteFirst} onPress={onAdd} />}
+      </CardGrid>
+    </div>
   );
 }
 
-type CardProps = Omit<Props, "all" | "shown" | "landingId" | "onShowEveryone"> & {
+type CardProps = Omit<
+  Props,
+  "all" | "shown" | "landingIds" | "spot" | "onAdd" | "onShowEveryone"
+> & {
   person: Staff;
   staff: Staff[];
   isLanding: boolean;
+  spotAt: number | undefined;
 };
 
-function StaffCard({ person, staff, isLanding, myUserId, tenantName, ...props }: CardProps) {
+function StaffCard({
+  person,
+  staff,
+  isLanding,
+  spotAt,
+  myUserId,
+  tenantName,
+  ...props
+}: CardProps) {
   const { venues, canManage, onTell } = props;
   const card = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (!isLanding) return;
+    if (!isLanding && !spotAt) return;
     const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    card.current?.scrollIntoView?.({ behavior: calm ? "auto" : "smooth", block: "nearest" });
-  }, [isLanding]);
+    card.current?.scrollIntoView?.({
+      behavior: calm ? "auto" : "smooth",
+      block: spotAt ? "center" : "nearest",
+    });
+  }, [isLanding, spotAt]);
   const isMe = person.userId === myUserId;
   const onlyOwner = isOnlyOwner(person, staff);
   const who = whoIs(person);
@@ -137,11 +172,21 @@ function StaffCard({ person, staff, isLanding, myUserId, tenantName, ...props }:
         aria-hidden
         className="pointer-events-none absolute inset-0 -z-10 tt-glow tt-hue-people"
       />
+      {spotAt && (
+        <span
+          key={spotAt}
+          aria-hidden
+          className="pointer-events-none absolute inset-0 z-[2] tt-flash tt-hue-people [animation-delay:var(--tt-dur-3)]"
+        />
+      )}
       <header className="flex items-start gap-3 p-4 pb-3">
         <StaffFace name={person.name} size={48} />
         <div className="grid min-w-0 flex-1 gap-0.5 pt-0.5">
           <h3 className="flex min-w-0 items-center gap-2">
-            <span className="truncate text-lg font-semibold tracking-tight tabular-nums">
+            <span
+              title={who}
+              className="line-clamp-2 text-lg leading-snug font-semibold tracking-tight break-words tabular-nums"
+            >
               {who}
             </span>
             {isMe && (
@@ -168,6 +213,7 @@ function StaffCard({ person, staff, isLanding, myUserId, tenantName, ...props }:
               icon={Send}
               label={m.tellFor(who)}
               hint={m.tell}
+              className={TOUCH_SIZE}
               onPress={() => onTell(person)}
             />
           )}

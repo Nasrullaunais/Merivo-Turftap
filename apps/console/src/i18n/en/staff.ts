@@ -18,6 +18,8 @@ export default {
     /** "5 people", with the number drawn apart. */
     people: (count: number) => (count === 1 ? "person" : "people"),
     team: "The team",
+    /** A face in the header, which brings that person's card into view. */
+    showCard: (who: string) => `Show ${who}`,
     more: (count: number) => `+${count}`,
     venueLabel: "Who works at",
     everyVenue: "All venues",
@@ -26,6 +28,8 @@ export default {
     atVenue: (venue: string) => `at ${venue}`,
   },
   addTitle: "Add staff",
+  /** The dashed card beside a lone Owner, named as Today's Get set up step. */
+  inviteFirst: "Invite staff",
   phoneLabel: "Phone number",
   phoneInvalid: "Enter a phone number like 077 123 4567",
   alreadyStaff: (who: string, role: string) => `${who} is already staff here, as ${role}`,
@@ -64,11 +68,14 @@ export default {
   added: (phone: string, role: string) => `${phone} is added as ${role}.`,
   tellThem: "Tell them where to sign in, from your own WhatsApp.",
   whatsAppTo: (phone: string) => `WhatsApp to ${phone}`,
+  /** Under the chat's name when the name is already their number. */
+  whatsApp: "WhatsApp",
   signInMessage: (tenant: string, role: string, consoleUrl: string) =>
     `Hi! I've added you to ${tenant} on TurfTap as ${role}. Sign in at ${consoleUrl} with this phone number.`,
   sendOnWhatsApp: "Send on WhatsApp",
   copyMessage: "Copy message",
   copied: "Copied",
+  copyByHand: "The message is selected: copy it with your keyboard or a long press.",
   addAnother: "Add someone else",
   done: "Done",
   tell: "Tell them",
@@ -99,4 +106,5 @@ export default {
   unknownVenue: (id: number) => `Venue ${id}`,
   changeVenues: "Change venues",
   changeVenuesFor: (who: string) => `Change venues for ${who}`,
+  whereWorks: (who: string) => `Where does ${who} work?`,
 };

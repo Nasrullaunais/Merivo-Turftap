@@ -6,6 +6,7 @@ import { type FormEvent, useState } from "react";
 import { IconAction } from "../../components/IconAction";
 import { LoadingButton } from "../../components/LoadingButton";
 import m from "../../i18n/en/staff";
+import { TOUCH_SIZE } from "./roleLook";
 import { whoIs } from "./staffModel";
 import { useChangeStaff } from "./useManageStaff";
 import type { VenueAccess } from "./venueAccess";
@@ -37,10 +38,16 @@ export function StaffVenues({ person, canManage, venues }: Props) {
       </div>
       {canChange && (
         <Popover isOpen={editing} onOpenChange={setEditing}>
-          <IconAction icon={Pencil} label={m.changeVenuesFor(who)} hint={m.changeVenues} />
+          <IconAction
+            icon={Pencil}
+            label={m.changeVenuesFor(who)}
+            hint={m.changeVenues}
+            className={TOUCH_SIZE}
+          />
           <Popover.Content placement="top end" className="w-[min(24rem,calc(100vw-2rem))]">
             <Popover.Dialog aria-label={m.changeVenuesFor(who)}>
               <ChangeVenuesForm
+                who={who}
                 person={person}
                 venues={venues}
                 onDone={(didSave) => {
@@ -57,12 +64,13 @@ export function StaffVenues({ person, canManage, venues }: Props) {
 }
 
 type FormProps = {
+  who: string;
   person: Staff;
   venues: Venue[] | undefined;
   onDone: (didSave: boolean) => void;
 };
 
-function ChangeVenuesForm({ person, venues, onDone }: FormProps) {
+function ChangeVenuesForm({ who, person, venues, onDone }: FormProps) {
   const changeStaff = useChangeStaff();
   const [access, setAccess] = useState<VenueAccess>({
     allVenues: person.allVenues,
@@ -83,6 +91,7 @@ function ChangeVenuesForm({ person, venues, onDone }: FormProps) {
 
   return (
     <Form className="grid gap-4" onSubmit={submit}>
+      <p className="text-base font-semibold tracking-tight">{m.whereWorks(who)}</p>
       <VenueAccessFields value={access} onChange={setAccess} venues={venues} isInvalid={tried} />
       <div className="flex gap-2">
         <LoadingButton type="submit" size="sm" isPending={changeStaff.isPending}>

@@ -7,6 +7,7 @@ import { useState } from "react";
 
 import { FormModal } from "../../../components/FormModal";
 import { TrackPills } from "../../../components/Pills";
+import { useSteadyOrder } from "../../../components/useSteadyOrder";
 import { canOpen } from "../../../config/routePermissions";
 import { AddStaffFlow } from "../../../features/staff/AddStaffFlow";
 import { StaffCards, StaffCardsSkeleton } from "../../../features/staff/StaffCards";
@@ -38,6 +39,7 @@ export const Route = createFileRoute("/_signedIn/_tenant/staff")({
 });
 
 const EVERY_VENUE = "all";
+const NO_ONE: ReadonlySet<number> = new Set();
 
 function StaffPage() {
   const { tenant, me } = Route.useRouteContext();
@@ -59,15 +61,16 @@ function StaffPage() {
   const [isAdding, setAdding] = useState(add === "staff");
   // Bumped on each opening, so the flow starts again from its first step.
   const [round, setRound] = useState(0);
-  // Someone added in the window lands on the page only once the window is out of the way.
-  const [justAdded, setJustAdded] = useState<number>();
-  const [landingId, setLandingId] = useState<number>();
+  // People added in the window land on the page only once the window is out of the way.
+  const [justAdded, setJustAdded] = useState<number[]>([]);
+  const [landingIds, setLandingIds] = useState(NO_ONE);
+  const [spot, setSpot] = useState<{ id: number; at: number }>();
   const showAdding = (isOpen: boolean) => {
     setAdding(isOpen);
     if (isOpen) setRound((count) => count + 1);
     if (!isOpen) {
-      setLandingId(justAdded);
-      setJustAdded(undefined);
+      setLandingIds(new Set(justAdded));
+      setJustAdded([]);
     }
     if (!isOpen && add) void navigate({ search: {}, replace: true });
   };
@@ -76,10 +79,16 @@ function StaffPage() {
     setVenueId(undefined);
     setSearch("");
   };
+  // A face in the header is in the venue picked, but its card may be hidden by the role or search.
+  const showCard = (person: Staff) => {
+    if (!hasRole(role)(person)) setRole(undefined);
+    if (!matches(search)(person)) setSearch("");
+    setSpot({ id: person.id, at: Date.now() });
+  };
 
   const activeVenues = venues?.filter((venue) => venue.active);
   const picked = activeVenues?.find((venue) => venue.id === venueId);
-  const all = staff ? [...staff].sort(byRoleThenName) : [];
+  const all = useSteadyOrder(staff, byRoleThenName, (person) => person.id);
   const team = staff && all.filter(worksAt(picked?.id));
   const shown = (team ?? []).filter(hasRole(role)).filter(matches(search));
   const where = picked
@@ -105,6 +114,7 @@ function StaffPage() {
         where={where}
         role={role}
         onRole={setRole}
+        onFace={showCard}
         pills={
           activeVenues &&
           activeVenues.length > 1 && (
@@ -148,12 +158,14 @@ function StaffPage() {
         <StaffCards
           all={all}
           shown={shown}
-          landingId={landingId}
+          landingIds={landingIds}
+          spot={spot}
           myUserId={me.id}
           tenantName={tenant.name}
           venues={venues}
           canManage={can(tenant, "staff:update")}
           onTell={canAdd ? tell : undefined}
+          onAdd={canAdd ? () => showAdding(true) : undefined}
           onShowEveryone={showEveryone}
         />
       )}
@@ -174,7 +186,7 @@ function StaffPage() {
               venues={venues}
               onAdded={(person) => {
                 showEveryone();
-                setJustAdded(person.id);
+                setJustAdded((ids) => [...ids, person.id]);
               }}
               onDone={() => showAdding(false)}
             />
