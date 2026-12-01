@@ -76,6 +76,7 @@ const pageParts = {
   "GET /v1/blocked-times": page([]),
   "GET /v1/photos": page([]),
   "GET /v1/closed-dates": page([]),
+  "GET /v1/payments": page([]),
 };
 
 const bodiesOf = (fetch: ReturnType<typeof mockApi>, method: string) =>
