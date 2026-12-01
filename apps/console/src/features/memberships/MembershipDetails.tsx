@@ -1,18 +1,18 @@
 import { Button, Form } from "@heroui/react";
+import { phoneShown } from "@turftap/contract";
 import type { Membership } from "@turftap/contract/client";
 import { ApiError, lkr, rupeesOf } from "@turftap/ui";
-import { BadgeCheck, Banknote, CalendarRange, MapPin, Phone } from "lucide-react";
+import { Banknote, CalendarRange, MapPin, Phone, RefreshCw } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 
 import { Collapse } from "../../components/Collapse";
+import { DaysRing } from "../../components/DaysRing";
 import { LoadingButton } from "../../components/LoadingButton";
-import { MembershipDaysBar } from "../../components/MembershipDaysBar";
 import { MEMBERSHIP_ICONS, MEMBERSHIP_TONES } from "../../components/membershipLook";
 import { MoneyLine } from "../../components/MoneyLine";
 import { PriceField } from "../../components/PriceField";
 import { RecordHistory } from "../../components/RecordHistory";
 import { StatePill } from "../../components/StatePill";
-import { TopicTile } from "../../components/TopicTile";
 import m from "../../i18n/en/memberships";
 import { useTakeCash } from "../../lib/payments/useTakeCash";
 
@@ -24,6 +24,8 @@ type Props = {
   canTakeCash: boolean;
   /** Take cash already unfolded when the window opens, as from Today. */
   ready?: "cash";
+  /** MEM-04: sell the same plan again to the same customer. */
+  onRenew?: () => void;
 };
 
 /** MEM-02, PAY-08, HIS-02: one membership's plan, dates and money, then what happened to it. */
@@ -34,6 +36,7 @@ export function MembershipDetails({
   today,
   canTakeCash,
   ready,
+  onRenew,
 }: Props) {
   const { status } = membership;
   const [isTakingCash, setTakingCash] = useState(ready === "cash");
@@ -46,9 +49,9 @@ export function MembershipDetails({
   };
   return (
     <div ref={root} tabIndex={-1} className="grid gap-5 outline-none">
-      <div className="grid gap-3 rounded-2xl border border-[var(--tt-line)] p-3">
-        <div className="flex items-center gap-3">
-          <TopicTile hue="membership" icon={BadgeCheck} size={40} className="rounded-xl" />
+      <div className="relative isolate grid gap-3 overflow-hidden rounded-2xl border border-[var(--tt-line)] tt-glow tt-hue-membership p-4">
+        <div className="flex items-center gap-4">
+          <DaysRing membership={membership} today={today} />
           <div className="grid min-w-0 flex-1">
             <span className="truncate font-semibold">{membership.planName}</span>
             <span className="inline-flex items-center gap-1.5 text-sm text-muted tabular-nums">
@@ -67,7 +70,7 @@ export function MembershipDetails({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
           <span className="inline-flex items-center gap-1.5 tabular-nums">
             <Phone aria-hidden size={14} />
-            {membership.customerPhone}
+            {phoneShown(membership.customerPhone)}
           </span>
           {venueName && (
             <span className="inline-flex items-center gap-1.5">
@@ -76,14 +79,6 @@ export function MembershipDetails({
             </span>
           )}
         </div>
-        {status === "ACTIVE" && today && (
-          <MembershipDaysBar
-            startsOn={membership.startsOn}
-            endsOn={membership.endsOn}
-            today={today}
-            index={0}
-          />
-        )}
         <MoneyLine {...membership} labels={m} />
       </div>
       {owes && (
@@ -101,6 +96,16 @@ export function MembershipDetails({
             <CashForm key={membership.balance.amount} membership={membership} onDone={paid} />
           </Collapse>
         </div>
+      )}
+      {onRenew && (
+        <Button variant="secondary" onPress={onRenew} className="group justify-self-start">
+          <RefreshCw
+            aria-hidden
+            size={16}
+            className="transition-transform duration-(--tt-dur-3) group-hover:rotate-180"
+          />
+          {m.renew}
+        </Button>
       )}
       <RecordHistory
         record={{ type: "membership", id: membership.id }}

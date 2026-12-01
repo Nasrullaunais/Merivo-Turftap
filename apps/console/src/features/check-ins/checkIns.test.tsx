@@ -1,4 +1,4 @@
-import type { CheckIn, Membership } from "@turftap/contract/client";
+import type { CheckIn, Membership, MembershipPlan } from "@turftap/contract/client";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -69,6 +69,17 @@ const membership = (fields: Partial<Membership> & Pick<Membership, "id">): Membe
 
 const paidUp = membership({ id: 71 });
 
+const monthly: MembershipPlan = {
+  id: 21,
+  venueId: 4,
+  name: "Gym monthly",
+  lengthCount: 1,
+  lengthUnit: "MONTHS",
+  price: lkr(5_000),
+  active: true,
+  ...times,
+};
+
 const checkInOf = (fields: Partial<CheckIn> & Pick<CheckIn, "id">): CheckIn => ({
   venueId: 4,
   membershipId: paidUp.id,
@@ -117,9 +128,20 @@ function mockDeskApi({ memberships, checkIns = [], venue = {}, checkIn = () => u
       );
     },
     "GET /v1/memberships": (request: Request) => {
-      const customerId = new URL(request.url).searchParams.get("customerId");
-      return ok(page(memberships.filter((each) => String(each.customerId) === customerId)));
+      const query = new URL(request.url).searchParams;
+      const customerId = query.get("customerId");
+      const status = query.get("status");
+      return ok(
+        page(
+          memberships.filter(
+            (each) =>
+              (customerId === null || String(each.customerId) === customerId) &&
+              (status === null || each.status === status),
+          ),
+        ),
+      );
     },
+    "GET /v1/membership-plans": page([monthly]),
     "GET /v1/check-ins": () => ok(page([...checkIns].reverse())),
     "POST /v1/check-ins": async (request: Request) => {
       const body = (await request.json()) as { membershipId: number };
@@ -279,6 +301,102 @@ describe("MEM-05 check-ins at the desk", () => {
 
     expect(await card.findByText("In today at 07:10")).toBeInTheDocument();
     expect(card.queryByRole("button", { name: "Check in" })).toBeNull();
+  });
+
+  it("faces_oneTapOpensAMemberNotInYet_andLeavesOutWhoIsAlreadyIn", async () => {
+    const nimalis = membership({
+      id: 76,
+      customerId: nimali.id,
+      customerName: nimali.name,
+      customerPhone: nimali.phone,
+    });
+    mockDeskApi({
+      memberships: [paidUp, nimalis],
+      checkIns: [checkInOf({ id: 84, membershipId: nimalis.id, customerId: nimali.id })],
+    });
+    renderApp("/check-ins");
+
+    const faces = within(await screen.findByRole("list", { name: "Not in yet today" }));
+    expect(faces.queryByRole("button", { name: /Nimali Silva/ })).toBeNull();
+    fireEvent.click(faces.getByRole("button", { name: "Saman Perera" }));
+
+    const card = within(await screen.findByRole("list", { name: "Saman Perera's memberships" }));
+    expect(card.getByRole("button", { name: "Check in" })).toBeInTheDocument();
+    expect(await searchBox()).toHaveValue("077 000 1111");
+  });
+
+  it("faces_checkInFromTheCard_inOnePress_movesThemToToday", async () => {
+    const sent = mockDeskApi({ memberships: [paidUp] });
+    renderApp("/check-ins");
+
+    const faces = within(await screen.findByRole("list", { name: "Not in yet today" }));
+    fireEvent.click(faces.getByRole("button", { name: "Check in Saman Perera" }));
+
+    expect(await faces.findByText("In at 08:30")).toBeInTheDocument();
+    await waitFor(() => expect(sent.checkIns).toEqual([{ membershipId: paidUp.id }]));
+    expect(await today().findByText("Saman Perera")).toBeInTheDocument();
+  });
+
+  it("faces_owingABalance_takeCashOpensThemWithTheCashFormReady", async () => {
+    mockDeskApi({ memberships: [membership({ id: 78, paid: lkr(0), balance: lkr(5_000) })] });
+    renderApp("/check-ins");
+
+    const faces = within(await screen.findByRole("list", { name: "Not in yet today" }));
+    expect(faces.queryByRole("button", { name: "Check in Saman Perera" })).toBeNull();
+    fireEvent.click(faces.getByRole("button", { name: "Take cash from Saman Perera" }));
+
+    const card = within(await screen.findByRole("list", { name: "Saman Perera's memberships" }));
+    expect(card.getByRole("button", { name: "Take cash" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect(card.getByLabelText(/^Amount/)).toHaveValue(5000);
+  });
+
+  it("ended_renewOpensTheSaleWithTheCustomerAndPlanAnswered", async () => {
+    mockDeskApi({
+      memberships: [
+        membership({ id: 77, startsOn: "2026-12-01", endsOn: "2026-12-31", status: "ENDED" }),
+      ],
+    });
+
+    const card = await findCustomer("077 000 1111");
+    expect(card.getByText("Ended")).toBeInTheDocument();
+    fireEvent.click(card.getByRole("button", { name: "Renew" }));
+
+    const sale = within(await screen.findByRole("dialog", { name: "Sell a membership" }));
+    const answers = within(sale.getByRole("list", { name: "Sale so far" }));
+    expect(answers.getByText("Gym monthly")).toBeInTheDocument();
+    expect(answers.getByText("Saman Perera")).toBeInTheDocument();
+    expect(await sale.findByRole("heading", { name: "Payment" })).toBeInTheDocument();
+  });
+
+  it("arrival_checkInsAlreadyMadeDoNotFlashAsNew_butANewOneDoes", async () => {
+    const nimalis = membership({
+      id: 79,
+      customerId: nimali.id,
+      customerName: nimali.name,
+      customerPhone: nimali.phone,
+    });
+    mockDeskApi({
+      memberships: [paidUp, nimalis],
+      checkIns: [
+        checkInOf({
+          id: 85,
+          membershipId: nimalis.id,
+          customerId: nimali.id,
+          customerName: nimali.name,
+        }),
+      ],
+    });
+    renderApp("/check-ins");
+
+    const earlier = (await screen.findByText("Nimali Silva")).closest("li")!;
+    expect(earlier.querySelector(".tt-landed")).toBeNull();
+    const faces = within(await screen.findByRole("list", { name: "Not in yet today" }));
+    fireEvent.click(faces.getByRole("button", { name: "Check in Saman Perera" }));
+    const made = (await today().findByText("Saman Perera")).closest("li")!;
+    expect(made.querySelector(".tt-landed")).not.toBeNull();
   });
 
   it("undo_removesARecentCheckInFromToday", async () => {

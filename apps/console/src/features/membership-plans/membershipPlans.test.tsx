@@ -16,6 +16,8 @@ const meAs = (role: StaffRole) => ({
   tenants: [myTenant({ id: 1, slug: "demo", name: "Demo Sports", role })],
 });
 const ok = (data: unknown) => Response.json({ status: 200, message: "success", data });
+const created = (data: unknown) =>
+  Response.json({ status: 201, message: "success", data }, { status: 201 });
 const page = (content: object[]) => ({
   content,
   page: 0,
@@ -65,145 +67,218 @@ const tenDays = {
   price: { amount: 200_000, currency: "LKR" },
 };
 
-const sectionOf = (venueName: string) =>
-  screen.getByRole("heading", { name: venueName }).closest("section")!;
+const anyPlan = { ...monthly, id: 23, venueId: 5, name: "Cue monthly" };
+const soldOn = (planId: number) => ({
+  id: 70 + planId,
+  venueId: 3,
+  planId,
+  planName: "Gym monthly",
+  customerId: 9,
+  customerName: "Saman Perera",
+  customerPhone: "+94770001111",
+  startsOn: "2026-11-20",
+  endsOn: "2026-12-19",
+  status: "ACTIVE",
+  channel: "CONSOLE",
+  price: monthly.price,
+  amountDue: { amount: 0, currency: "LKR" },
+  paid: monthly.price,
+  balance: { amount: 0, currency: "LKR" },
+  expiresAt: null,
+  cancelReason: null,
+  bankAccount: null,
+  ...times,
+});
 
-describe("MEM-01 Membership Plans", () => {
-  it("plans_showUnderTheirVenueWithLengthAndPrice", async () => {
-    signInForTesting(PHONE);
-    mockApi({
-      "GET /v1/me": meAs("MANAGER"),
+/** The Gym page's calls; `routes` adds or replaces any of them. */
+function mockGymApi(role: StaffRole, routes: Record<string, unknown>) {
+  signInForTesting(PHONE);
+  return mockApi({
+    "GET /v1/me": meAs(role),
+    "GET /v1/events": () => new Response(new ReadableStream(), { status: 200 }),
+    "GET /v1/payments": page([]),
+    "GET /v1/check-ins": page([]),
+    "GET /v1/memberships": page([]),
+    ...routes,
+  });
+}
+
+const plansRow = () => within(screen.getByRole("region", { name: /^Plans/ }));
+const planNames = () =>
+  plansRow()
+    .getAllByRole("article")
+    .map((each) => each.getAttribute("aria-label"));
+
+async function openAddPlan() {
+  fireEvent.click(await screen.findByRole("button", { name: "Add a plan" }));
+  return within(await screen.findByRole("dialog", { name: "Add a plan" }));
+}
+
+describe("MEM-01 Membership Plans on the Gym page", () => {
+  it("plan_showsItsLengthPriceAndHowManyHoldIt", async () => {
+    mockGymApi("MANAGER", {
+      "GET /v1/venues": page([arena]),
+      "GET /v1/membership-plans": page([monthly]),
+      "GET /v1/memberships": page([soldOn(21)]),
+    });
+    renderApp("/gym");
+
+    const card = within(await screen.findByRole("article", { name: "Gym monthly" }));
+    expect(card.getByText("1")).toBeInTheDocument();
+    expect(card.getByText("month")).toBeInTheDocument();
+    expect(card.getByText("LKR 5,000")).toBeInTheDocument();
+    expect(await card.findByText("1 active")).toBeInTheDocument();
+  });
+
+  it("twoGyms_eachGymsPlansSitUnderItsName_andPickingAGymShowsOnlyItsPlans", async () => {
+    mockGymApi("MANAGER", {
       "GET /v1/venues": page([arena, gym]),
       "GET /v1/membership-plans": page([monthly, tenDays]),
     });
-    renderApp("/membership-plans");
-    const card = await screen.findByRole("article", { name: "Gym monthly" });
-    expect(sectionOf("City Arena")).toContainElement(card);
-    expect(within(card).getByText("1 month")).toBeInTheDocument();
-    expect(within(card).getByText("LKR 5,000")).toBeInTheDocument();
-    const pass = within(sectionOf("Kandy Fitness")).getByRole("article", { name: "10-day pass" });
-    expect(within(pass).getByText("10 days")).toBeInTheDocument();
+    renderApp("/gym");
+
+    const kandy = within(await screen.findByRole("list", { name: "Kandy Fitness" }));
+    expect(kandy.getByRole("article", { name: "10-day pass" })).toBeInTheDocument();
+    expect(kandy.queryByRole("article", { name: "Gym monthly" })).toBeNull();
+    fireEvent.click(
+      within(screen.getByRole("radiogroup", { name: "Venue" })).getByText("Kandy Fitness"),
+    );
+
+    await waitFor(() => expect(planNames()).toEqual(["10-day pass"]));
+    expect(screen.queryByRole("list", { name: "City Arena" })).toBeNull();
+  });
+
+  it("twoGyms_addingUnderAGymStartsAtThatGym", async () => {
+    mockGymApi("OWNER", {
+      "GET /v1/venues": page([arena, gym]),
+      "GET /v1/membership-plans": page([monthly, tenDays]),
+    });
+    renderApp("/gym");
+
+    const kandy = within(await screen.findByRole("list", { name: "Kandy Fitness" }));
+    fireEvent.click(kandy.getByRole("button", { name: "Add a plan" }));
+
+    const dialog = within(await screen.findByRole("dialog", { name: "Add a plan" }));
+    expect(dialog.getByRole("radio", { name: "Kandy Fitness" })).toBeChecked();
   });
 
   it("venuesWithoutAGym_areLeftOut", async () => {
-    signInForTesting(PHONE);
-    mockApi({
-      "GET /v1/me": meAs("MANAGER"),
+    mockGymApi("MANAGER", {
       "GET /v1/venues": page([gym, poolHall]),
-      "GET /v1/membership-plans": page([tenDays]),
+      "GET /v1/membership-plans": page([tenDays, anyPlan]),
     });
-    renderApp("/membership-plans");
+    renderApp("/gym");
+
     expect(await screen.findByRole("article", { name: "10-day pass" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Cue Club" })).toBeNull();
+    expect(planNames()).toEqual(["10-day pass"]);
+    expect(screen.queryByRole("radiogroup", { name: "Venue" })).toBeNull();
   });
 
-  it("noVenueWithAGym_saysHowToTurnOneOn", async () => {
-    signInForTesting(PHONE);
-    mockApi({
-      "GET /v1/me": meAs("MANAGER"),
+  it("noVenueWithAGym_saysWhereToTurnOneOn", async () => {
+    mockGymApi("OWNER", {
       "GET /v1/venues": page([poolHall]),
       "GET /v1/membership-plans": page([]),
     });
-    renderApp("/membership-plans");
-    expect(await screen.findByText(/No venue has a gym yet/)).toBeInTheDocument();
+    renderApp("/gym");
+
+    expect(await screen.findByText("No venue has a gym yet.")).toBeInTheDocument();
+    const content = within(screen.getByRole("main"));
+    expect(content.getByRole("link", { name: "Venues" })).toHaveAttribute("href", "/venues");
   });
 
-  it("manager_addsATenDayPlanFromTheVenuesOwnAddCard", async () => {
-    signInForTesting(PHONE);
+  it("addPlan_aReadyLengthSuggestsTheName_atThePickedGym", async () => {
     const sent: unknown[] = [];
     let plans: object[] = [monthly];
-    mockApi({
-      "GET /v1/me": meAs("MANAGER"),
+    const quarterly = {
+      ...tenDays,
+      id: 24,
+      name: "3 months",
+      lengthCount: 3,
+      lengthUnit: "MONTHS",
+    };
+    mockGymApi("MANAGER", {
       "GET /v1/venues": page([arena, gym]),
       "GET /v1/membership-plans": () => ok(page(plans)),
       "POST /v1/membership-plans": async (request: Request) => {
         sent.push(await request.json());
-        plans = [monthly, tenDays];
-        return Response.json({ status: 201, message: "success", data: tenDays }, { status: 201 });
+        plans = [monthly, quarterly];
+        return created(quarterly);
       },
     });
-    renderApp("/membership-plans");
+    renderApp("/gym");
     await screen.findByRole("article", { name: "Gym monthly" });
-    fireEvent.click(within(sectionOf("Kandy Fitness")).getByRole("button", { name: "Add a plan" }));
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByRole("radio", { name: "Kandy Fitness" })).toBeChecked();
-    fireEvent.change(within(dialog).getByLabelText(/^Name/), {
-      target: { value: "10-day pass" },
-    });
-    fireEvent.change(within(dialog).getByRole("spinbutton", { name: /^Length/ }), {
-      target: { value: "10" },
-    });
-    fireEvent.click(within(dialog).getByRole("radio", { name: "Days" }));
-    fireEvent.change(within(dialog).getByLabelText(/^Price/), { target: { value: "2000" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Add plan" }));
-
-    await waitFor(() =>
-      expect(within(sectionOf("Kandy Fitness")).getByText("10-day pass")).toBeInTheDocument(),
+    fireEvent.click(
+      within(screen.getByRole("radiogroup", { name: "Venue" })).getByText("Kandy Fitness"),
     );
+
+    const dialog = await openAddPlan();
+    expect(dialog.getByRole("radio", { name: "Kandy Fitness" })).toBeChecked();
+    expect(dialog.getByLabelText(/^Name/)).toHaveValue("Monthly");
+    fireEvent.click(dialog.getByRole("radio", { name: "3 months" }));
+    expect(dialog.getByLabelText(/^Name/)).toHaveValue("3 months");
+    fireEvent.change(dialog.getByLabelText(/^Price/), { target: { value: "15000" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Add plan" }));
+
+    expect(await screen.findByRole("article", { name: "3 months" })).toBeInTheDocument();
     expect(sent).toEqual([
       {
         venueId: 4,
-        name: "10-day pass",
-        lengthCount: 10,
-        lengthUnit: "DAYS",
-        price: { amount: 200_000, currency: "LKR" },
+        name: "3 months",
+        lengthCount: 3,
+        lengthUnit: "MONTHS",
+        price: { amount: 1_500_000, currency: "LKR" },
       },
     ]);
   });
 
-  it("addPlan_refusesMoreMonthsThanAPlanMayLast", async () => {
-    signInForTesting(PHONE);
-    const fetch = mockApi({
-      "GET /v1/me": meAs("MANAGER"),
+  it("addPlan_otherLength_namesItself_andRefusesMoreMonthsThanAPlanMayLast", async () => {
+    const fetch = mockGymApi("MANAGER", {
       "GET /v1/venues": page([arena]),
       "GET /v1/membership-plans": page([]),
     });
-    renderApp("/membership-plans");
-    fireEvent.click((await screen.findAllByRole("button", { name: "Add a plan" }))[0]!);
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).queryByRole("radiogroup", { name: "Venue" })).toBeNull();
-    fireEvent.change(within(dialog).getByLabelText(/^Name/), { target: { value: "Forever" } });
-    fireEvent.change(within(dialog).getByRole("spinbutton", { name: /^Length/ }), {
+    renderApp("/gym");
+    const dialog = await openAddPlan();
+    expect(dialog.queryByRole("radiogroup", { name: "Venue" })).toBeNull();
+
+    fireEvent.click(dialog.getByRole("radio", { name: "Other" }));
+    expect(dialog.getByLabelText(/^Name/)).toHaveValue("10-day pass");
+    fireEvent.click(dialog.getByRole("radio", { name: "Months" }));
+    fireEvent.change(dialog.getByRole("spinbutton", { name: /^Length/ }), {
       target: { value: "30" },
     });
-    fireEvent.change(within(dialog).getByLabelText(/^Price/), { target: { value: "9000" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Add plan" }));
+    fireEvent.change(dialog.getByLabelText(/^Name/), { target: { value: "Forever" } });
+    fireEvent.change(dialog.getByLabelText(/^Price/), { target: { value: "9000" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Add plan" }));
 
     expect(
-      await within(dialog).findByText("Must be a whole number from 1 to 24 months"),
+      await dialog.findByText("Must be a whole number from 1 to 24 months"),
     ).toBeInTheDocument();
     const posts = fetch.mock.calls.filter(([request]) => (request as Request).method === "POST");
     expect(posts).toHaveLength(0);
   });
 
-  it("manager_isToldTheNameIsTaken", async () => {
-    signInForTesting(PHONE);
-    mockApi({
-      "GET /v1/me": meAs("MANAGER"),
+  it("addPlan_isToldTheNameIsTaken", async () => {
+    mockGymApi("MANAGER", {
       "GET /v1/venues": page([arena]),
       "GET /v1/membership-plans": page([monthly]),
       "POST /v1/membership-plans": () =>
         apiError(409, "tt_mem_002", "Another Membership Plan at this venue already has this name"),
     });
-    renderApp("/membership-plans");
+    renderApp("/gym");
     await screen.findByRole("article", { name: "Gym monthly" });
-    fireEvent.click(screen.getAllByRole("button", { name: "Add a plan" })[0]!);
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.change(within(dialog).getByLabelText(/^Name/), {
-      target: { value: "gym monthly" },
-    });
-    fireEvent.change(within(dialog).getByLabelText(/^Price/), { target: { value: "5000" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Add plan" }));
+    const dialog = await openAddPlan();
+    fireEvent.change(dialog.getByLabelText(/^Name/), { target: { value: "gym monthly" } });
+    fireEvent.change(dialog.getByLabelText(/^Price/), { target: { value: "5000" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Add plan" }));
+
     expect(
       await screen.findByText("Another Membership Plan at this venue already has this name"),
     ).toBeInTheDocument();
   });
 
-  it("manager_turnsOffAPlanOnlyAfterConfirming", async () => {
-    signInForTesting(PHONE);
+  it("turnOff_onlyAfterConfirming_andThePlanLeavesTheRow", async () => {
     let plans: object[] = [monthly];
-    const fetch = mockApi({
-      "GET /v1/me": meAs("MANAGER"),
+    const fetch = mockGymApi("MANAGER", {
       "GET /v1/venues": page([arena]),
       "GET /v1/membership-plans": () => ok(page(plans)),
       "DELETE /v1/membership-plans/21": () => {
@@ -213,7 +288,7 @@ describe("MEM-01 Membership Plans", () => {
     });
     const deletes = () =>
       fetch.mock.calls.filter(([request]) => (request as Request).method === "DELETE");
-    renderApp("/membership-plans");
+    renderApp("/gym");
 
     fireEvent.click(await screen.findByRole("button", { name: "Turn off Gym monthly" }));
     fireEvent.click(await screen.findByRole("button", { name: "Keep it" }));
@@ -221,40 +296,40 @@ describe("MEM-01 Membership Plans", () => {
     expect(deletes()).toHaveLength(0);
 
     fireEvent.click(screen.getByRole("button", { name: "Turn off Gym monthly" }));
-    const dialog = await screen.findByRole("alertdialog", { name: "Turn off Gym monthly?" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Turn off" }));
-    const card = await screen.findByRole("article", { name: "Gym monthly" });
-    await waitFor(() => expect(within(card).getByText("Turned off")).toBeInTheDocument());
+    const confirm = await screen.findByRole("alertdialog", { name: "Turn off Gym monthly?" });
+    fireEvent.click(within(confirm).getByRole("button", { name: "Turn off" }));
+
+    await waitFor(() => expect(screen.queryByRole("article", { name: "Gym monthly" })).toBeNull());
     expect(deletes()).toHaveLength(1);
-    expect(screen.queryByRole("button", { name: "Turn off Gym monthly" })).toBeNull();
+    expect(screen.getByRole("button", { name: "1 turned off" })).toBeInTheDocument();
   });
 
-  it("turnedOffTile_showsOnlyPlansNoLongerOnSale", async () => {
-    signInForTesting(PHONE);
-    mockApi({
-      "GET /v1/me": meAs("MANAGER"),
+  it("turnedOffToggle_bringsBackThePlansNoLongerOnSale", async () => {
+    mockGymApi("MANAGER", {
       "GET /v1/venues": page([arena, gym]),
       "GET /v1/membership-plans": page([monthly, { ...tenDays, active: false }]),
     });
-    renderApp("/membership-plans");
+    renderApp("/gym");
     await screen.findByRole("article", { name: "Gym monthly" });
-    fireEvent.click(screen.getByRole("button", { name: /^Turned off/ }));
+    expect(planNames()).toEqual(["Gym monthly"]);
 
-    expect(screen.queryByRole("article", { name: "Gym monthly" })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "City Arena" })).toBeNull();
-    expect(screen.getByRole("article", { name: "10-day pass" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "1 turned off" }));
+
+    const pass = within(await screen.findByRole("article", { name: "10-day pass" }));
+    expect(pass.getByText("Turned off")).toBeInTheDocument();
+    expect(pass.queryByRole("button", { name: "Sell 10-day pass" })).toBeNull();
   });
 
-  it("frontDesk_seesThePlansButCannotAddOrTurnOff", async () => {
-    signInForTesting(PHONE);
-    mockApi({
-      "GET /v1/me": meAs("FRONT_DESK"),
+  it("frontDesk_sellsFromAPlanButCannotAddOrTurnOff", async () => {
+    mockGymApi("FRONT_DESK", {
       "GET /v1/venues": page([arena]),
       "GET /v1/membership-plans": page([monthly]),
     });
-    renderApp("/membership-plans");
-    await screen.findByRole("article", { name: "Gym monthly" });
+    renderApp("/gym");
+
+    const card = within(await screen.findByRole("article", { name: "Gym monthly" }));
+    expect(card.getByRole("button", { name: "Sell Gym monthly" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add a plan" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Turn off Gym monthly" })).toBeNull();
+    expect(card.queryByRole("button", { name: "Turn off Gym monthly" })).toBeNull();
   });
 });

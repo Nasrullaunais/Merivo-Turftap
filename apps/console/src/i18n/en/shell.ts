@@ -15,14 +15,11 @@ export default {
     calendar: "Calendar",
     receiptChecks: "Receipt checks",
     checkIns: "Check-ins",
-    memberships: "Memberships",
-    membershipPlans: "Membership Plans",
+    gym: "Gym",
     staff: "Staff",
     venues: "Venues",
     history: "History",
   },
-  /** The chevron that folds a sidebar section's pages open or shut. */
-  showPages: (section: string) => `${section} pages`,
   /** A count badge read aloud, such as "3 waiting". */
   waitingCount: (count: number) => `${count} waiting`,
   /** PLA-03: the tenant was turned off by TurfTap. */

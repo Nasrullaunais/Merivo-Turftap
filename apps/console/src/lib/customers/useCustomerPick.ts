@@ -1,7 +1,7 @@
 import { PhoneInput } from "@turftap/contract";
 import { useState } from "react";
 
-import { useCustomerByPhone } from "../../lib/customers/useCustomerByPhone";
+import { useCustomerByPhone } from "./useCustomerByPhone";
 
 /** Who the booking is for; a new customer is made from this when the booking is saved. */
 export type Who = { phone: string; name: string };

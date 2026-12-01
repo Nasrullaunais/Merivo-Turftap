@@ -75,7 +75,7 @@ const GROUP_LOOK: Record<
     hue: "membership",
     icon: BadgeCheck,
     title: m.membershipsOwed,
-    more: "/memberships",
+    more: "/gym",
   },
 };
 

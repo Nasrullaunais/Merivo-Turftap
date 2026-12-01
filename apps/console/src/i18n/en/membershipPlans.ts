@@ -1,15 +1,8 @@
 import type { PlanLengthUnit } from "@turftap/contract";
 
 export default {
-  title: "Membership Plans",
-  loading: "Loading Membership Plans",
-  byState: "Membership Plans by state",
-  allPlans: "All plans",
-  onSale: "On sale",
+  loading: "Loading plans",
   turnedOff: "Turned off",
-  noGyms: "No venue has a gym yet. An Owner turns it on in the Gym box on a venue's page.",
-  noneAtVenue: "No plans at this venue yet.",
-  noneShown: "No plans match.",
   /** "1 month", "10 days". */
   length: (count: number, unit: PlanLengthUnit) =>
     `${count} ${unit === "DAYS" ? (count === 1 ? "day" : "days") : count === 1 ? "month" : "months"}`,
@@ -18,8 +11,6 @@ export default {
   nameLabel: "Name",
   lengthLabel: "Length",
   unitLabel: "Days or months",
-  lengthHint: (maxDays: number, maxMonths: number) =>
-    `Up to ${maxDays} days or ${maxMonths} months`,
   lengthInvalid: (max: number, unit: PlanLengthUnit) =>
     `Must be a whole number from 1 to ${max} ${unit === "DAYS" ? "days" : "months"}`,
   units: { DAYS: "Days", MONTHS: "Months" } satisfies Record<PlanLengthUnit, string>,
@@ -30,4 +21,24 @@ export default {
   turnOffTitle: (name: string) => `Turn off ${name}?`,
   turnOffHint: "Customers can no longer buy it. Memberships already sold on it keep working.",
   keep: "Keep it",
+  plans: "Plans",
+  /** Read before a plan's name on its card: pressing the card sells it. */
+  sellPrefix: "Sell",
+  /** "18 active" under a plan. */
+  activeCount: (count: number) => `${count} active`,
+  turnedOffCount: (count: number) => `${count} turned off`,
+  noneOnSale: "No plans on sale yet.",
+  /** Ready-made lengths; Other opens a number box. */
+  otherLength: "Other",
+  /** The name suggested for a length until one is typed. */
+  suggestedName: (count: number, unit: PlanLengthUnit) =>
+    unit === "MONTHS"
+      ? count === 1
+        ? "Monthly"
+        : count === 12
+          ? "Yearly"
+          : `${count} months`
+      : count === 1
+        ? "Day pass"
+        : `${count}-day pass`,
 };

@@ -1,7 +1,7 @@
 import {
-  BadgeCheck,
   CalendarDays,
   DoorOpen,
+  Dumbbell,
   History,
   type LucideIcon,
   MapPin,
@@ -15,16 +15,11 @@ import { useWaitingCount } from "../features/receipts/useReceiptChecks";
 import m from "../i18n/en/shell";
 import type { GuardedRoute } from "./routePermissions";
 
-export type NavPage = { label: string; to: GuardedRoute };
-
 export type NavSection = {
   label: string;
   icon: LucideIcon;
   hue: Hue;
-  /** With `pages`, the first of them the person may open. */
   to: GuardedRoute;
-  /** Sub-pages that fold under the section (console-design.md §5.1). */
-  pages?: NavPage[];
   /** Pages that count as being in this section. */
   isIn: (pathname: string) => boolean;
   /** How many things wait for someone to act; zero shows no badge. */
@@ -63,19 +58,7 @@ export const NAV_GROUPS: NavSection[][] = [
       isIn: under("/check-ins"),
     },
   ],
-  [
-    {
-      label: m.nav.memberships,
-      icon: BadgeCheck,
-      hue: "membership",
-      to: "/memberships",
-      pages: [
-        { label: m.nav.memberships, to: "/memberships" },
-        { label: m.nav.membershipPlans, to: "/membership-plans" },
-      ],
-      isIn: under("/memberships", "/membership-plans"),
-    },
-  ],
+  [{ label: m.nav.gym, icon: Dumbbell, hue: "membership", to: "/gym", isIn: under("/gym") }],
   [
     {
       label: m.nav.venues,
