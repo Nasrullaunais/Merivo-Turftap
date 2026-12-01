@@ -17,7 +17,18 @@ const SLUG_MIN_LENGTH = 3;
 const SLUG_MAX_LENGTH = 30;
 const MAX_TENANT_NAME_LENGTH = 80;
 /** Addresses the server itself answers on, so no tenant portal can have them (D-40). */
-const RESERVED_SLUGS = ["www", "api", "console", "admin", "app", "n8n", "mail", "status", "help"];
+const RESERVED_SLUGS = [
+  "www",
+  "api",
+  "console",
+  "chat",
+  "admin",
+  "app",
+  "n8n",
+  "mail",
+  "status",
+  "help",
+];
 const SRI_LANKA = "Asia/Colombo";
 const DAYS_PAST_ANY_MONTH_END = 32;
 

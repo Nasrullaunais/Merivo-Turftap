@@ -69,13 +69,14 @@ Status: `todo`, `doing`, `done`, `blocked` (waiting on a decision or an outside 
 | [T36](T36-assistant-free-slots.md) | Ask about free slots and prices, with tappable choices | AST-01, AST-05 | T35, T49 | done |
 | [T37](T37-assistant-book-and-cancel.md) | Book and cancel through chat | AST-02, AST-04 | T36, T07 | done |
 | [T38](T38-assistant-receipts.md) | Send a receipt in chat | AST-03 | T37, T11, T23 | done |
+| [T60](T60-assistant-on-demo-server.md) | The Assistant on the demo server | AST-01 to AST-06 | T38, T43 | doing |
 | **I. Real services and launch** |||||
 | [T39](T39-gemini-receipt-reader.md) | Gemini receipt reader adapter | PAY-03 | T12 | done |
 | [T40](T40-whatsapp-cloud-adapter.md) | WhatsApp Cloud adapter | SIG-01, AST-07 | T04 | blocked (D-52: Meta business verification) |
 | [T50](T50-staff-share-sign-in-link.md) | Owners pass on the sign-in link themselves | SIG-03, PLA-01 | T40 | done |
 | [T41](T41-sms-adapter.md) | SMS adapter | SIG-01 | | blocked (D-15) |
 | [T42](T42-auth0-in-frontends.md) | Auth0 sign-in in console and portal | SIG-01 | T29 | blocked (Auth0 tenant) |
-| [T43](T43-production-deployment.md) | Production deployment | | | doing (pipeline done; go-live waits on the domain and T40–T42) |
+| [T43](T43-production-deployment.md) | Production deployment | | | doing (pipeline done; go-live, on a second server, waits on the domain and T40–T42) |
 | [T44](T44-backups.md) | Backups and restore drill | | T43 | todo |
 | [T45](T45-end-to-end-tests.md) | End-to-end journeys (Playwright + axe) | POR-05 | T30, T20 | done |
 | **J. History and summaries** |||||
@@ -135,7 +136,7 @@ Settled in a grilling session with the user. Each answer is written here, then i
 | D-37 | How does the portal read the tenant's name without sign-in? | `GET /v1/tenant`, a public read with no id | Yes: a singleton about the caller's tenant, open without sign-in, replying `{ slug, name }` |
 | D-38 | When does the portal learn a tenant is off? | In T27, for portal callers only | Now. Portal calls (with `X-Tenant-Slug`) to a tenant that is off get 403 `tt_plt_010`; an unknown address stays 404 `tt_plt_001`. The Assistant and staff change in T33 |
 | D-39 | "Bookings this month" in the tenant list: which bookings? | Those starting this month, not expired or cancelled | Yes: start in the calendar month on Sri Lankan clocks; expired and cancelled ones left out |
-| D-40 | Refuse slugs the server itself uses (`console`, `api`, …)? | Yes, a short list | Yes: `www`, `api`, `console`, `admin`, `app`, `n8n`, `mail`, `status`, `help`, and 3 to 30 characters |
+| D-40 | Refuse slugs the server itself uses (`console`, `api`, …)? | Yes, a short list | Yes: `www`, `api`, `console`, `chat` (the demo chat emulator, T60), `admin`, `app`, `n8n`, `mail`, `status`, `help`, and 3 to 30 characters |
 | D-41 | How does the console show staff that their tenant is off? | A banner on every page, plus the error on save | Yes. `/v1/me` sends `active` per tenant; the Assistant now gets 403 `tt_plt_010` too, like the portal |
 | D-42 | There's no Meta locally: where do the Assistant's answers go, and how are they checked? | A pretend-Meta n8n workflow that keeps every answer | Yes, plus the GenexoAI chat emulator adapted to send Meta-shaped, signed messages and read the answers back (`tools/chat-emulator`). The Assistant answers Meta at once and sends separately, exactly as it will live |
 | D-43 | How does the Assistant find free times across many courts? The API answered one resource per call, in UTC and cents | A helper inside n8n | In the API (T49): `GET /v1/availability` takes a venue, a sport or nothing besides the date, so the rules stay tested in one place and future helpers inside the platform can use it. n8n only turns times and prices into Sri Lankan wording |
@@ -190,6 +191,7 @@ Settled in a grilling session with the user. Each answer is written here, then i
 | D-92 | What does a brand-new Owner see? | A Get set up card at the top | Yes. Opening hours and prices are required when adding a venue and a resource, so they aren't steps (T58) |
 | D-93 | How does Today arrive? | Sections rise in order of importance; numbers count up once | Yes |
 | D-94 | In what order is it built? | T53 merges, then T56, T57, T58, T59 | Yes |
+| D-95 | Where do the Assistant and the demo run, and what happens to that server at go-live? | The VPS stays the dev and demo server for good, with the Assistant and pretend Meta behind the demo link; go-live is on a second server | Yes. New code reaches it by tags only. n8n moves to the latest stable (3.4.1) on both; its editor is reached by SSH tunnel only (T60) |
 
 ## Open questions for venue owners
 

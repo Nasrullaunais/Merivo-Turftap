@@ -52,6 +52,40 @@ services:
     profiles: [tools]
     command: ["bun", "scripts/migrate.ts"]
 
+  # The Assistant with pretend Meta, for the demo (docs/architecture/assistant.md#on-the-demo-server).
+  # Its editor is reached by SSH tunnel only: ssh -L 5678:localhost:5678 <server>.
+  n8n:
+    <<: *service
+    image: docker.n8n.io/n8nio/n8n:3.4.1
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_DATABASE: n8n
+      DB_POSTGRESDB_USER: turftap
+      DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      GENERIC_TIMEZONE: Asia/Colombo
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PROXY_HOPS: 1
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto
+      TURFTAP_API_URL: http://api:3000
+      WHATSAPP_GRAPH_URL: http://localhost:5678/webhook/fake-meta
+      WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:?set WHATSAPP_APP_SECRET in .env}
+      WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:?set WHATSAPP_VERIFY_TOKEN in .env}
+    ports:
+      - "127.0.0.1:5678:5678"
+    volumes:
+      - n8n-data:/home/node/.n8n
+      - ./n8n:/turftap:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5678/healthz/readiness"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+
   web:
     <<: *service
     image: ghcr.io/nasrullaunais/turftap-web:${TURFTAP_VERSION:-missing}
@@ -68,6 +102,7 @@ services:
       BASE_DOMAIN: ${BASE_DOMAIN:?set BASE_DOMAIN in .env}
       CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
       DEMO_KEY: ${DEMO_KEY:-}
+      WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
     ports:
       - "80:80"
       - "443:443"
@@ -85,3 +120,4 @@ volumes:
   postgres-data:
   caddy-data:
   caddy-config:
+  n8n-data:

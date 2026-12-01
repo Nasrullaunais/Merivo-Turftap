@@ -261,7 +261,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Like Meta's GET /<media id>: where to download it, for a caller with the access token.\nconst PRETEND_META_TOKEN = 'pretend-meta-token'; // n8n/setup.ts gives the Assistant this token\nconst signedIn = $('Media Info In').item.json.headers?.authorization === 'Bearer ' + PRETEND_META_TOKEN;\nif (!signedIn) return { json: { status: 401, body: { error: { message: 'Invalid OAuth access token', type: 'OAuthException', code: 190 } } } };\nif (!$json.id) return { json: { status: 404, body: { error: { message: 'Unsupported get request', type: 'OAuthException', code: 100 } } } };\nconst url = $env.WHATSAPP_GRAPH_URL + '/' + $json.id + '/file';\nreturn {\n  json: {\n    status: 200,\n    body: { messaging_product: 'whatsapp', url, mime_type: $json.mime_type, sha256: $json.sha256, file_size: String($json.file_size), id: $json.id },\n  },\n};"
+        "jsCode": "// Like Meta's GET /<media id>: where to download it, for a caller with the access token.\nconst PRETEND_META_TOKEN = 'pretend-meta-token'; // n8n/setup.sh gives the Assistant this token\nconst signedIn = $('Media Info In').item.json.headers?.authorization === 'Bearer ' + PRETEND_META_TOKEN;\nif (!signedIn) return { json: { status: 401, body: { error: { message: 'Invalid OAuth access token', type: 'OAuthException', code: 190 } } } };\nif (!$json.id) return { json: { status: 404, body: { error: { message: 'Unsupported get request', type: 'OAuthException', code: 100 } } } };\nconst url = $env.WHATSAPP_GRAPH_URL + '/' + $json.id + '/file';\nreturn {\n  json: {\n    status: 200,\n    body: { messaging_product: 'whatsapp', url, mime_type: $json.mime_type, sha256: $json.sha256, file_size: String($json.file_size), id: $json.id },\n  },\n};"
       },
       "id": "db380000-0000-4000-8000-000000000007",
       "name": "Media Reply",
@@ -331,7 +331,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Like Meta's media download: the bytes, for a caller with the access token.\nconst PRETEND_META_TOKEN = 'pretend-meta-token'; // n8n/setup.ts gives the Assistant this token\nconst signedIn = $('File In').item.json.headers?.authorization === 'Bearer ' + PRETEND_META_TOKEN;\nif (!signedIn) return { json: { status: 401, body: { error: { message: 'Invalid OAuth access token', type: 'OAuthException', code: 190 } } } };\nif (!$json.id) return { json: { status: 404, body: { error: { message: 'Media not found', type: 'OAuthException', code: 100 } } } };\nconst binary = await this.helpers.prepareBinaryData(Buffer.from($json.data, 'base64'), 'media', $json.mime_type);\nreturn { json: { status: 200 }, binary: { data: binary } };"
+        "jsCode": "// Like Meta's media download: the bytes, for a caller with the access token.\nconst PRETEND_META_TOKEN = 'pretend-meta-token'; // n8n/setup.sh gives the Assistant this token\nconst signedIn = $('File In').item.json.headers?.authorization === 'Bearer ' + PRETEND_META_TOKEN;\nif (!signedIn) return { json: { status: 401, body: { error: { message: 'Invalid OAuth access token', type: 'OAuthException', code: 190 } } } };\nif (!$json.id) return { json: { status: 404, body: { error: { message: 'Media not found', type: 'OAuthException', code: 100 } } } };\nconst binary = await this.helpers.prepareBinaryData(Buffer.from($json.data, 'base64'), 'media', $json.mime_type);\nreturn { json: { status: 200 }, binary: { data: binary } };"
       },
       "id": "db380000-0000-4000-8000-000000000011",
       "name": "File Reply",

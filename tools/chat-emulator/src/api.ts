@@ -1,20 +1,33 @@
 import type { Choice, Choices, InboxMessage, Interactive, Settings } from "./types";
 
-// Both go through the Vite proxy to local n8n (vite.config.ts).
+// Locally these go through the Vite proxy to n8n (vite.config.ts); on the demo server through Caddy.
 const ASSISTANT_WEBHOOK = "/webhook/whatsapp";
 const INBOX_WEBHOOK = "/webhook/fake-meta/inbox";
 const MEDIA_WEBHOOK = "/webhook/fake-meta/media";
+const SETTINGS_FILE = "/emulator-settings.json";
 
 /** Meta's customer id: the phone's digits without "+". */
 export const waIdOf = (phone: string) => phone.replace(/\D/g, "");
 
 const utf8 = (text: string) => new TextEncoder().encode(text);
 
+let appSecret: Promise<string> | undefined;
+
+/** The app secret n8n checks signatures with, fetched once; a failed fetch is tried again next time. */
+function loadAppSecret() {
+  appSecret ??= fetch(SETTINGS_FILE).then(async (res) => {
+    if (!res.ok) throw new Error(`HTTP ${res.status} from ${SETTINGS_FILE}`);
+    return ((await res.json()) as { appSecret: string }).appSecret;
+  });
+  appSecret.catch(() => (appSecret = undefined));
+  return appSecret;
+}
+
 /** The X-Hub-Signature-256 Meta puts on every delivery. */
 async function sign(body: string) {
   const key = await crypto.subtle.importKey(
     "raw",
-    utf8(__WHATSAPP_APP_SECRET__),
+    utf8(await loadAppSecret()),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"],

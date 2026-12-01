@@ -15,7 +15,10 @@
 	@enter query demo={$DEMO_KEY}
 	handle @enter {
 		header Set-Cookie "turftap_demo={$DEMO_KEY}; Domain={$BASE_DOMAIN}; Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Lax"
-		redir {path} 302
+		route {
+			uri query -demo
+			redir {uri} 302
+		}
 	}
 	@locked not header Cookie *turftap_demo={$DEMO_KEY}*
 	handle @locked {
@@ -47,6 +50,28 @@ console.{$BASE_DOMAIN} {
 	import gate
 	handle {
 		import app /srv/console
+	}
+}
+
+# The chat emulator, talking to the Assistant and pretend Meta in n8n. The editor stays private.
+chat.{$BASE_DOMAIN} {
+	import gate
+	handle {
+		encode
+		@n8n path /webhook/whatsapp /webhook/fake-meta/inbox /webhook/fake-meta/media
+		handle @n8n {
+			reverse_proxy n8n:5678
+		}
+		handle /emulator-settings.json {
+			header Content-Type application/json
+			header Cache-Control no-store
+			respond `{"appSecret":"{$WHATSAPP_APP_SECRET}"}`
+		}
+		handle {
+			root * /srv/chat
+			try_files {path} /index.html
+			file_server
+		}
 	}
 }
 

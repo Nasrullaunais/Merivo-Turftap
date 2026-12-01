@@ -11,7 +11,7 @@ bun run assistant:setup        # tables, credentials and the workflows into loca
 bun run whatsapp:link demo 100000000000001 +94770000500   # once: gives "demo" a WhatsApp number
 ```
 
-If `assistant:setup` fails with `ENOENT ... .credentials.json`, the n8n container lost sight of the `n8n/` folder (it happens after switching branches): `docker compose restart n8n`, then run it again.
+If `assistant:setup` fails because it can't find the workflows, the n8n container lost sight of the `n8n/` folder (it happens after switching branches): `docker compose restart n8n`, then run it again.
 
 Then chat either way:
 

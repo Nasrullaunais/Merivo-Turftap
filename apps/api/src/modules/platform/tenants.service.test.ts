@@ -64,7 +64,7 @@ describe("PLA-01 create a tenant", () => {
     });
   }
 
-  for (const slug of ["console", "api", "www"]) {
+  for (const slug of ["console", "chat", "api", "www"]) {
     it(`create_refusesTheServersOwnAddress "${slug}"`, async () => {
       await expect(
         tenantsService.create({ slug, name: "Kick Off Arena", ownerPhone: uniquePhone() }),

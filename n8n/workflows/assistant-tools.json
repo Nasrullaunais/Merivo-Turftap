@@ -143,7 +143,7 @@
       ]
     },
     {
-      "id": "b7000000-0000-4000-8000-000000000001",
+      "id": "b7000000-0000-4000-8000-000000000006",
       "name": "Which Tool?",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
@@ -210,7 +210,7 @@
       }
     },
     {
-      "id": "b7000000-0000-4000-8000-000000000004",
+      "id": "b7000000-0000-4000-8000-000000000013",
       "name": "Check Booking Request",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
