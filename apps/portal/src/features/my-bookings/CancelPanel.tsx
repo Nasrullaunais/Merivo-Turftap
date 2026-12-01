@@ -25,36 +25,35 @@ export function CancelPanel({ title, body, paid, open, cancelling, onKeep, onCan
   }, [open]);
 
   return (
-    <div data-card-quiet data-open={open} inert={!open} className="tt-collapse">
+    <div data-open={open} inert={!open} className="tt-collapse">
       <div>
         <section
           aria-label={title}
-          className="tt-tone-bad mx-3 mb-3 grid gap-3 rounded-xl bg-[color-mix(in_oklab,var(--tt-tone)_8%,var(--tt-panel))] p-4"
+          className={`tt-tone-bad mx-3 mb-3 grid gap-4 rounded-[1.25rem] bg-[color-mix(in_oklab,var(--tt-tone)_7%,var(--tt-panel))] p-4 text-[var(--tt-ink)] shadow-[inset_0_0_0_1.5px_color-mix(in_oklab,var(--tt-tone)_22%,transparent)] transition-transform duration-300 ease-[var(--tt-ease-pop)] ${open ? "scale-100" : "scale-95"}`}
         >
           <div className="flex items-start gap-3">
-            <span
-              className="tt-tile size-9 rounded-xl"
-              style={{ "--tt-hue": "var(--tt-tone)" } as React.CSSProperties}
-            >
-              <CircleX size={18} aria-hidden />
+            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[var(--tt-tone)] text-white shadow-[0_8px_18px_-8px_var(--tt-tone)]">
+              <CircleX size={22} aria-hidden />
             </span>
-            <div className="grid gap-0.5">
-              <h4 className="font-semibold tracking-tight">{title}</h4>
+            <div className="grid gap-1">
+              <h4 className="tt-display text-[1.75rem] text-[color-mix(in_oklab,var(--tt-tone)_70%,black)]">
+                {title}
+              </h4>
               <p className="text-sm text-pretty text-muted">{body}</p>
               {paid.amount > 0 && (
-                <p className="text-sm text-pretty text-muted">
+                <p className="text-sm font-medium text-pretty">
                   {m.confirmCancel.paid(formatMoney(paid))}
                 </p>
               )}
             </div>
           </div>
-          <div className="flex justify-end gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
             <button
               ref={keepButton}
               type="button"
               onClick={onKeep}
               disabled={cancelling}
-              className="tt-t1 inline-flex h-9 items-center rounded-full px-4 text-sm font-medium hover:bg-[var(--tt-hover)] active:scale-[0.97] disabled:opacity-50"
+              className="tt-mine-quiet disabled:opacity-50"
             >
               {m.confirmCancel.keep}
             </button>
@@ -62,9 +61,9 @@ export function CancelPanel({ title, body, paid, open, cancelling, onKeep, onCan
               type="button"
               onClick={onCancel}
               disabled={cancelling}
-              className="tt-t1 inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--tt-tone)] px-4 text-sm font-medium text-white hover:bg-[color-mix(in_oklab,var(--tt-tone)_88%,black)] active:scale-[0.97] disabled:opacity-80"
+              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full bg-[var(--tt-tone)] px-5 text-sm font-bold text-white shadow-[0_8px_18px_-8px_var(--tt-tone)] transition-[background-color,scale] duration-200 hover:bg-[color-mix(in_oklab,var(--tt-tone)_86%,black)] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-tone)] active:scale-[0.96] disabled:opacity-80"
             >
-              {cancelling && <LoaderCircle size={15} aria-hidden className="animate-spin" />}
+              {cancelling && <LoaderCircle size={16} aria-hidden className="animate-spin" />}
               {m.confirmCancel.yes}
             </button>
           </div>

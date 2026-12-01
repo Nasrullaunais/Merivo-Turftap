@@ -1,13 +1,13 @@
 import { useRouterState } from "@tanstack/react-router";
-import { Store, Ticket, type LucideIcon } from "lucide-react";
+import { House, Ticket, type LucideIcon } from "lucide-react";
 
 import m from "../i18n/en/shell";
 
 type Section = { to: "/" | "/me"; label: string; icon: LucideIcon };
 
-/** POR-05: the two places a customer moves between, in the bottom nav and the top bar. */
+/** POR-05: the two places a customer moves between, in the bottom dock and the top bar. */
 export const SECTIONS: Section[] = [
-  { to: "/", label: m.nav.venues, icon: Store },
+  { to: "/", label: m.nav.home, icon: House },
   { to: "/me", label: m.nav.myBookings, icon: Ticket },
 ];
 

@@ -1,26 +1,31 @@
-import { Skeleton } from "@heroui/react";
-
+import { gridFor } from "./browseLook";
 import { arrivalDelay } from "./look";
 
 const SKELETON_CARDS = 3;
 
-/** Grey cards shaped like the venue cards that replace them, so nothing moves when they land. */
-export function CardSkeletons({ label }: { label: string }) {
+type Props = {
+  label: string;
+  count?: number;
+  /** The height of the cards that replace them, so nothing moves when they land. */
+  className?: string;
+};
+
+/** Tall cobalt cards shaped like the picture cards on their way, with their words as faint bars. */
+export function CardSkeletons({
+  label,
+  count = SKELETON_CARDS,
+  className = "min-h-[23rem]",
+}: Props) {
   return (
-    <ul role="status" aria-label={label} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {Array.from({ length: SKELETON_CARDS }, (_, index) => (
-        <li
-          key={index}
-          className="tt-panel animate-tt-fade overflow-hidden"
-          style={arrivalDelay(index)}
-        >
-          <Skeleton className="aspect-video w-full rounded-none" />
-          <div className="grid gap-2 p-4">
-            <div className="flex items-center gap-3">
-              <Skeleton className="size-9 rounded-[10px]" />
-              <Skeleton className="h-5 w-2/3 rounded-md" />
-            </div>
-            <Skeleton className="h-4 w-1/2 rounded-md" />
+    <ul role="status" aria-label={label} className={gridFor(count)}>
+      {Array.from({ length: count }, (_, index) => (
+        <li key={index} className="animate-tt-fade" style={arrivalDelay(index)}>
+          <div
+            className={`tt-band tt-waiting grid h-full content-end gap-3 rounded-[1.75rem] p-5 opacity-90 ${className}`}
+          >
+            <span className="h-10 w-2/3 rounded-lg bg-white/14" />
+            <span className="h-5 w-1/2 rounded-full bg-white/10" />
+            <span className="h-16 rounded-2xl bg-white/8" />
           </div>
         </li>
       ))}

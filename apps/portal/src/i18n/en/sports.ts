@@ -15,6 +15,14 @@ export default {
     TABLE_TENNIS_TABLE: "Pick a table",
     POOL_TABLE: "Pick a table",
   } satisfies Record<ResourceType, string>,
+  /** "2 courts", "1 table": how many of a sport a venue has. */
+  count: (type: ResourceType, count: number) => {
+    const word = type === "FUTSAL_COURT" ? "court" : "table";
+    return `${count} ${word}${count === 1 ? "" : "s"}`;
+  },
+  /** "days" beside a big outlined 10 on a gym pass: how long a plan lasts. */
+  lengthWord: (count: number, unit: "DAYS" | "MONTHS") =>
+    `${unit === "MONTHS" ? "month" : "day"}${count === 1 ? "" : "s"}`,
   bookTitle: "Book a time",
   gymTitle: "Join the gym",
   everything: "Everything",

@@ -4,6 +4,7 @@ import { Moon, Sun, Sunrise } from "lucide-react";
 import { type CSSProperties, type ReactNode, useState } from "react";
 
 import m from "../../i18n/en/slots";
+import { Clock } from "./Clock";
 import { covers, type Selection } from "./selection";
 
 const NOON = 12 * 60;
@@ -50,18 +51,18 @@ export function SlotGrid({ slots, timeZone, slotMs, choice, block, onPick }: Pro
   }).filter((group) => group.slots.length > 0);
 
   return (
-    <div className="grid gap-5">
+    <div className="grid gap-7">
       {groups.map(({ key, icon: Icon, slots: inPart }) => (
-        <section key={key} aria-label={m.partsOfDay[key]} className="grid gap-2.5">
-          <h3
-            style={glide(`part-${key}`)}
-            className="flex items-center gap-2 text-sm font-medium text-muted"
-          >
-            <Icon size={16} aria-hidden />
-            {m.partsOfDay[key]}
+        <section key={key} aria-label={m.partsOfDay[key]} className="grid gap-3">
+          <h3 style={glide(`part-${key}`)} className="flex items-center gap-2.5 text-cobalt">
+            <span className="grid size-8 place-items-center rounded-xl bg-accent/10 text-accent">
+              <Icon size={17} aria-hidden />
+            </span>
+            <span className="tt-display text-2xl">{m.partsOfDay[key]}</span>
+            <span aria-hidden className="h-px flex-1 bg-[var(--tt-line)]" />
           </h3>
           <ul
-            className={`grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6 ${sweep ? "tt-sweep" : ""}`}
+            className={`grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-6 ${sweep ? "tt-sweep" : ""}`}
           >
             {inPart.map((slot) => {
               const name = `slot-${Date.parse(slot.startsAt)}`;
@@ -70,7 +71,7 @@ export function SlotGrid({ slots, timeZone, slotMs, choice, block, onPick }: Pro
                   <li
                     key={slot.startsAt}
                     style={glide(name, "tt-slot tt-chosen")}
-                    className="col-span-full"
+                    className="col-span-full my-1"
                   >
                     {block}
                   </li>
@@ -89,20 +90,16 @@ export function SlotGrid({ slots, timeZone, slotMs, choice, block, onPick }: Pro
                       slot.free ? formatMoney(slot.price) : m.taken,
                     )}
                     onClick={() => onPick(slot.startsAt)}
-                    className={`grid h-16 w-full content-center justify-items-center gap-0.5 rounded-xl border transition-[background-color,color,border-color,scale,box-shadow] duration-200 ${
-                      slot.free
-                        ? "border-[var(--tt-line)] bg-[var(--tt-panel)] hover:border-accent hover:bg-[var(--tt-hover)] active:scale-95"
-                        : "cursor-not-allowed border-transparent bg-[var(--tt-field)] text-muted"
-                    }`}
+                    className="tt-slot-tile"
                   >
-                    <span
-                      className={`text-base font-semibold tabular-nums ${slot.free ? "" : "line-through decoration-1"}`}
-                    >
-                      {m.clock(slot.startsAt, timeZone)}
-                    </span>{" "}
+                    <Clock
+                      at={slot.startsAt}
+                      timeZone={timeZone}
+                      className={`text-[1.75rem] ${slot.free ? "" : "line-through decoration-2 opacity-70"}`}
+                    />{" "}
                     <span
                       key={slot.free ? slot.price.amount : m.taken}
-                      className="animate-tt-fade text-xs text-muted tabular-nums"
+                      className={`animate-tt-fade text-xs font-semibold tabular-nums ${slot.free ? "text-accent" : "text-muted"}`}
                     >
                       {slot.free ? formatMoney(slot.price) : m.taken}
                     </span>

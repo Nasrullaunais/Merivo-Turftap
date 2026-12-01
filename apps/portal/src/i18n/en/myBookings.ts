@@ -1,6 +1,18 @@
 export default {
   title: "My bookings",
   loading: "Loading your bookings",
+  /** The line under the title, built from what comes next. */
+  greeting: {
+    hi: (name: string) => `Hi ${name}.`,
+    waiting: "A booking is waiting for your payment.",
+    /** "Your next booking is tomorrow at 9:00 AM." */
+    next: (when: string) => `Your next booking is ${when}.`,
+    today: (time: string) => `today at ${time}`,
+    tomorrow: (time: string) => `tomorrow at ${time}`,
+    /** "on Thu 3 Dec at 7:00 PM" */
+    on: (day: string, time: string) => `on ${day} at ${time}`,
+    none: "Ready when you are.",
+  },
   show: {
     label: "Show",
     upcoming: "Upcoming",
@@ -10,13 +22,14 @@ export default {
   empty: {
     upcoming: {
       title: "Nothing booked yet",
-      body: "Pick a venue and a time, and your booking shows up here.",
-      action: "See venues",
+      body: "Pick a sport and a time, and your booking shows up here.",
+      action: "Find a time",
     },
     past: { title: "No past bookings", body: "Bookings you've played move here." },
     memberships: {
       title: "No memberships",
       body: "Memberships you have at a gym show up here.",
+      action: "Find a gym",
     },
   },
   finished: "Cancelled or expired",

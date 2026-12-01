@@ -1,208 +1,223 @@
 import { Link } from "@tanstack/react-router";
-import { phoneShown } from "@turftap/contract";
 import type { Booking, Resource, Venue } from "@turftap/contract/client";
-import { formatMoney, onVenueClock } from "@turftap/ui";
-import { ChevronRight, CircleCheck, MapPin, Phone, ScanSearch, Store } from "lucide-react";
+import { onVenueClock } from "@turftap/ui";
+import { ArrowRight, MapPin, Store } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { BOOKING_ICONS, BOOKING_TONES } from "../../components/bookingLook";
-import { DayLeaf } from "../../components/BookingTicket";
 import { TONE_CLASS } from "../../components/look";
+import { OFFER_PHOTOS, PHOTOS } from "../../components/photos";
+import { PhotoFill } from "../../components/PhotoFill";
+import { Relic } from "../../components/Relic";
+import { relicsFor } from "../../components/relicLook";
 import { TYPE_ICONS } from "../../components/resourceLook";
 import bookingText from "../../i18n/en/booking";
 import common from "../../i18n/en/common";
 import m from "../../i18n/en/myBookings";
 import slots from "../../i18n/en/slots";
+import { BookingActions } from "./BookingActions";
 import { CancelPanel } from "./CancelPanel";
-import { PayTimer } from "./PayTimer";
+import { cancelRules } from "./mineLook";
+import { Leaf, Times } from "./TicketParts";
 import { useCancelBooking } from "./useCancelBooking";
 
-const MS_PER_HOUR = 3_600_000;
 const MS_PER_MINUTE = 60_000;
-const MINUTES_PER_HOUR = 60;
+const FACE_LINK =
+  "tt-mine-face rounded-[inherit] outline-none focus-visible:ring-3 focus-visible:ring-inset";
 
 type Props = {
   booking: Booking;
   resource: Resource | undefined;
   venue: Venue | undefined;
   now: number;
+  /** Drawn first and largest, on cobalt: the booking to look at now. */
+  lead?: boolean;
   style?: React.CSSProperties;
 };
 
-const QUIET_BUTTON =
-  "tt-t1 inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--tt-line-strong)] px-4 text-sm font-medium hover:bg-[var(--tt-hover)] active:scale-[0.97]";
-
-/** POR-04: one booking: what, when and its state, with what the customer can do about it now. */
-export function BookingCard({ booking, resource, venue, now, style }: Props) {
+/** POR-04: one booking as a ticket: what, when and its state, with what can be done about it now. */
+export function BookingCard({ booking, resource, venue, now, lead = false, style }: Props) {
   const [confirming, setConfirming] = useState(false);
   const cancel = useCancelBooking(booking.id);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const timeZone = venue?.timeZone ?? "UTC";
   const Stamp = BOOKING_ICONS[booking.status];
   const TypeIcon = resource ? TYPE_ICONS[resource.type] : Store;
+  const name = resource?.name ?? m.someResource;
   const finished = booking.status === "CANCELLED" || booking.status === "EXPIRED";
-  const started = Date.parse(booking.startsAt) <= now;
-  const cutOffAt = Date.parse(booking.startsAt) - booking.cancellationCutOffHours * MS_PER_HOUR;
+  const { started, canCancel } = cancelRules(booking, now);
+  const hasActions = !finished && !started;
   const minutes = (Date.parse(booking.endsAt) - Date.parse(booking.startsAt)) / MS_PER_MINUTE;
-
-  // BKG-06: an unpaid booking can go any time; a confirmed one only before its Cancellation Cut-off.
-  const canCancel =
-    booking.status === "AWAITING_PAYMENT" || (booking.status === "CONFIRMED" && now < cutOffAt);
-  const callInstead =
-    !started &&
-    (booking.status === "AWAITING_CHECK" || booking.status === "CONFIRMED") &&
-    !canCancel;
+  const date = onVenueClock(booking.startsAt, timeZone).date;
 
   const close = () => {
     setConfirming(false);
     cancelButton.current?.focus();
   };
 
+  const actions = hasActions && (
+    <BookingActions
+      booking={booking}
+      venue={venue}
+      now={now}
+      onCobalt={lead}
+      focus={lead && booking.status === "AWAITING_PAYMENT"}
+      confirming={confirming}
+      onAskCancel={() => setConfirming(true)}
+      cancelButton={cancelButton}
+    />
+  );
+  const question = canCancel && (
+    <CancelPanel
+      title={m.confirmCancel.title}
+      body={m.confirmCancel.body}
+      paid={booking.paid}
+      open={confirming}
+      cancelling={cancel.isPending}
+      onKeep={close}
+      onCancel={() => cancel.mutate()}
+    />
+  );
+  const pill = (
+    <span
+      key={booking.status}
+      className={`${TONE_CLASS[BOOKING_TONES[booking.status]]} ${lead ? "tt-mine-pill" : "tt-pill"} animate-tt-pop`}
+    >
+      <Stamp size={13} aria-hidden />
+      {bookingText.status[booking.status]}
+    </span>
+  );
+  const spoken = (
+    <span className="sr-only">
+      {m.when(slots.range(booking.startsAt, booking.endsAt, timeZone), common.lengthOf(minutes))}
+    </span>
+  );
+  const link = { to: "/bookings/$bookingId", params: { bookingId: booking.id } } as const;
+
+  if (lead) {
+    return (
+      <article
+        aria-label={name}
+        style={{ viewTransitionName: `tt-booking-${booking.id}`, ...style }}
+        className="tt-mine-cobalt group animate-tt-card-in md:col-span-2"
+      >
+        <div className="tt-mine-photo">
+          <PhotoFill
+            photoOf={resource ? { resourceId: resource.id } : undefined}
+            stock={resource ? OFFER_PHOTOS[resource.type][0] : PHOTOS.stadiumNight}
+            alt=""
+          />
+        </div>
+        {resource && (
+          <Relic
+            kind={relicsFor([resource.type], 1)[0]!}
+            className="tt-mine-relic -top-8 right-4 w-[4.5rem] sm:right-8 sm:w-24"
+          />
+        )}
+        <div className="grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,22rem)]">
+          <Link
+            {...link}
+            className={`${FACE_LINK} grid content-start gap-5 p-5 focus-visible:ring-volt sm:p-7`}
+          >
+            <div className="flex items-center gap-4 pr-12 sm:pr-24 md:pr-0">
+              <Leaf date={date} look="glass" />
+              <div className="grid min-w-0 gap-1.5">
+                <h3 className="tt-display line-clamp-2 text-[2.1rem] text-balance sm:text-[2.6rem]">
+                  {name}
+                </h3>
+                {venue && (
+                  <p className="flex items-center gap-1.5 truncate text-sm text-white/75">
+                    <MapPin size={15} aria-hidden className="shrink-0" />
+                    {venue.name}
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="flex items-end justify-between gap-3">
+              <div className="grid gap-2.5">
+                <Times
+                  startsAt={booking.startsAt}
+                  endsAt={booking.endsAt}
+                  timeZone={timeZone}
+                  big
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  {pill}
+                  <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold text-white/85 ring-1 ring-white/20">
+                    {common.lengthOf(minutes)}
+                  </span>
+                </div>
+              </div>
+              <span className="tt-mine-go" data-on="cobalt">
+                <ArrowRight size={19} aria-hidden />
+              </span>
+            </div>
+            {spoken}
+          </Link>
+          {hasActions && (
+            <>
+              <div
+                aria-hidden
+                className="tt-mine-tear [--tt-tear:rgb(255_255_255/0.28)] md:hidden"
+              />
+              <div
+                aria-hidden
+                className="tt-mine-tear-v hidden [--tt-tear:rgb(255_255_255/0.28)] md:block"
+              />
+              <div className="grid content-center gap-3 py-2 md:py-4">
+                <div className="px-5 py-3 sm:px-7">{actions}</div>
+                {question}
+              </div>
+            </>
+          )}
+        </div>
+      </article>
+    );
+  }
+
   return (
     <article
+      aria-label={name}
+      data-finished={finished}
       style={{ viewTransitionName: `tt-booking-${booking.id}`, ...style }}
-      aria-label={resource?.name ?? m.someResource}
-      className={`tt-card animate-tt-card-in overflow-hidden ${finished ? "opacity-70" : ""}`}
+      className="tt-mine-ticket animate-tt-card-in"
     >
       <Link
-        to="/bookings/$bookingId"
-        params={{ bookingId: booking.id }}
-        className="group flex items-center gap-4 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-inset"
+        {...link}
+        className={`${FACE_LINK} grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-4 p-4 focus-visible:ring-accent sm:p-5`}
       >
-        <DayLeaf date={onVenueClock(booking.startsAt, timeZone).date} />
-        <div className="grid min-w-0 flex-1 gap-x-2 gap-y-0.5 sm:grid-cols-[minmax(0,1fr)_auto]">
-          <h3 className="flex min-w-0 items-center gap-2 font-semibold tracking-tight">
-            <TypeIcon
-              size={17}
-              aria-hidden
-              className="tt-hue-place shrink-0 text-[var(--tt-hue)]"
-            />
-            <span className="truncate">{resource?.name ?? m.someResource}</span>
+        <Leaf date={date} look={finished || started ? "quiet" : "solid"} />
+        <div className="grid min-w-0 gap-1">
+          <h3 className="flex min-w-0 items-center gap-2 font-bold tracking-tight">
+            <TypeIcon size={17} aria-hidden className="shrink-0 text-accent" />
+            <span className="truncate">{name}</span>
           </h3>
-          {/* On phones the state drops under the time, so a long one never gets cut off. */}
-          <span
-            key={booking.status}
-            className={`${TONE_CLASS[BOOKING_TONES[booking.status]]} tt-pill animate-tt-pop justify-self-start max-sm:order-last max-sm:mt-1.5 sm:justify-self-end`}
-          >
-            <Stamp size={13} aria-hidden />
-            {bookingText.status[booking.status]}
-          </span>
           {venue && (
-            <p className="flex items-center gap-1 truncate text-sm text-muted sm:col-span-2">
+            <p className="flex items-center gap-1 truncate text-sm text-muted">
               <MapPin size={14} aria-hidden className="shrink-0" />
               {venue.name}
             </p>
           )}
-          <p className="text-sm font-medium tabular-nums sm:col-span-2">
-            {m.when(
-              slots.range(booking.startsAt, booking.endsAt, timeZone),
-              common.lengthOf(minutes),
-            )}
-          </p>
+          <div className={`mt-1 ${finished ? "text-muted" : "text-cobalt"}`}>
+            <Times startsAt={booking.startsAt} endsAt={booking.endsAt} timeZone={timeZone} />
+          </div>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+            {pill}
+            <span className="text-xs font-medium text-muted">{common.lengthOf(minutes)}</span>
+          </div>
+          {spoken}
         </div>
-        <ChevronRight
-          size={18}
-          aria-hidden
-          className="shrink-0 text-muted transition-transform duration-200 group-hover:translate-x-0.5"
-        />
+        <span className="tt-mine-go self-center">
+          <ArrowRight size={18} aria-hidden />
+        </span>
       </Link>
-
-      {!finished && !started && (
-        <div
-          data-card-quiet
-          className="mx-4 border-t border-dashed border-[var(--tt-line-strong)]"
-        />
+      {hasActions && (
+        <>
+          <div aria-hidden className="tt-mine-tear" />
+          <div className="px-4 py-4 sm:px-5">{actions}</div>
+        </>
       )}
-      {!finished && !started && (
-        <div data-card-quiet className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
-          <div className="grid min-w-0 flex-1 basis-48 gap-0.5">
-            {booking.status === "AWAITING_PAYMENT" && booking.expiresAt && (
-              <PayTimer expiresAt={booking.expiresAt} />
-            )}
-            {booking.status === "AWAITING_CHECK" && (
-              <span className="tt-tone-busy tt-tone-text flex items-center gap-1.5 text-sm font-medium">
-                <ScanSearch size={15} aria-hidden className="shrink-0" />
-                {m.checking}
-              </span>
-            )}
-            {booking.status === "CONFIRMED" && <Money booking={booking} />}
-            {booking.status === "CONFIRMED" && canCancel && (
-              <span className="text-xs text-muted">
-                {m.cancelUntil(
-                  slots.clock(new Date(cutOffAt).toISOString(), timeZone),
-                  slots.shortDate(onVenueClock(new Date(cutOffAt), timeZone).date),
-                )}
-              </span>
-            )}
-            {callInstead && (
-              <span className="text-xs text-pretty text-muted">
-                {booking.status === "AWAITING_CHECK"
-                  ? m.callToCancel.checking
-                  : m.callToCancel.pastCutOff(
-                      common.lengthOf(booking.cancellationCutOffHours * MINUTES_PER_HOUR),
-                    )}
-              </span>
-            )}
-          </div>
-          <div className="flex shrink-0 items-center gap-2 max-sm:w-full max-sm:justify-end">
-            {canCancel && (
-              <button
-                ref={cancelButton}
-                type="button"
-                aria-expanded={confirming}
-                onClick={() => setConfirming(true)}
-                className={`${QUIET_BUTTON} aria-expanded:bg-[var(--tt-hover)]`}
-              >
-                {m.cancel}
-              </button>
-            )}
-            {callInstead && venue && (
-              <a href={`tel:${venue.phone}`} className={QUIET_BUTTON}>
-                <Phone size={15} aria-hidden />
-                {m.call(phoneShown(venue.phone))}
-              </a>
-            )}
-            {booking.status === "AWAITING_PAYMENT" && (
-              <Link
-                to="/bookings/$bookingId"
-                params={{ bookingId: booking.id }}
-                className="tt-hue-money tt-t1 inline-flex h-9 items-center rounded-full bg-[var(--tt-hue)] px-4 text-sm font-medium text-white hover:bg-[color-mix(in_oklab,var(--tt-hue)_88%,black)] active:scale-[0.97]"
-              >
-                {m.sendReceipt}
-              </Link>
-            )}
-          </div>
-        </div>
-      )}
-      {canCancel && (
-        <CancelPanel
-          title={m.confirmCancel.title}
-          body={m.confirmCancel.body}
-          paid={booking.paid}
-          open={confirming}
-          cancelling={cancel.isPending}
-          onKeep={close}
-          onCancel={() => cancel.mutate()}
-        />
-      )}
+      {question}
     </article>
-  );
-}
-
-/** What is left to pay at the venue, or that it is all paid. */
-function Money({ booking }: { booking: Booking }) {
-  if (booking.balance.amount === 0) {
-    return (
-      <span className="tt-tone-good tt-tone-text flex items-center gap-1.5 text-sm font-medium">
-        <CircleCheck size={15} aria-hidden className="shrink-0" />
-        {m.paid}
-      </span>
-    );
-  }
-  return (
-    <span className="tt-hue-money flex items-center gap-1.5 text-sm font-medium text-[var(--tt-hue)] tabular-nums">
-      <Store size={15} aria-hidden className="shrink-0" />
-      {m.balance(formatMoney(booking.balance))}
-    </span>
   );
 }

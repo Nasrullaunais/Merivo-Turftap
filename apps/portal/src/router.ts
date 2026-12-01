@@ -19,6 +19,8 @@ export function createApp() {
   const router = createRouter({
     routeTree,
     defaultPreload: "intent",
+    // A new page opens at its top at once; only jumps within a page glide (globals.css).
+    scrollRestorationBehavior: "instant",
     context: { queryClient },
   });
   return { router, queryClient };

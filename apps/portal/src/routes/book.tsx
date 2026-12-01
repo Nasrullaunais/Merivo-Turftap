@@ -4,6 +4,7 @@ import { onVenueClock } from "@turftap/ui";
 
 import { BackLink } from "../components/BackLink";
 import { NotFoundPanel } from "../components/NotFoundPanel";
+import { PageBand } from "../components/PageBand";
 import { ConfirmSkeleton } from "../features/book/ConfirmSkeleton";
 import { ConfirmStep } from "../features/book/ConfirmStep";
 import { useResource } from "../features/resources/useResource";
@@ -44,41 +45,57 @@ function Confirm({ resourceId, startsAt, count }: Required<BookSearch>) {
   if (mine.data === null) {
     return <Navigate to="/sign-in" search={{ back: router.state.location.href }} replace />;
   }
-  if (resource.isError || venue.isError) return <NotFoundPanel {...resources.notFound} />;
   const date = venue.data && onVenueClock(startsAt, venue.data.timeZone).date;
+  const failed = resource.isError || venue.isError;
   return (
-    <div className="mx-auto grid w-full max-w-lg grid-cols-1 gap-5 lg:max-w-4xl">
-      <div>
-        <BackLink
-          to="/resources/$resourceId"
-          params={{ resourceId }}
-          search={{ date }}
-          label={venue.data && m.confirm.changeTime}
-        />
-      </div>
+    <>
       {resource.data && venue.data ? (
-        <ConfirmStep
-          resource={resource.data}
-          venue={venue.data}
-          startsAt={startsAt}
-          count={count}
-          customerName={mine.data?.name}
-          onBooked={(bookingId) =>
-            void navigate({ to: "/bookings/$bookingId", params: { bookingId }, replace: true })
+        <PageBand
+          offers={[resource.data.type]}
+          alternate
+          top={
+            <BackLink
+              onBand
+              to="/resources/$resourceId"
+              params={{ resourceId }}
+              search={{ date }}
+              label={m.confirm.changeTime}
+            />
           }
-          onSlotGone={() =>
-            void navigate({
-              to: "/resources/$resourceId",
-              params: { resourceId },
-              search: { date },
-              state: { justTaken: true },
-              replace: true,
-            })
-          }
+          title={m.confirm.title}
         />
       ) : (
-        <ConfirmSkeleton />
+        <div aria-hidden className="tt-band tt-grain h-64 sm:h-80" />
       )}
-    </div>
+      <div className="tt-sheet">
+        <div className="mx-auto max-w-5xl px-4 pt-8 pb-24 sm:pt-10">
+          {failed ? (
+            <NotFoundPanel {...resources.notFound} />
+          ) : resource.data && venue.data ? (
+            <ConfirmStep
+              resource={resource.data}
+              venue={venue.data}
+              startsAt={startsAt}
+              count={count}
+              customerName={mine.data?.name}
+              onBooked={(bookingId) =>
+                void navigate({ to: "/bookings/$bookingId", params: { bookingId }, replace: true })
+              }
+              onSlotGone={() =>
+                void navigate({
+                  to: "/resources/$resourceId",
+                  params: { resourceId },
+                  search: { date },
+                  state: { justTaken: true },
+                  replace: true,
+                })
+              }
+            />
+          ) : (
+            <ConfirmSkeleton />
+          )}
+        </div>
+      </div>
+    </>
   );
 }
