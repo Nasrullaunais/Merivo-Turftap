@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import m from "../i18n/en/shell";
 import { SECTIONS, useSectionIndex } from "./navigation";
 
-/** POR-05: on phones the sections float in a cobalt dock under the thumb; volt slides to the current one. */
+/** POR-05: on phones the sections float in a cobalt dock under the thumb; a glass pill slides to the current one. */
 export function BottomNav() {
   const current = useSectionIndex();
   return (
@@ -16,19 +16,19 @@ export function BottomNav() {
         <span
           aria-hidden
           style={{ translate: `${current * 100}% 0` }}
-          className="pointer-events-none absolute inset-y-1.5 left-1.5 w-[calc(50%-0.375rem)] rounded-full bg-volt transition-[translate] duration-400 ease-[var(--tt-ease-pop)]"
+          className="pointer-events-none absolute inset-y-1.5 left-1.5 w-[calc(50%-0.375rem)] rounded-full bg-white/14 ring-1 ring-white/20 transition-[translate] duration-400 ease-[var(--tt-ease-pop)]"
         />
         {SECTIONS.map(({ to, label, icon: Icon }, index) => (
           <Link
             key={to}
             to={to}
             aria-current={index === current ? "page" : undefined}
-            className="group relative flex items-center justify-center gap-2 rounded-full text-sm font-semibold text-white/75 outline-none transition-[color,scale] duration-200 hover:text-white focus-visible:ring-2 focus-visible:ring-volt active:scale-[0.95] aria-[current=page]:text-cobalt"
+            className="group relative flex items-center justify-center gap-2 rounded-full text-sm font-semibold text-white/75 outline-none transition-[color,scale] duration-200 hover:text-white focus-visible:ring-2 focus-visible:ring-volt active:scale-[0.95] aria-[current=page]:text-white"
           >
             <Icon
               size={20}
               aria-hidden
-              className="transition-transform duration-300 ease-[var(--tt-ease-pop)] group-aria-[current=page]:scale-110"
+              className="transition-transform duration-300 ease-[var(--tt-ease-pop)] group-aria-[current=page]:scale-110 group-aria-[current=page]:text-volt"
             />
             {label}
           </Link>
