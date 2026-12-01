@@ -119,7 +119,7 @@ describe("VEN-01 to VEN-04 a venue's page leads to what it still needs", () => {
     expect(screen.queryByRole("button", { name: "Save payment settings" })).not.toBeInTheDocument();
     fireEvent.click(tile(/^Payments/));
     expect(
-      await screen.findByRole("button", { name: "Save payment settings" }),
+      await screen.findByRole("heading", { name: "How do customers pay?" }),
     ).toBeInTheDocument();
   });
 
@@ -128,7 +128,9 @@ describe("VEN-01 to VEN-04 a venue's page leads to what it still needs", () => {
     renderApp("/venues/3");
     await screen.findByText("2 steps before bookings");
     fireEvent.click(tile(/^Payments/));
-    expect(screen.queryByRole("button", { name: "Save payment settings" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "How do customers pay?" }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
@@ -150,6 +152,16 @@ describe("VEN-01 to VEN-04 a venue's page leads to what it still needs", () => {
     expect(screen.getByRole("link", { name: "Open the calendar" })).toBeInTheDocument();
   });
 
+  it("owner_aTurnedOffVenue_asksForNothing", async () => {
+    venueAs("OWNER", { ...arena, active: false });
+    renderApp("/venues/3");
+    const hero = await screen.findByRole("region", { name: "City Arena" });
+    expect(await within(hero).findByText("Turned off")).toBeInTheDocument();
+    expect(within(hero).queryByText("2 steps before bookings")).not.toBeInTheDocument();
+    expect(within(hero).queryByRole("button", { name: "Add a resource" })).not.toBeInTheDocument();
+    expect(tile(/^Payments/)).not.toHaveAccessibleName(/Set up$/);
+  });
+
   it("owner_theHeadersMainButton_isTheNextStep", async () => {
     venueAs("OWNER", { ...arena, openingHours: [] }, [court]);
     renderApp("/venues/3");
@@ -165,7 +177,8 @@ describe("VEN-01 to VEN-04 a venue's page leads to what it still needs", () => {
     const hero = await screen.findByRole("region", { name: "City Arena" });
     await within(hero).findByText("2 steps before bookings");
     expect(within(hero).queryByRole("button", { name: "Add a resource" })).not.toBeInTheDocument();
-    expect(within(hero).getByRole("link", { name: "Open the calendar" })).toBeInTheDocument();
+    // Nothing can be booked yet, so there is no calendar to open either.
+    expect(within(hero).queryByRole("link", { name: "Open the calendar" })).not.toBeInTheDocument();
   });
 
   it("owner_cannotRenameTheVenueToAnotherVenuesName", async () => {

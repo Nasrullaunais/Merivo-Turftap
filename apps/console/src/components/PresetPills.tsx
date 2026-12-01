@@ -17,6 +17,8 @@ type Props = {
   fieldLabel: string;
   validate: (value: string) => string | null;
   inputMode?: "numeric" | "text";
+  /** Shown under the pills, for a form that works out its own errors (nothing picked yet). */
+  error?: string;
 };
 
 const OTHER = "\u0000other";
@@ -32,7 +34,8 @@ export function PresetPills(props: Props) {
       <RadioGroup
         name={`${props.name}Choice`}
         orientation="horizontal"
-        value={isOther ? OTHER : props.value}
+        isInvalid={!!props.error}
+        value={isOther ? OTHER : props.value || null}
         onChange={(picked) => {
           setOther(picked === OTHER);
           setPicked(true);
@@ -51,6 +54,7 @@ export function PresetPills(props: Props) {
             {props.otherLabel}
           </Radio>
         </div>
+        <FieldError>{props.error}</FieldError>
       </RadioGroup>
       {isOther && (
         <TextField

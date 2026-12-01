@@ -61,6 +61,20 @@ export function AddResourceFlow({ venueId, onAdded }: Props) {
   return <Flow venueId={venueId} resources={resources} onAdded={onAdded} />;
 }
 
+/** The newest resource of each way of setting one up (slot, start interval, price), newest first. */
+function setUpsOf(resources: Resource[]) {
+  const seen = new Set<string>();
+  return [...resources]
+    .reverse()
+    .filter((resource) => {
+      const setUp = `${resource.slotMinutes}/${resource.startIntervalMinutes}/${resource.price.amount}`;
+      if (seen.has(setUp)) return false;
+      seen.add(setUp);
+      return true;
+    })
+    .slice(0, LIKE_SHOWN);
+}
+
 function Flow({ venueId, resources, onAdded }: Props & { resources: Resource[] }) {
   const addResource = useAddResource();
   const [step, setStep] = useState<Step>("type");
@@ -119,18 +133,20 @@ function Flow({ venueId, resources, onAdded }: Props & { resources: Resource[] }
       title: m.flow.steps.details,
       body: () => {
         if (!type || !details) return null;
-        const sameType = resources.filter((resource) => resource.type === type).slice(-LIKE_SHOWN);
+        const sameType = setUpsOf(resources.filter((resource) => resource.type === type));
+        // The form starts from the newest; one chip per other way they are set up.
+        const picked = like ?? sameType[0]?.id;
         return (
           <Form className="grid gap-5" onSubmit={submit}>
-            {sameType.length > 0 && (
+            {sameType.length > 1 && (
               <div role="group" aria-label={m.flow.copyLabel} className="flex flex-wrap gap-1.5">
                 {sameType.map((resource) => (
                   <button
                     key={resource.id}
                     type="button"
-                    aria-pressed={resource.id === like}
+                    aria-pressed={resource.id === picked}
                     onClick={() => copy(resource)}
-                    className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-dashed border-[var(--tt-line-strong)] px-3 text-xs font-medium text-muted outline-none tt-t1 hover:border-accent hover:bg-accent-soft hover:text-accent-soft-foreground focus-visible:ring-2 focus-visible:ring-focus active:scale-[0.97] aria-pressed:border-solid aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent-soft-foreground"
+                    className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-dashed border-[var(--tt-line-strong)] px-3 text-xs font-medium text-muted outline-none tt-t1 pointer-coarse:h-11 pointer-coarse:px-4 hover:border-accent hover:bg-accent-soft hover:text-accent-soft-foreground focus-visible:ring-2 focus-visible:ring-focus active:scale-[0.97] aria-pressed:border-solid aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent-soft-foreground"
                   >
                     <CopyPlus aria-hidden size={14} />
                     {m.flow.like(resource.name)}

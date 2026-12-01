@@ -1,3 +1,4 @@
+const END_OF_DAY = "24:00";
 const SHORT_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const DAY_NAME = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" });
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
@@ -107,9 +108,9 @@ export default {
   shortDays: SHORT_DAYS,
   letters: ["M", "T", "W", "T", "F", "S", "S"],
   open: {
-    /** "Open · until 22:00" */
-    openUntil: (closes: string) => `Open · until ${closes}`,
-    closesAt: (closes: string) => `Closes at ${closes}`,
+    /** "Open · until 22:00"; a day that runs to the end reads "until midnight". */
+    openUntil: (closes: string) => `Open · until ${closes === END_OF_DAY ? "midnight" : closes}`,
+    closesAt: (closes: string) => `Closes at ${closes === END_OF_DAY ? "midnight" : closes}`,
     closed: "Closed",
     closedDate: (reason: string | null) => (reason ? `Closed today · ${reason}` : "Closed today"),
     opensToday: (opens: string) => `Opens at ${opens}`,

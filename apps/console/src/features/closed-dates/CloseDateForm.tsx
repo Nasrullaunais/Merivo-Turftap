@@ -81,7 +81,7 @@ function CloseForm({ venueId, timeZone, onClosed }: Props & { timeZone: string }
               type="button"
               aria-pressed={reason === ready}
               onClick={() => edit(setReason)(ready)}
-              className="inline-flex h-8 cursor-pointer items-center rounded-full border border-[var(--tt-line)] bg-[var(--tt-field)] px-3 text-xs font-medium outline-none tt-t1 hover:bg-[var(--tt-hover)] focus-visible:ring-2 focus-visible:ring-focus active:scale-[0.97] aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent-soft-foreground"
+              className="inline-flex h-8 cursor-pointer pointer-coarse:h-11 pointer-coarse:px-4 items-center rounded-full border border-[var(--tt-line)] bg-[var(--tt-field)] px-3 text-xs font-medium outline-none tt-t1 hover:bg-[var(--tt-hover)] focus-visible:ring-2 focus-visible:ring-focus active:scale-[0.97] aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent-soft-foreground"
             >
               {ready}
             </button>

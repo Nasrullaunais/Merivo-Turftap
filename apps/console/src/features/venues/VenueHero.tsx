@@ -17,12 +17,14 @@ import {
   MapPin,
   Pencil,
   Phone,
+  PowerOff,
   Wallet,
 } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { HUE_CLASS, type Hue, sweepIndex } from "../../components/look";
 import { SkeletonLine } from "../../components/SkeletonRows";
+import { StatePill } from "../../components/StatePill";
 import { countByType } from "../../components/resourceLook";
 import closedText from "../../i18n/en/closedDates";
 import resourceText from "../../i18n/en/resources";
@@ -65,7 +67,7 @@ export function VenueHero({ venueId, onGo, onEdit, canFinish }: Props) {
       aria-label={venue?.name ?? m.loadingOne}
       className="@container relative isolate overflow-hidden tt-surface tt-glow tt-hue-place"
     >
-      <div className="grid gap-5 p-5 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] sm:p-6 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)_auto]">
+      <div className="grid gap-5 p-5 @2xl:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] @2xl:p-6 @5xl:grid-cols-[minmax(0,18rem)_minmax(0,1fr)_auto]">
         <Picture venue={venue} facts={facts} />
         <div className="grid min-w-0 content-center gap-3">
           {venue ? (
@@ -94,8 +96,17 @@ export function VenueHero({ venueId, onGo, onEdit, canFinish }: Props) {
             <SkeletonLine label={m.loadingOne} className="h-4 w-72" />
           )}
           <div className="flex min-h-7 flex-wrap items-center gap-2">
-            {facts.open && <OpenPill state={facts.open} />}
-            {readiness &&
+            {venue && !venue.active && (
+              <StatePill
+                tone="off"
+                icon={PowerOff}
+                label={m.ready.turnedOff}
+                className="h-7 animate-tt-pop px-3 text-[0.8rem]"
+              />
+            )}
+            {venue?.active && facts.open && <OpenPill state={facts.open} />}
+            {venue?.active &&
+              readiness &&
               (readiness.missing.length === 0 ? (
                 <span className="tt-pill h-7 animate-tt-pop px-3 text-[0.8rem] tt-tone-good">
                   <CircleCheck aria-hidden size={14} />
@@ -113,35 +124,22 @@ export function VenueHero({ venueId, onGo, onEdit, canFinish }: Props) {
               ))}
           </div>
         </div>
-        <div className="flex flex-wrap items-start gap-2 sm:col-span-2 lg:col-span-1 lg:flex-col lg:items-end">
+        <div className="flex flex-wrap items-start gap-2 @2xl:col-span-2 @5xl:col-span-1 @5xl:flex-col @5xl:items-stretch">
           {next && (
             <button
               type="button"
               onClick={() => onGo(next, true)}
-              className={`${SOLID} animate-tt-pop cursor-pointer`}
+              className={`${SOLID} animate-tt-pop cursor-pointer justify-center`}
             >
               {m.next[next]}
               <ArrowRight aria-hidden size={16} />
             </button>
           )}
-          {venue &&
-            (venue.hasGym && facts.working?.length === 0 ? (
-              <Link to="/check-ins" className={next || !venue.active ? SOFT : SOLID}>
-                <DoorOpen aria-hidden size={16} />
-                {m.openCheckIns}
-              </Link>
-            ) : (
-              <Link
-                to="/calendar"
-                search={{ venue: venue.id }}
-                className={next || !venue.active ? SOFT : SOLID}
-              >
-                <CalendarDays aria-hidden size={16} />
-                {m.openCalendar}
-              </Link>
-            ))}
+          {venue && facts.working && (
+            <WorkLink venue={venue} hasResources={facts.working.length > 0} isMain={!next} />
+          )}
           {venue && onEdit && (
-            <Button variant="secondary" onPress={onEdit} className="rounded-full">
+            <Button variant="secondary" onPress={onEdit} className="h-10 rounded-full @5xl:w-full">
               <Pencil aria-hidden size={15} />
               {m.edit.label}
             </Button>
@@ -153,11 +151,38 @@ export function VenueHero({ venueId, onGo, onEdit, canFinish }: Props) {
   );
 }
 
+/** Where the venue's daily work happens: the calendar, or check-ins for a gym with nothing to book. */
+function WorkLink({
+  venue,
+  hasResources,
+  isMain,
+}: {
+  venue: Venue;
+  hasResources: boolean;
+  isMain: boolean;
+}) {
+  const look = `${isMain && venue.active ? SOLID : SOFT} justify-center animate-tt-pop`;
+  if (hasResources)
+    return (
+      <Link to="/calendar" search={{ venue: venue.id }} className={look}>
+        <CalendarDays aria-hidden size={16} />
+        {m.openCalendar}
+      </Link>
+    );
+  if (!venue.hasGym) return null;
+  return (
+    <Link to="/check-ins" className={look}>
+      <DoorOpen aria-hidden size={16} />
+      {m.openCheckIns}
+    </Link>
+  );
+}
+
 type Facts = ReturnType<typeof useVenueFacts>;
 
 function Picture({ venue, facts }: { venue: Venue | undefined; facts: Facts }) {
   return (
-    <div className="relative aspect-[16/7] overflow-hidden sm:aspect-[16/10] rounded-2xl border border-[var(--tt-line)] bg-[color-mix(in_oklab,var(--tt-hue)_6%,var(--tt-panel))]">
+    <div className="relative aspect-[16/7] overflow-hidden @2xl:aspect-[16/10] rounded-2xl border border-[var(--tt-line)] bg-[color-mix(in_oklab,var(--tt-hue)_6%,var(--tt-panel))]">
       {facts.cover ? (
         <img
           src={facts.cover.url}
@@ -205,7 +230,9 @@ function Facts({
         ))}
       </div>
     );
-  const { readiness, working, closedDates } = facts;
+  const { working, closedDates } = facts;
+  // A turned-off venue is kept for its past bookings, so it asks for nothing.
+  const readiness = venue.active ? facts.readiness : { ...facts.readiness, missing: [] };
   const groups = hoursGroups(venue.openingHours);
   const nextClosed = closedDates[0];
   const tiles: Tile[] = [

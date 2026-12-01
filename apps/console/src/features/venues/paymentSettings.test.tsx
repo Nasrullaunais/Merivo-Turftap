@@ -86,6 +86,11 @@ const type = (name: string | RegExp, value: string) =>
   fireEvent.change(field(name), { target: { value } });
 const save = () => fireEvent.click(screen.getByRole("button", { name: "Save payment settings" }));
 
+const startSetUp = async () =>
+  fireEvent.click(await screen.findByRole("button", { name: /^No bank account yet/ }));
+const choose = (way: RegExp) => fireEvent.click(screen.getByRole("button", { name: way }));
+const next = () => fireEvent.click(screen.getByRole("button", { name: "Next" }));
+
 function fillBankAccount() {
   pick("Bank", bankAccount.bankName);
   type(/^Branch/, bankAccount.branch);
@@ -94,10 +99,21 @@ function fillBankAccount() {
 }
 
 describe("VEN-03 venue payment settings", () => {
-  it("owner_setsTheBankAccountAndAnAdvance", async () => {
+  it("owner_setsTheBankAccountAndAnAdvance_oneQuestionAtATime", async () => {
     const fetch = venuePageAs("OWNER");
-    await openEditor();
+    await startSetUp();
+    expect(
+      await screen.findByRole("heading", { name: "How do customers pay?" }),
+    ).toBeInTheDocument();
+    choose(/^Bank transfer/);
+    expect(
+      await screen.findByRole("heading", { name: "Which account do they pay into?" }),
+    ).toBeInTheDocument();
     fillBankAccount();
+    next();
+    expect(
+      await screen.findByRole("heading", { name: "What do they pay, and by when?" }),
+    ).toBeInTheDocument();
     pick("Paid when booking online", "25%");
     pick("Time to send a receipt", "Other");
     type("Payment Time Limit (minutes)", "45");
@@ -125,9 +141,12 @@ describe("VEN-03 venue payment settings", () => {
   it("owner_typesABankThatIsNotInTheList", async () => {
     const fetch = venuePageAs("OWNER");
     await openEditor();
+    choose(/^Bank transfer/);
     fillBankAccount();
     pick("Bank", "Other bank");
     type("Other bank", "Nations Trust Bank");
+    next();
+    await screen.findByRole("heading", { name: "What do they pay, and by when?" });
     save();
     await waitFor(async () =>
       expect(await patchesOf(fetch)).toEqual([
@@ -141,7 +160,10 @@ describe("VEN-03 venue payment settings", () => {
   it("owner_turnsOnPayAtVenueWithoutBankDetailsOrAnAdvance", async () => {
     const fetch = venuePageAs("OWNER");
     await openEditor();
-    pick("How customers pay", /^Pay at Venue/);
+    choose(/^Pay at Venue/);
+    expect(
+      await screen.findByRole("heading", { name: "Until when can they cancel?" }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("radiogroup", { name: "Bank" })).not.toBeInTheDocument();
     expect(
       screen.queryByRole("radiogroup", { name: "Paid when booking online" }),
@@ -196,13 +218,46 @@ describe("VEN-03 venue payment settings", () => {
   it("owner_isToldWhenTheAccountNumberHasLetters", async () => {
     const fetch = venuePageAs("OWNER");
     await openEditor();
+    choose(/^Bank transfer/);
     fillBankAccount();
     type("Account number", "ABC-123");
-    save();
+    next();
     expect(
       await screen.findByText("Use digits, with spaces or dashes if you like"),
     ).toBeInTheDocument();
+    expect(field("Account number")).toHaveFocus();
+    expect(screen.queryByRole("radiogroup", { name: "Paid when booking online" })).toBeNull();
     expect(await patchesOf(fetch)).toEqual([]);
+  });
+
+  it("owner_pressingNextWithNothingFilled_showsWhatIsMissing", async () => {
+    venuePageAs("OWNER");
+    await openEditor();
+    choose(/^Bank transfer/);
+    next();
+    for (const missing of ["Pick the bank", "Add the account name", "Add the account number"])
+      expect(await screen.findByText(missing)).toBeInTheDocument();
+    pick("Bank", "Sampath Bank");
+    expect(screen.queryByText("Pick the bank")).not.toBeInTheDocument();
+  });
+
+  it("owner_goesBackToAnAnsweredQuestionFromTheLineOnTop", async () => {
+    const fetch = venuePageAs("OWNER");
+    await openEditor();
+    choose(/^Bank transfer/);
+    fireEvent.click(await screen.findByRole("button", { name: /Bank transfer$/ }));
+    choose(/^Pay at Venue/);
+    await screen.findByRole("heading", { name: "Until when can they cancel?" });
+    save();
+    await waitFor(async () =>
+      expect(await patchesOf(fetch)).toEqual([{ payAtVenue: true, cancellationCutOffHours: 6 }]),
+    );
+  });
+
+  it("manager_cannotSetUpPaymentsFromTheEmptyCard", async () => {
+    venuePageAs("MANAGER");
+    expect(await screen.findByText("No bank account yet")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^No bank account yet/ })).not.toBeInTheDocument();
   });
 
   it("owner_copiesAnotherVenuesSettingsButKeepsThisCutOff", async () => {

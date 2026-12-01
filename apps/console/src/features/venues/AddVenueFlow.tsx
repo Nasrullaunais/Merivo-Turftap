@@ -1,15 +1,16 @@
-import { Button, FieldError, Form, Input, Label, TextField } from "@heroui/react";
+import { FieldError, Input, Label, TextField } from "@heroui/react";
 import { PhoneInput } from "@turftap/contract";
 import type { Venue } from "@turftap/contract/client";
 import { ApiError } from "@turftap/ui";
-import { ArrowRight, Clock, MapPin, Phone, Type } from "lucide-react";
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { Clock, MapPin, Phone, Type } from "lucide-react";
+import { useState } from "react";
 
 import { LoadingButton } from "../../components/LoadingButton";
 import { HUE_CLASS, sweepIndex } from "../../components/look";
 import { type FlowStep, StepFlow } from "../../components/StepFlow";
 import m from "../../i18n/en/venues";
 import { HoursEditor } from "./HoursEditor";
+import { NextForm } from "./NextForm";
 import { useAddVenue } from "./useAddVenue";
 import { useOpeningHours } from "./useOpeningHours";
 import { hoursGroups } from "./venueModel";
@@ -178,43 +179,6 @@ export function AddVenueFlow({ venues, onAdded }: Props) {
   );
 }
 
-type NextFormProps = {
-  isValid: boolean;
-  /** Next was pressed with something missing: the step starts showing its errors. */
-  onTried: () => void;
-  onNext: () => void;
-  children: ReactNode;
-};
-
-/**
- * A step's fields with a Next button; Enter in a field moves on too. Errors are worked out by
- * the step and update as people type, so fixing one never moves the button under their finger.
- */
-function NextForm({ isValid, onTried, onNext, children }: NextFormProps) {
-  const form = useRef<HTMLFormElement>(null);
-  const [tries, setTries] = useState(0);
-  useEffect(() => {
-    if (tries) form.current?.querySelector<HTMLInputElement>("[aria-invalid=true]")?.focus();
-  }, [tries]);
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (isValid) return onNext();
-    onTried();
-    setTries((count) => count + 1);
-  };
-  return (
-    <Form ref={form} validationBehavior="aria" className="grid gap-5" onSubmit={submit}>
-      <div key={tries} className={`grid gap-5 ${tries ? "animate-tt-nudge" : ""}`}>
-        {children}
-      </div>
-      <Button type="submit" className="justify-self-start">
-        {m.flow.next}
-        <ArrowRight aria-hidden size={16} />
-      </Button>
-    </Form>
-  );
-}
-
 /** Values another venue already uses, one press to fill the field: most venues share them. */
 function Suggestions({
   icon: Icon,
@@ -238,7 +202,7 @@ function Suggestions({
           style={sweepIndex(index)}
           aria-pressed={value === picked}
           onClick={() => onPick(value)}
-          className={`inline-flex h-8 max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-[var(--tt-line)] bg-[var(--tt-panel)] px-3 text-xs font-medium outline-none tt-t1 ${HUE_CLASS.place} hover:border-accent hover:bg-accent-soft focus-visible:ring-2 focus-visible:ring-focus active:scale-[0.97] aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent-soft-foreground`}
+          className={`inline-flex h-8 max-w-full cursor-pointer pointer-coarse:h-11 pointer-coarse:px-4 items-center gap-1.5 rounded-full border border-[var(--tt-line)] bg-[var(--tt-panel)] px-3 text-xs font-medium outline-none tt-t1 ${HUE_CLASS.place} hover:border-accent hover:bg-accent-soft focus-visible:ring-2 focus-visible:ring-focus active:scale-[0.97] aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent-soft-foreground`}
         >
           <Icon aria-hidden size={13} className="shrink-0 text-[var(--tt-hue)]" />
           <span className="truncate tabular-nums">{value}</span>

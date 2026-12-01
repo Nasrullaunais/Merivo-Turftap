@@ -2,11 +2,13 @@ import { Button, FieldError, Form, Input, Label, Skeleton, TextField } from "@he
 import { BankAccountInput, CreateVenue, FULL_AMOUNT_PERCENT } from "@turftap/contract";
 import type { Venue } from "@turftap/contract/client";
 import {
+  ArrowRight,
   CalendarX2,
   Check,
   CircleCheck,
   Copy,
   CopyPlus,
+  CreditCard,
   Landmark,
   type LucideIcon,
   Pencil,
@@ -26,7 +28,9 @@ import { PILL } from "../../components/Pills";
 import { PresetPills } from "../../components/PresetPills";
 import { Section } from "../../components/Section";
 import { SkeletonRows } from "../../components/SkeletonRows";
+import { type FlowStep, StepFlow } from "../../components/StepFlow";
 import m from "../../i18n/en/paymentSettings";
+import { NextForm } from "./NextForm";
 import { useChangeVenue } from "./useChangeVenue";
 import { useVenue } from "./useVenue";
 import { useVenues } from "./useVenues";
@@ -44,17 +48,23 @@ export function PaymentSettings({ venueId, canChange, editAsked }: Props) {
   const [isEditing, setEditing] = useState(false);
   const [round, setRound] = useState(0);
   const [savedAt, setSavedAt] = useState<number>();
+  // Chosen on opening, so the editor doesn't swap under the Owner the moment it saves.
+  const [isFirstTime, setFirstTime] = useState(false);
   const edit = () => {
     setRound((count) => count + 1);
+    setFirstTime(!!venue && !venue.payAtVenue && !venue.bankAccount);
     setEditing(true);
   };
   // Someone asked to set this up (a tile, a link): open the editor once per ask.
   const [answeredAsk, setAnsweredAsk] = useState<number>();
-  if (editAsked && canChange && editAsked !== answeredAsk) {
+  if (venue && editAsked && canChange && editAsked !== answeredAsk) {
     setAnsweredAsk(editAsked);
-    setRound((count) => count + 1);
-    setEditing(true);
+    edit();
   }
+  const done = (saved: boolean) => {
+    setEditing(false);
+    if (saved) setSavedAt(Date.now());
+  };
 
   return (
     <Section
@@ -78,7 +88,7 @@ export function PaymentSettings({ venueId, canChange, editAsked }: Props) {
         <>
           <Collapse isOpen={!isEditing}>
             <div key={savedAt} className={`@container grid gap-4 p-4 ${savedAt ? "tt-saved" : ""}`}>
-              <Summary venue={venue} />
+              <Summary venue={venue} onAddBank={canChange ? edit : undefined} />
               {savedAt && (
                 <p
                   role="status"
@@ -92,14 +102,11 @@ export function PaymentSettings({ venueId, canChange, editAsked }: Props) {
           </Collapse>
           {canChange && (
             <Collapse isOpen={isEditing}>
-              <PaymentForm
-                key={round}
-                venue={venue}
-                onDone={(saved) => {
-                  setEditing(false);
-                  if (saved) setSavedAt(Date.now());
-                }}
-              />
+              {isFirstTime ? (
+                <PaymentSetup key={round} venue={venue} onDone={done} />
+              ) : (
+                <PaymentForm key={round} venue={venue} onDone={done} />
+              )}
             </Collapse>
           )}
         </>
@@ -108,7 +115,7 @@ export function PaymentSettings({ venueId, canChange, editAsked }: Props) {
   );
 }
 
-function Summary({ venue }: { venue: Venue }) {
+function Summary({ venue, onAddBank }: { venue: Venue; onAddBank?: () => void }) {
   const cutOff: Fact = {
     icon: CalendarX2,
     label: m.facts.cutOff,
@@ -154,19 +161,41 @@ function Summary({ venue }: { venue: Venue }) {
   ];
   return (
     <div className="grid gap-3 @2xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
-      <BankCard venue={venue} />
+      <BankCard venue={venue} onAdd={onAddBank} />
       <FactList facts={facts} />
     </div>
   );
 }
 
 /** The account customers pay into, drawn as a card, with its number one press from the clipboard. */
-function BankCard({ venue }: { venue: Venue }) {
+const NO_BANK =
+  "grid min-h-40 content-center justify-items-start gap-1 rounded-2xl border border-dashed border-[color-mix(in_oklab,var(--tt-tone)_55%,transparent)] bg-[color-mix(in_oklab,var(--tt-tone)_6%,var(--tt-panel))] p-5 text-start tt-tone-watch";
+
+function BankCard({ venue, onAdd }: { venue: Venue; onAdd?: () => void }) {
   const account = venue.bankAccount;
   const [copied, setCopied] = useState(false);
+  if (!account && onAdd)
+    return (
+      <button
+        type="button"
+        onClick={onAdd}
+        className={`${NO_BANK} group cursor-pointer outline-none transition-[translate,box-shadow,background-color] duration-(--tt-dur-2) ease-(--tt-ease) hover:-translate-y-0.5 hover:bg-[color-mix(in_oklab,var(--tt-tone)_11%,var(--tt-panel))] hover:shadow-[var(--tt-shadow-raised)] focus-visible:ring-2 focus-visible:ring-focus active:scale-[0.98]`}
+      >
+        <Landmark aria-hidden size={22} className="tt-tone-text" />
+        <span className="font-semibold tt-tone-text">{m.noBankAccountYet}</span>
+        <span className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-full bg-accent px-3.5 text-sm font-medium text-accent-foreground shadow-[0_6px_14px_-6px_var(--accent)] transition-colors duration-(--tt-dur-1) group-hover:bg-[color-mix(in_oklab,var(--accent)_88%,black)]">
+          {m.setUp}
+          <ArrowRight
+            aria-hidden
+            size={15}
+            className="transition-transform duration-(--tt-dur-2) group-hover:translate-x-0.5"
+          />
+        </span>
+      </button>
+    );
   if (!account)
     return (
-      <div className="grid min-h-40 content-center justify-items-start gap-1 rounded-2xl border border-dashed border-[color-mix(in_oklab,var(--tt-tone)_55%,transparent)] bg-[color-mix(in_oklab,var(--tt-tone)_6%,var(--tt-panel))] p-5 tt-tone-watch">
+      <div className={NO_BANK}>
         <Landmark aria-hidden size={22} className="tt-tone-text" />
         <p className="font-semibold tt-tone-text">{m.noBankAccountYet}</p>
         <p className="text-sm text-muted">{m.ownerAdds}</p>
@@ -290,6 +319,7 @@ type Values = {
   cutOff: string;
   seriesDays: string;
 };
+type SetValue = (key: keyof Values) => (value: string) => void;
 
 const valuesOf = (venue: Venue): Values => ({
   way: venue.payAtVenue ? "AT_VENUE" : "TRANSFER",
@@ -321,15 +351,14 @@ const bodyOf = (values: Values) =>
         seriesPaymentDaysBefore: Number(values.seriesDays),
       };
 
-function PaymentForm({ venue, onDone }: { venue: Venue; onDone: (saved: boolean) => void }) {
+/** The values and the save shared by the step-by-step setup and the editor. */
+function usePaymentDraft(venue: Venue, onDone: (saved: boolean) => void) {
   const changeVenue = useChangeVenue(venue.id);
   const { data: venues } = useVenues();
   const [values, setValues] = useState(() => valuesOf(venue));
-  const set = (key: keyof Values) => (value: string) =>
-    setValues((current) => ({ ...current, [key]: value }));
+  const set: SetValue = (key) => (value) => setValues((current) => ({ ...current, [key]: value }));
   // Bumped when another venue's settings are copied in, so the pill groups start again from them.
   const [copyRound, setCopyRound] = useState(0);
-
   const copies = (venues ?? []).filter(
     (other) => other.id !== venue.id && other.active && other.bankAccount && !other.payAtVenue,
   );
@@ -337,18 +366,155 @@ function PaymentForm({ venue, onDone }: { venue: Venue; onDone: (saved: boolean)
     setValues((current) => ({ ...valuesOf(other), cutOff: current.cutOff }));
     setCopyRound((count) => count + 1);
   };
-  const isChanged = JSON.stringify(bodyOf(values)) !== JSON.stringify(bodyOf(valuesOf(venue)));
-
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const save = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     changeVenue.mutate(
       { path: { id: venue.id }, body: bodyOf(values) },
       { onSuccess: () => onDone(true) },
     );
   };
+  return { values, set, copyRound, copies, copyFrom, save, isSaving: changeVenue.isPending };
+}
+
+type SetupStep = "way" | "bank" | "rules";
+
+/** PAY-01, PAY-02 the first time: how customers pay, then the account, then the rules. */
+function PaymentSetup({ venue, onDone }: { venue: Venue; onDone: (saved: boolean) => void }) {
+  const draft = usePaymentDraft(venue, onDone);
+  const { values, set } = draft;
+  const [step, setStep] = useState<SetupStep>("way");
+  const [done, setDone] = useState<Set<SetupStep>>(new Set());
+  const [triedBank, setTriedBank] = useState(false);
+  const finish =
+    (...keys: SetupStep[]) =>
+    (next: SetupStep) => {
+      setDone((current) => new Set([...current, ...keys]));
+      setStep(next);
+    };
+  const pickWay = (way: Way) => {
+    set("way")(way);
+    finish("way")(way === "TRANSFER" ? "bank" : "rules");
+  };
+  const copyFrom = (other: Venue) => {
+    draft.copyFrom(other);
+    finish("way", "bank")("rules");
+  };
+
+  const errors: BankErrors = {
+    bankName: values.bankName.trim() ? undefined : m.setup.bankMissing,
+    accountName: values.accountName.trim() ? undefined : m.setup.accountNameMissing,
+    accountNumber: !values.accountNumber.trim()
+      ? m.setup.accountNumberMissing
+      : isAccountNumber(values.accountNumber)
+        ? undefined
+        : m.accountNumberInvalid,
+  };
+  const cancel = (
+    <Button variant="secondary" onPress={() => onDone(false)}>
+      {m.cancel}
+    </Button>
+  );
+  const isTransfer = values.way === "TRANSFER";
+
+  const steps: FlowStep<SetupStep>[] = [
+    {
+      key: "way",
+      title: m.setup.way,
+      answer: done.has("way")
+        ? {
+            id: values.way,
+            icon: isTransfer ? Landmark : Store,
+            label: isTransfer ? m.byTransfer : m.payAtVenueLabel,
+          }
+        : undefined,
+      body: () => (
+        <div className="grid gap-4">
+          <div role="group" aria-label={m.howLabel} className="grid gap-2 sm:grid-cols-2">
+            <WayButton
+              icon={Landmark}
+              title={m.byTransfer}
+              hint={m.byTransferHint}
+              isPicked={done.has("way") && isTransfer}
+              onPress={() => pickWay("TRANSFER")}
+            />
+            <WayButton
+              icon={Store}
+              title={m.payAtVenueLabel}
+              hint={m.atVenueHint}
+              isPicked={done.has("way") && !isTransfer}
+              onPress={() => pickWay("AT_VENUE")}
+            />
+          </div>
+          <CopyChips copies={draft.copies} onCopy={copyFrom} />
+          <div>{cancel}</div>
+        </div>
+      ),
+    },
+    ...(isTransfer
+      ? [
+          {
+            key: "bank" as const,
+            title: m.setup.bank,
+            answer: done.has("bank")
+              ? {
+                  id: `${values.bankName}${values.accountNumber}`,
+                  icon: CreditCard,
+                  label: values.bankName,
+                }
+              : undefined,
+            body: () => (
+              <NextForm
+                isValid={!errors.bankName && !errors.accountName && !errors.accountNumber}
+                onTried={() => setTriedBank(true)}
+                onNext={() => finish("bank")("rules")}
+                after={cancel}
+              >
+                <BankFields values={values} set={set} errors={triedBank ? errors : {}} />
+              </NextForm>
+            ),
+          },
+        ]
+      : []),
+    {
+      key: "rules",
+      title: isTransfer ? m.setup.rules : m.setup.cutOff,
+      body: () => (
+        <Form key={draft.copyRound} className="grid gap-6" onSubmit={draft.save}>
+          {isTransfer && <RuleFields values={values} set={set} />}
+          <CutOffField values={values} set={set} />
+          <div className="flex flex-wrap items-center gap-2">
+            <LoadingButton type="submit" isPending={draft.isSaving}>
+              {m.save}
+            </LoadingButton>
+            {cancel}
+          </div>
+        </Form>
+      ),
+    },
+  ];
 
   return (
-    <Form className="grid gap-6 p-4" onSubmit={submit}>
+    <div className="p-4 sm:p-5">
+      <StepFlow
+        steps={steps}
+        current={step}
+        onGo={setStep}
+        answersLabel={m.setup.answers}
+        changeLabel={m.setup.change}
+      />
+    </div>
+  );
+}
+
+/** PAY-01, PAY-02 once set: every setting in view, pre-picked, to change one or two. */
+function PaymentForm({ venue, onDone }: { venue: Venue; onDone: (saved: boolean) => void }) {
+  const draft = usePaymentDraft(venue, onDone);
+  const { values, set } = draft;
+  const isTransfer = values.way === "TRANSFER";
+  const isChanged = JSON.stringify(bodyOf(values)) !== JSON.stringify(bodyOf(valuesOf(venue)));
+
+  return (
+    <Form className="grid gap-6 p-4" onSubmit={draft.save}>
       <RadioGroup
         name="way"
         value={values.way}
@@ -367,116 +533,26 @@ function PaymentForm({ venue, onDone }: { venue: Venue; onDone: (saved: boolean)
         </div>
       </RadioGroup>
 
-      {values.way === "TRANSFER" && (
-        <div key={copyRound} className="grid animate-tt-rise gap-6">
-          {copies.length > 0 && (
-            <div role="group" aria-label={m.copyLabel} className="flex flex-wrap gap-1.5">
-              {copies.map((other) => (
-                <button
-                  key={other.id}
-                  type="button"
-                  onClick={() => copyFrom(other)}
-                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-dashed border-[var(--tt-line-strong)] px-3 text-xs font-medium text-muted outline-none tt-t1 hover:border-accent hover:bg-accent-soft hover:text-accent-soft-foreground focus-visible:ring-2 focus-visible:ring-focus active:scale-[0.97]"
-                >
-                  <CopyPlus aria-hidden size={14} />
-                  {m.likeVenue(other.name)}
-                </button>
-              ))}
-            </div>
-          )}
-          <fieldset className="grid gap-4">
-            <legend className="mb-3 inline-flex items-center gap-2 font-medium">
-              <Landmark aria-hidden size={16} className="text-muted" />
-              {m.bankTitle}
-            </legend>
-            <PresetPills
-              name="bankName"
-              label={m.bankNameLabel}
-              presets={m.banks.map((bank) => ({ value: bank, label: bank }))}
-              value={values.bankName}
-              onChange={set("bankName")}
-              otherLabel={m.otherBank}
-              fieldLabel={m.otherBank}
-              validate={(value) => (value.trim() ? null : m.bankNameLabel)}
-              inputMode="text"
-            />
-            <div className="grid gap-3 sm:grid-cols-2">
-              <TextField
-                name="accountName"
-                isRequired
-                value={values.accountName}
-                onChange={set("accountName")}
-              >
-                <Label>{m.accountNameLabel}</Label>
-                <Input />
-                <FieldError />
-              </TextField>
-              <TextField
-                name="accountNumber"
-                isRequired
-                value={values.accountNumber}
-                onChange={set("accountNumber")}
-                validate={(value) => (isAccountNumber(value) ? null : m.accountNumberInvalid)}
-              >
-                <Label>{m.accountNumberLabel}</Label>
-                <Input inputMode="numeric" className="tabular-nums" />
-                <FieldError />
-              </TextField>
-              <TextField name="branch" value={values.branch} onChange={set("branch")}>
-                <Label>{m.branchLabel}</Label>
-                <Input />
-              </TextField>
-            </div>
-          </fieldset>
-          <PresetPills
-            name="advancePercent"
-            label={m.advanceChoiceLabel}
-            presets={ADVANCES.map((value) => ({
-              value,
-              label: Number(value) === FULL_AMOUNT_PERCENT ? m.full : m.percent(Number(value)),
-            }))}
-            value={values.advance}
-            onChange={set("advance")}
-            otherLabel={m.other}
-            fieldLabel={m.advancePercentLabel}
-            validate={(value) =>
-              fits("advancePercent")(value) && Number(value) < FULL_AMOUNT_PERCENT
-                ? null
-                : m.advancePercentInvalid
-            }
-          />
-          <PresetPills
-            name="paymentTimeLimitMinutes"
-            label={m.timeLabel}
-            presets={TIME_LIMITS.map((value) => ({ value, label: m.minutes(Number(value)) }))}
-            value={values.timeLimit}
-            onChange={set("timeLimit")}
-            otherLabel={m.other}
-            fieldLabel={m.timeLimitLabel}
-            validate={(value) =>
-              fits("paymentTimeLimitMinutes")(value) ? null : m.timeLimitInvalid
-            }
-          />
-          <SeriesDays value={values.seriesDays} onChange={set("seriesDays")} />
-        </div>
-      )}
-
-      <PresetPills
-        name="cancellationCutOffHours"
-        label={m.cutOffChoiceLabel}
-        presets={CUT_OFFS.map((value) => ({
-          value,
-          label: value === "0" ? m.noCutOff : m.facts.before(m.hours(Number(value))),
-        }))}
-        value={values.cutOff}
-        onChange={set("cutOff")}
-        otherLabel={m.other}
-        fieldLabel={m.cutOffLabel}
-        validate={(value) => (fits("cancellationCutOffHours")(value) ? null : m.cutOffInvalid)}
-      />
+      {/* One block, so the folded part leaves no gap of its own behind. */}
+      <div>
+        <Collapse isOpen={isTransfer}>
+          <div key={draft.copyRound} className="grid gap-6 pb-6">
+            <CopyChips copies={draft.copies} onCopy={draft.copyFrom} />
+            <fieldset className="grid gap-4">
+              <legend className="mb-3 inline-flex items-center gap-2 font-medium">
+                <Landmark aria-hidden size={16} className="text-muted" />
+                {m.bankTitle}
+              </legend>
+              <BankFields values={values} set={set} isAsked={isTransfer} />
+            </fieldset>
+            <RuleFields values={values} set={set} isAsked={isTransfer} />
+          </div>
+        </Collapse>
+        <CutOffField values={values} set={set} />
+      </div>
 
       <div className="flex flex-wrap items-center gap-2 border-t border-[var(--tt-line)] pt-4">
-        <LoadingButton type="submit" isPending={changeVenue.isPending}>
+        <LoadingButton type="submit" isPending={draft.isSaving}>
           {m.save}
         </LoadingButton>
         <Button variant="secondary" onPress={() => onDone(false)}>
@@ -493,9 +569,190 @@ function PaymentForm({ venue, onDone }: { venue: Venue; onDone: (saved: boolean)
   );
 }
 
+type BankErrors = Partial<Record<"bankName" | "accountName" | "accountNumber", string>>;
+
+type FieldsProps = {
+  values: Values;
+  set: SetValue;
+  /** False while folded away, so a hidden field never stops the save. */
+  isAsked?: boolean;
+};
+
+/**
+ * The bank, account name, number and branch. With `errors` the step shows the errors it worked
+ * out; without, each field checks itself when the form is saved.
+ */
+function BankFields({
+  values,
+  set,
+  isAsked = true,
+  errors,
+}: FieldsProps & { errors?: BankErrors }) {
+  const own = !errors;
+  return (
+    <>
+      <PresetPills
+        name="bankName"
+        label={m.bankNameLabel}
+        presets={m.banks.map((bank) => ({ value: bank, label: bank }))}
+        value={values.bankName}
+        onChange={set("bankName")}
+        otherLabel={m.otherBank}
+        fieldLabel={m.otherBank}
+        validate={(value) => (!isAsked || value.trim() ? null : m.bankNameLabel)}
+        inputMode="text"
+        error={errors?.bankName}
+      />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <TextField
+          name="accountName"
+          isRequired={isAsked}
+          value={values.accountName}
+          onChange={set("accountName")}
+          isInvalid={own ? undefined : !!errors.accountName}
+        >
+          <Label>{m.accountNameLabel}</Label>
+          <Input />
+          <FieldError>{errors?.accountName}</FieldError>
+        </TextField>
+        <TextField
+          name="accountNumber"
+          isRequired={isAsked}
+          value={values.accountNumber}
+          onChange={set("accountNumber")}
+          validate={
+            own
+              ? (value) => (!isAsked || isAccountNumber(value) ? null : m.accountNumberInvalid)
+              : undefined
+          }
+          isInvalid={own ? undefined : !!errors.accountNumber}
+        >
+          <Label>{m.accountNumberLabel}</Label>
+          <Input inputMode="numeric" className="tabular-nums" />
+          <FieldError>{errors?.accountNumber}</FieldError>
+        </TextField>
+        <TextField name="branch" value={values.branch} onChange={set("branch")}>
+          <Label>{m.branchLabel}</Label>
+          <Input />
+        </TextField>
+      </div>
+    </>
+  );
+}
+
+/** What is paid when booking online, the time to send a receipt and the Repeat Series days. */
+function RuleFields({ values, set, isAsked = true }: FieldsProps) {
+  return (
+    <>
+      <PresetPills
+        name="advancePercent"
+        label={m.advanceChoiceLabel}
+        presets={ADVANCES.map((value) => ({
+          value,
+          label: Number(value) === FULL_AMOUNT_PERCENT ? m.full : m.percent(Number(value)),
+        }))}
+        value={values.advance}
+        onChange={set("advance")}
+        otherLabel={m.other}
+        fieldLabel={m.advancePercentLabel}
+        validate={(value) =>
+          !isAsked || (fits("advancePercent")(value) && Number(value) < FULL_AMOUNT_PERCENT)
+            ? null
+            : m.advancePercentInvalid
+        }
+      />
+      <PresetPills
+        name="paymentTimeLimitMinutes"
+        label={m.timeLabel}
+        presets={TIME_LIMITS.map((value) => ({ value, label: m.minutes(Number(value)) }))}
+        value={values.timeLimit}
+        onChange={set("timeLimit")}
+        otherLabel={m.other}
+        fieldLabel={m.timeLimitLabel}
+        validate={(value) =>
+          !isAsked || fits("paymentTimeLimitMinutes")(value) ? null : m.timeLimitInvalid
+        }
+      />
+      <SeriesDays value={values.seriesDays} onChange={set("seriesDays")} />
+    </>
+  );
+}
+
+function CutOffField({ values, set }: FieldsProps) {
+  return (
+    <PresetPills
+      name="cancellationCutOffHours"
+      label={m.cutOffChoiceLabel}
+      presets={CUT_OFFS.map((value) => ({
+        value,
+        label: value === "0" ? m.noCutOff : m.facts.before(m.hours(Number(value))),
+      }))}
+      value={values.cutOff}
+      onChange={set("cutOff")}
+      otherLabel={m.other}
+      fieldLabel={m.cutOffLabel}
+      validate={(value) => (fits("cancellationCutOffHours")(value) ? null : m.cutOffInvalid)}
+    />
+  );
+}
+
+/** Another venue's settings, one press to fill everything but this venue's cut-off. */
+function CopyChips({ copies, onCopy }: { copies: Venue[]; onCopy: (other: Venue) => void }) {
+  if (copies.length === 0) return null;
+  return (
+    <div role="group" aria-label={m.copyLabel} className="flex flex-wrap gap-1.5">
+      {copies.map((other) => (
+        <button
+          key={other.id}
+          type="button"
+          onClick={() => onCopy(other)}
+          className="inline-flex h-8 max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-dashed border-[var(--tt-line-strong)] px-3 text-xs font-medium text-muted outline-none tt-t1 pointer-coarse:h-11 pointer-coarse:px-4 pointer-coarse:text-sm hover:border-accent hover:bg-accent-soft hover:text-accent-soft-foreground focus-visible:ring-2 focus-visible:ring-focus active:scale-[0.97]"
+        >
+          <CopyPlus aria-hidden size={14} className="shrink-0" />
+          <span className="truncate">{m.likeVenue(other.name)}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const WAY_CARD =
+  "group flex w-full cursor-pointer items-center gap-3 rounded-2xl border p-3.5 text-start outline-none tt-hue-money transition-[background-color,border-color,translate,box-shadow,scale] duration-(--tt-dur-2) ease-(--tt-ease) focus-visible:ring-2 focus-visible:ring-focus";
+
+/** A way to pay as a card: in the setup a press answers and moves on. */
+function WayButton({
+  icon: Icon,
+  title,
+  hint,
+  isPicked,
+  onPress,
+}: {
+  icon: LucideIcon;
+  title: string;
+  hint: string;
+  isPicked: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={isPicked}
+      onClick={onPress}
+      className={`${WAY_CARD} min-h-20 hover:-translate-y-0.5 hover:border-accent hover:shadow-[var(--tt-shadow-raised)] active:scale-[0.98] ${isPicked ? "border-accent bg-accent-soft" : "border-[var(--tt-line)] bg-[var(--tt-panel)]"}`}
+    >
+      <WayFace icon={Icon} title={title} hint={hint} />
+      <ArrowRight
+        aria-hidden
+        size={18}
+        className="ms-auto shrink-0 text-muted transition-[translate,color] duration-(--tt-dur-2) group-hover:translate-x-0.5 group-hover:text-accent"
+      />
+    </button>
+  );
+}
+
 function WayChoice({
   value,
-  icon: Icon,
+  icon,
   title,
   hint,
 }: {
@@ -507,16 +764,24 @@ function WayChoice({
   return (
     <Radio
       value={value}
-      className="group flex cursor-pointer items-center gap-3 rounded-2xl border border-[var(--tt-line)] bg-[var(--tt-panel)] p-3.5 outline-none tt-t1 tt-hue-money hover:bg-[var(--tt-hover)] data-focus-visible:ring-2 data-focus-visible:ring-focus data-pressed:scale-[0.99] data-selected:border-accent data-selected:bg-accent-soft"
+      className={`${WAY_CARD} border-[var(--tt-line)] bg-[var(--tt-panel)] hover:bg-[var(--tt-hover)] data-focus-visible:ring-2 data-focus-visible:ring-focus data-pressed:scale-[0.99] data-selected:border-accent data-selected:bg-accent-soft`}
     >
-      <span className="size-10 tt-tile-solid transition-transform duration-(--tt-dur-2) group-data-selected:scale-105">
+      <WayFace icon={icon} title={title} hint={hint} />
+    </Radio>
+  );
+}
+
+function WayFace({ icon: Icon, title, hint }: { icon: LucideIcon; title: string; hint: string }) {
+  return (
+    <>
+      <span className="size-10 tt-tile-solid transition-transform duration-(--tt-dur-2) group-hover:scale-105 group-aria-pressed:scale-105 group-data-selected:scale-105">
         <Icon aria-hidden size={19} />
       </span>
       <span className="grid gap-0.5">
         <span className="font-semibold">{title}</span>
         <span className="text-xs text-muted">{hint}</span>
       </span>
-    </Radio>
+    </>
   );
 }
 
@@ -530,12 +795,20 @@ function SeriesDays({ value, onChange }: { value: string; onChange: (value: stri
       className="grid gap-2"
     >
       <Label>{m.seriesLabel}</Label>
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         {SERIES_DAYS.map((days) => (
-          <Radio key={days} value={days} className={`${PILL} tabular-nums`}>
-            {m.facts.before(m.days(Number(days)))}
+          <Radio
+            key={days}
+            value={days}
+            aria-label={m.facts.before(m.days(Number(days)))}
+            className={`${PILL} min-w-9 justify-center px-0! tabular-nums pointer-coarse:min-w-11`}
+          >
+            {days}
           </Radio>
         ))}
+        <span aria-hidden className="ms-1 text-sm text-muted">
+          {m.daysBefore}
+        </span>
       </div>
     </RadioGroup>
   );

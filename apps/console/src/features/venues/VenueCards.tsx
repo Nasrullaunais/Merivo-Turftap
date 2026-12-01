@@ -124,9 +124,12 @@ function VenueCard({ venue, delay, canFinish }: CardProps) {
           className="w-[7.5rem] shrink-0"
         />
       </div>
-      <footer className="mt-auto flex min-h-14 items-center gap-3 border-t border-[var(--tt-line)] px-4 py-2.5 text-sm">
-        <CardFoot venue={venue} facts={facts} canFinish={canFinish} />
-      </footer>
+      {/* A turned-off venue with nothing left to show keeps no empty footer. */}
+      {(venue.active || venue.hasGym || !!facts.working?.length) && (
+        <footer className="mt-auto flex min-h-14 items-center gap-3 border-t border-[var(--tt-line)] px-4 py-2.5 text-sm">
+          <CardFoot venue={venue} facts={facts} canFinish={canFinish} />
+        </footer>
+      )}
     </article>
   );
 }
