@@ -82,6 +82,7 @@ async function addAManager() {
     "GET /v1/me": meAs("OWNER"),
     "GET /v1/staff": page([owner]),
     "GET /v1/venues": oneVenue,
+    "GET /v1/payments": page([]),
     "POST /v1/staff": () => created(added),
   });
   renderApp("/staff");
@@ -101,6 +102,7 @@ describe("SIG-03 invite staff from the Staff Console", () => {
       "GET /v1/me": meAs("OWNER"),
       "GET /v1/staff": () => ok(page(staff)),
       "GET /v1/venues": oneVenue,
+      "GET /v1/payments": page([]),
       "POST /v1/staff": async (request: Request) => {
         sent.push(await request.json());
         staff = [owner, added];
@@ -159,7 +161,12 @@ describe("SIG-03 invite staff from the Staff Console", () => {
       value: { writeText: () => Promise.reject(new DOMException("Denied", "NotAllowedError")) },
     });
     await addAManager();
-    fireEvent.click(await screen.findByRole("button", { name: "Copy message" }));
+    const copy = await screen.findByRole("button", { name: "Copy message" });
+    // Focus settles back in the window after the form goes; moving it later would drop the selection.
+    await waitFor(() =>
+      expect(addWindow()).toContainElement(document.activeElement as HTMLElement),
+    );
+    fireEvent.click(copy);
     expect(await screen.findByText(/The message is selected/)).toBeInTheDocument();
     expect(window.getSelection()?.toString()).toContain("Hi! I've added you to Demo Sports");
   });
@@ -177,6 +184,7 @@ describe("SIG-03 invite staff from the Staff Console", () => {
       "GET /v1/me": meAs("OWNER"),
       "GET /v1/staff": page([owner]),
       "GET /v1/venues": oneVenue,
+      "GET /v1/payments": page([]),
     });
     renderApp("/staff");
     await screen.findByText("Demo Owner");
@@ -197,6 +205,7 @@ describe("SIG-03 invite staff from the Staff Console", () => {
       "GET /v1/me": meAs("OWNER"),
       "GET /v1/staff": page([owner]),
       "GET /v1/venues": oneVenue,
+      "GET /v1/payments": page([]),
       "POST /v1/staff": () => apiError(409, "tt_stf_002", "This person is already staff here"),
     });
     renderApp("/staff");
@@ -217,6 +226,7 @@ describe("SIG-03 invite staff from the Staff Console", () => {
       "GET /v1/me": meAs("OWNER"),
       "GET /v1/staff": page([owner]),
       "GET /v1/venues": oneVenue,
+      "GET /v1/payments": page([]),
     });
     renderApp("/staff");
     await screen.findByText("Demo Owner");
@@ -232,6 +242,7 @@ describe("SIG-03 invite staff from the Staff Console", () => {
       "GET /v1/me": meAs("OWNER"),
       "GET /v1/staff": page([owner, added]),
       "GET /v1/venues": oneVenue,
+      "GET /v1/payments": page([]),
     });
     renderApp("/staff");
     expect(screen.queryByRole("button", { name: /^Tell Demo Owner/ })).not.toBeInTheDocument();
@@ -253,6 +264,7 @@ describe("SIG-03 invite staff from the Staff Console", () => {
       "GET /v1/me": meAs("MANAGER"),
       "GET /v1/staff": page([owner, added]),
       "GET /v1/venues": oneVenue,
+      "GET /v1/payments": page([]),
     });
     renderApp("/staff");
     expect(await screen.findByText("Demo Owner")).toBeInTheDocument();
@@ -274,6 +286,7 @@ describe("SIG-04 change or remove staff from the Staff Console", () => {
       "GET /v1/me": meAs("OWNER"),
       "GET /v1/staff": () => ok(page([owner, person])),
       "GET /v1/venues": oneVenue,
+      "GET /v1/payments": page([]),
       "PATCH /v1/staff/9": async (request: Request) => {
         sent.push(await request.json());
         person = { ...added, role: "FRONT_DESK" };
@@ -299,6 +312,7 @@ describe("SIG-04 change or remove staff from the Staff Console", () => {
       "GET /v1/me": meAs("OWNER"),
       "GET /v1/staff": () => ok(page([owner, person, desk])),
       "GET /v1/venues": oneVenue,
+      "GET /v1/payments": page([]),
       "PATCH /v1/staff/9": () => {
         person = { ...added, role: "FRONT_DESK", phone: "+94770003333" };
         return ok(person);
@@ -324,6 +338,7 @@ describe("SIG-04 change or remove staff from the Staff Console", () => {
       "GET /v1/me": meAs("OWNER"),
       "GET /v1/staff": () => ok(page(staff)),
       "GET /v1/venues": oneVenue,
+      "GET /v1/payments": page([]),
       "DELETE /v1/staff/9": () => {
         staff = [owner];
         return noContent();
@@ -351,6 +366,7 @@ describe("SIG-04 change or remove staff from the Staff Console", () => {
       "GET /v1/me": meAs("OWNER"),
       "GET /v1/staff": page([owner, added]),
       "GET /v1/venues": oneVenue,
+      "GET /v1/payments": page([]),
     });
     renderApp("/staff");
     fireEvent.click(await screen.findByRole("button", { name: /Role for Demo Owner/ }));
@@ -361,7 +377,10 @@ describe("SIG-04 change or remove staff from the Staff Console", () => {
     expect(
       screen.getByText("A tenant needs at least one Owner. Make someone else an Owner first."),
     ).toBeInTheDocument();
+    const roles = screen.getByRole("listbox", { name: "Role for Demo Owner" });
+    await waitFor(() => expect(roles).toContainElement(document.activeElement as HTMLElement));
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
 
     fireEvent.click(screen.getByRole("button", { name: "Remove Demo Owner" }));
     const dialog = await screen.findByRole("alertdialog", { name: "Demo Owner is the only Owner" });
@@ -378,6 +397,7 @@ describe("SIG-04 change or remove staff from the Staff Console", () => {
       "GET /v1/me": meAs("OWNER"),
       "GET /v1/staff": page([owner, otherOwner]),
       "GET /v1/venues": oneVenue,
+      "GET /v1/payments": page([]),
       "PATCH /v1/staff/9": () =>
         apiError(
           409,
@@ -403,6 +423,7 @@ describe("SIG-04 change or remove staff from the Staff Console", () => {
       "GET /v1/me": meAs("OWNER"),
       "GET /v1/staff": page([owner, otherOwner]),
       "GET /v1/venues": oneVenue,
+      "GET /v1/payments": page([]),
       "PATCH /v1/staff/1": async (request: Request) => {
         sent.push(await request.json());
         return ok({ ...owner, role: "MANAGER" });
@@ -432,6 +453,7 @@ describe("SIG-04 change or remove staff from the Staff Console", () => {
       "GET /v1/me": () => ok(me),
       "GET /v1/staff": page([owner, { ...added, role: "OWNER" }]),
       "GET /v1/venues": oneVenue,
+      "GET /v1/payments": page([]),
       "DELETE /v1/staff/1": () => {
         me = { ...me, tenants: [] };
         return noContent();
@@ -476,6 +498,7 @@ describe("SIG-05 what each role can see in the Staff Console", () => {
       "GET /v1/me": meAs("OWNER"),
       "GET /v1/staff": page([owner]),
       "GET /v1/venues": oneVenue,
+      "GET /v1/payments": page([]),
     });
     renderApp("/staff");
     await screen.findByText("Demo Owner");
@@ -500,6 +523,7 @@ describe("SIG-06 choose which venues staff work at", () => {
       "GET /v1/me": meAs("OWNER"),
       "GET /v1/staff": page([owner]),
       "GET /v1/venues": twoVenues,
+      "GET /v1/payments": page([]),
       "POST /v1/staff": async (request: Request) => {
         sent.push(await request.json());
         return created(limited);
@@ -526,6 +550,7 @@ describe("SIG-06 choose which venues staff work at", () => {
       "GET /v1/me": meAs("OWNER"),
       "GET /v1/staff": page([owner]),
       "GET /v1/venues": twoVenues,
+      "GET /v1/payments": page([]),
     });
     renderApp("/staff");
     await screen.findByText("Demo Owner");
@@ -542,6 +567,7 @@ describe("SIG-06 choose which venues staff work at", () => {
       "GET /v1/me": meAs("OWNER"),
       "GET /v1/staff": page([owner]),
       "GET /v1/venues": twoVenues,
+      "GET /v1/payments": page([]),
     });
     renderApp("/staff");
     await screen.findByText("Demo Owner");
@@ -560,6 +586,7 @@ describe("SIG-06 choose which venues staff work at", () => {
       "GET /v1/me": meAs("OWNER"),
       "GET /v1/staff": page([]),
       "GET /v1/venues": twoVenues,
+      "GET /v1/payments": page([]),
     });
     renderApp("/staff");
     await openAddForm();
@@ -575,6 +602,7 @@ describe("SIG-06 choose which venues staff work at", () => {
       "GET /v1/me": meAs("MANAGER"),
       "GET /v1/staff": page([owner, limited]),
       "GET /v1/venues": twoVenues,
+      "GET /v1/payments": page([]),
     });
     renderApp("/staff");
     const cards = await screen.findByRole("list", { name: "Staff" });
@@ -589,6 +617,7 @@ describe("SIG-06 choose which venues staff work at", () => {
       "GET /v1/me": meAs("OWNER"),
       "GET /v1/staff": page([owner, limited]),
       "GET /v1/venues": twoVenues,
+      "GET /v1/payments": page([]),
     });
     renderApp("/staff");
     const cards = await screen.findByRole("list", { name: "Staff" });
@@ -606,6 +635,7 @@ describe("SIG-06 choose which venues staff work at", () => {
       "GET /v1/me": meAs("OWNER"),
       "GET /v1/staff": () => ok(page([owner, person])),
       "GET /v1/venues": twoVenues,
+      "GET /v1/payments": page([]),
       "PATCH /v1/staff/9": async (request: Request) => {
         sent.push(await request.json());
         person = limited;
@@ -632,6 +662,7 @@ describe("Staff page filters", () => {
       "GET /v1/me": meAs("OWNER"),
       "GET /v1/staff": page([owner, added]),
       "GET /v1/venues": oneVenue,
+      "GET /v1/payments": page([]),
     });
     renderApp("/staff");
     const cards = await screen.findByRole("list", { name: "Staff" });
@@ -653,6 +684,7 @@ describe("Staff page filters", () => {
       "GET /v1/me": meAs("OWNER"),
       "GET /v1/staff": page([owner, added]),
       "GET /v1/venues": oneVenue,
+      "GET /v1/payments": page([]),
     });
     renderApp("/staff");
     const cards = await screen.findByRole("list", { name: "Staff" });
@@ -674,6 +706,7 @@ describe("Staff page filters", () => {
       "GET /v1/me": meAs("OWNER"),
       "GET /v1/staff": page([owner]),
       "GET /v1/venues": oneVenue,
+      "GET /v1/payments": page([]),
     });
     renderApp("/staff");
     const cards = await screen.findByRole("list", { name: "Staff" });
@@ -687,6 +720,7 @@ describe("Staff page filters", () => {
       "GET /v1/me": meAs("OWNER"),
       "GET /v1/staff": page([owner, added]),
       "GET /v1/venues": oneVenue,
+      "GET /v1/payments": page([]),
     });
     renderApp("/staff");
     await screen.findByText("Demo Owner");
