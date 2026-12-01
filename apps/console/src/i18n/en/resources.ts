@@ -1,8 +1,29 @@
+const wholeUnits = new Intl.NumberFormat("en-LK", { maximumFractionDigits: 0 });
+
 export default {
   title: "Resources",
   loading: "Loading resources",
   loadingOne: "Loading the resource",
   backToVenue: "Back to the venue",
+  /** The resource page's header (VEN-05 to VEN-07). */
+  hero: {
+    siblings: "Resources at this venue",
+    openCalendar: "Open the calendar",
+    block: "Block this resource",
+    facts: "At a glance",
+    prices: "Prices",
+    blockedTimes: "Blocked Times",
+    photos: "Photos",
+    noneYet: "None yet",
+    nothingBlocked: "Nothing blocked",
+    blockedNow: "Blocked now",
+    /** "Next Fri 25 Dec" for the next Blocked Time. */
+    nextBlock: (day: string) => `Next ${day}`,
+    photosCount: (count: number) => (count === 1 ? "1 photo" : `${count} photos`),
+    /** "LKR 4,500–6,000" when Price Rules change the price. */
+    priceRange: (currency: string, lowCents: number, highCents: number) =>
+      `${currency} ${wholeUnits.format(lowCents / 100)}–${wholeUnits.format(highCents / 100)}`,
+  },
   none: "No resources yet.",
   count: (count: number) => (count === 1 ? "1 resource" : `${count} resources`),
   turnedOff: "Turned off",

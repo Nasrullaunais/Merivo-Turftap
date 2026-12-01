@@ -6,11 +6,11 @@ import { Clock, MapPin, Phone, Type } from "lucide-react";
 import { useState } from "react";
 
 import { LoadingButton } from "../../components/LoadingButton";
+import { NextForm } from "../../components/NextForm";
 import { HUE_CLASS, sweepIndex } from "../../components/look";
 import { type FlowStep, StepFlow } from "../../components/StepFlow";
 import m from "../../i18n/en/venues";
 import { HoursEditor } from "./HoursEditor";
-import { NextForm } from "./NextForm";
 import { useAddVenue } from "./useAddVenue";
 import { useOpeningHours } from "./useOpeningHours";
 import { hoursGroups } from "./venueModel";

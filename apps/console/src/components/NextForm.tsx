@@ -2,7 +2,7 @@ import { Button, Form } from "@heroui/react";
 import { ArrowRight } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
-import m from "../../i18n/en/venues";
+import m from "../i18n/en/shell";
 
 type Props = {
   isValid: boolean;
@@ -40,7 +40,7 @@ export function NextForm({ isValid, onTried, onNext, after, children }: Props) {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit">
-          {m.flow.next}
+          {m.next}
           <ArrowRight aria-hidden size={16} />
         </Button>
         {after}

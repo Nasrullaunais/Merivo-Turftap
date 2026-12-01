@@ -1,6 +1,6 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { StaffRole } from "@turftap/contract";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { signInForTesting } from "../../lib/auth/session";
 import { apiError, mockApi } from "../../test/mockApi";
@@ -8,6 +8,8 @@ import { renderApp } from "../../test/renderApp";
 import { myTenant } from "../../test/tenants";
 
 const PHONE = "+94771234567";
+// Tuesday 22 Dec, 07:30 in Colombo: Friday 25 Dec is in the next two weeks.
+const NOW = "2026-12-22T02:00:00.000Z";
 const meAs = (role: StaffRole) => ({
   id: 1,
   phone: PHONE,
@@ -38,7 +40,11 @@ const arena = {
   payAtVenue: false,
   seriesPaymentDaysBefore: 2,
   hasGym: false,
-  openingHours: [],
+  openingHours: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+    weekday,
+    opens: "06:00",
+    closes: "22:00",
+  })),
   active: true,
   ...times,
 };
@@ -61,25 +67,52 @@ const repainting = {
   reason: "Repainting",
   ...times,
 };
+const kasun = {
+  id: 7,
+  venueId: 3,
+  resourceId: 11,
+  customerId: 1,
+  customerName: "Kasun Perera",
+  customerPhone: "+94771112233",
+  repeatSeriesId: null,
+  startsAt: "2026-12-25T05:00:00.000Z",
+  endsAt: "2026-12-25T06:00:00.000Z",
+  status: "CONFIRMED",
+  channel: "WALK_IN",
+  price: { amount: 450_000, currency: "LKR" },
+  amountDue: { amount: 450_000, currency: "LKR" },
+  paid: { amount: 450_000, currency: "LKR" },
+  balance: { amount: 0, currency: "LKR" },
+  expiresAt: null,
+  cancellationCutOffHours: 6,
+  cancelReason: null,
+  bankAccount: null,
+  ...times,
+};
 
-function resourcePageAs(role: StaffRole, blocks: object[]) {
+function resourcePageAs(role: StaffRole, blocks: object[], extra: Record<string, unknown> = {}) {
   let current = blocks;
   const fetch = mockApi({
     "GET /v1/me": meAs(role),
     "GET /v1/resources/11": court,
+    "GET /v1/resources": page([court]),
     "GET /v1/venues/3": arena,
     "GET /v1/price-rules": page([]),
-    "GET /v1/blocked-times": () => ok(page(current)),
     "GET /v1/photos": page([]),
+    "GET /v1/closed-dates": page([]),
+    "GET /v1/bookings": page([]),
+    "GET /v1/blocked-times": () => ok(page(current)),
     "GET /v1/payments": page([]),
-    "POST /v1/blocked-times": () => {
-      current = [repainting];
-      return Response.json({ status: 201, message: "success", data: repainting }, { status: 201 });
+    "POST /v1/blocked-times": async (request: Request) => {
+      const body = (await request.clone().json()) as object;
+      current = [{ ...repainting, ...body }];
+      return Response.json({ status: 201, message: "success", data: current[0] }, { status: 201 });
     },
     "DELETE /v1/blocked-times/41": () => {
       current = [];
       return ok(null);
     },
+    ...extra,
   });
   signInForTesting(PHONE);
   renderApp("/resources/11");
@@ -88,25 +121,38 @@ function resourcePageAs(role: StaffRole, blocks: object[]) {
 
 const requestsOf = (fetch: ReturnType<typeof mockApi>, method: string) =>
   fetch.mock.calls.map(([request]) => request as Request).filter((r) => r.method === method);
-const type = (label: RegExp, value: string) =>
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
-/** Opens the form and waits for it: it shows once the venue's time zone is known. */
-async function openBlockForm() {
-  fireEvent.click(await screen.findByRole("button", { name: "Block this resource" }));
-  await screen.findByText("Venue time (Asia/Colombo)");
+/** Opens the block window from the section's dashed line; queries stay inside the window. */
+async function openBlock() {
+  const section = await screen.findByRole("region", { name: "Blocked Times" });
+  fireEvent.click(await within(section).findByRole("button", { name: "Block this resource" }));
+  return within(await screen.findByRole("dialog"));
 }
+type Dialog = Awaited<ReturnType<typeof openBlock>>;
+const next = (dialog: Dialog) => fireEvent.click(dialog.getByRole("button", { name: "Next" }));
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(NOW));
+});
+afterEach(() => vi.useRealTimers());
 
 describe("VEN-07 block a resource", () => {
   it("frontDesk_seesUpcomingBlocksInTheVenuesTime", async () => {
     const fetch = resourcePageAs("FRONT_DESK", [repainting]);
     expect(await screen.findByText("Fri, 25 Dec 2026 · 10:00–12:00")).toBeInTheDocument();
     expect(screen.getByText("Repainting")).toBeInTheDocument();
+    const twoWeeks = screen.getByRole("list", { name: "The next two weeks" });
+    expect(
+      within(twoWeeks).getByRole("button", { name: "Fri 25 Dec, 1 Blocked Time" }),
+    ).toBeVisible();
+    expect(
+      within(twoWeeks).getByRole("img", { name: "Thu 24 Dec, nothing blocked" }),
+    ).toBeVisible();
     expect(screen.queryByRole("button", { name: /^Unblock/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Block" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Block this resource" })).not.toBeInTheDocument();
     const list = requestsOf(fetch, "GET").find((r) => r.url.includes("blocked-times"))!;
-    const from = new URL(list.url).searchParams.get("from")!;
-    expect(Math.abs(Date.parse(from) - Date.now())).toBeLessThan(60_000);
+    expect(new URL(list.url).searchParams.get("from")).toBe(NOW);
   });
 
   it("list_showsBothDaysForABlockPastMidnight", async () => {
@@ -116,55 +162,80 @@ describe("VEN-07 block a resource", () => {
     ).toBeInTheDocument();
   });
 
-  it("manager_blocksATimeTypedInTheVenuesTime", async () => {
+  it("list_showsABlockToClosingAt24", async () => {
+    resourcePageAs("FRONT_DESK", [{ ...repainting, endsAt: "2026-12-25T18:30:00.000Z" }]);
+    expect(await screen.findByText("Fri, 25 Dec 2026 · 10:00–24:00")).toBeInTheDocument();
+  });
+
+  it("manager_blocksAMorningByPicking", async () => {
     const fetch = resourcePageAs("MANAGER", []);
-    await openBlockForm();
-    type(/^From date/, "2026-12-25");
-    type(/^From time/, "10:00");
-    type(/^To time/, "12:00");
-    type(/^Reason/, " Repainting ");
-    fireEvent.click(screen.getByRole("button", { name: "Block" }));
-    expect(await screen.findByText("Fri, 25 Dec 2026 · 10:00–12:00")).toBeInTheDocument();
+    const dialog = await openBlock();
+    fireEvent.click(await dialog.findByRole("button", { name: "Fri 25 Dec" }));
+    fireEvent.click(await dialog.findByRole("button", { name: /^Morning/ }));
+    expect(dialog.getByText("6 hours")).toBeInTheDocument();
+    next(dialog);
+    fireEvent.click(await dialog.findByRole("button", { name: "Maintenance" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Block" }));
+    expect(
+      await screen.findByRole("button", { name: "Unblock Fri, 25 Dec 2026 · 06:00–12:00" }),
+    ).toBeInTheDocument();
     expect(await requestsOf(fetch, "POST")[0]!.clone().json()).toEqual({
       resourceId: 11,
-      startsAt: "2026-12-25T04:30:00.000Z",
+      startsAt: "2026-12-25T00:30:00.000Z",
       endsAt: "2026-12-25T06:30:00.000Z",
-      reason: "Repainting",
+      reason: "Maintenance",
     });
   });
 
-  it("manager_isToldWhenTheEndIsBeforeTheStart", async () => {
+  it("manager_blocksSeveralWholeDays", async () => {
     const fetch = resourcePageAs("MANAGER", []);
-    await openBlockForm();
-    type(/^From date/, "2026-12-25");
-    type(/^From time/, "12:00");
-    type(/^To time/, "10:00");
-    fireEvent.click(screen.getByRole("button", { name: "Block" }));
-    expect(await screen.findByText("Must end after it starts")).toBeInTheDocument();
+    const dialog = await openBlock();
+    fireEvent.click(await dialog.findByRole("button", { name: "Fri 25 Dec" }));
+    fireEvent.click(await dialog.findByRole("radio", { name: "Several days" }));
+    fireEvent.click(await dialog.findByRole("button", { name: "Sun 27 Dec" }));
+    expect(dialog.getByText("Fri 25 Dec → Sun 27 Dec")).toBeInTheDocument();
+    next(dialog);
+    fireEvent.click(await dialog.findByRole("button", { name: "Block" }));
+    await waitFor(() => expect(requestsOf(fetch, "POST")).toHaveLength(1));
+    expect(await requestsOf(fetch, "POST")[0]!.clone().json()).toEqual({
+      resourceId: 11,
+      startsAt: "2026-12-25T00:30:00.000Z",
+      endsAt: "2026-12-27T16:30:00.000Z",
+      reason: null,
+    });
+  });
+
+  it("manager_seesTheBookingInTheWayAndCannotMoveOn", async () => {
+    const fetch = resourcePageAs("MANAGER", [], { "GET /v1/bookings": page([kasun]) });
+    const dialog = await openBlock();
+    fireEvent.click(await dialog.findByRole("button", { name: "Fri 25 Dec" }));
+    fireEvent.click(await dialog.findByRole("button", { name: /^Morning/ }));
+    expect(await dialog.findByText("A booking holds this time")).toBeInTheDocument();
+    expect(dialog.getByText("Kasun Perera")).toBeInTheDocument();
+    next(dialog);
+    expect(dialog.queryByRole("heading", { name: "Why?" })).toBeNull();
     expect(requestsOf(fetch, "POST")).toHaveLength(0);
+  });
+
+  it("manager_pressesAFreeDayInTheTwoWeeksToBlockIt", async () => {
+    resourcePageAs("MANAGER", []);
+    const twoWeeks = await screen.findByRole("list", { name: "The next two weeks" });
+    fireEvent.click(within(twoWeeks).getByRole("button", { name: "Block Thu 24 Dec" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(await dialog.findByRole("heading", { name: "When?" })).toBeInTheDocument();
+    expect(dialog.getByRole("button", { name: /Thu 24 Dec/ })).toBeInTheDocument();
   });
 
   it("manager_isShownWhyTheAPIRefusedTheBlock", async () => {
     const clash = "This overlaps the booking for Nimal Perera at Fri 25 Dec, 10:00";
-    signInForTesting(PHONE);
-    mockApi({
-      "GET /v1/me": meAs("MANAGER"),
-      "GET /v1/resources/11": court,
-      "GET /v1/venues/3": arena,
-      "GET /v1/price-rules": page([]),
-      "GET /v1/blocked-times": page([]),
-      "GET /v1/photos": page([]),
-      "GET /v1/payments": page([]),
+    resourcePageAs("MANAGER", [], {
       "POST /v1/blocked-times": () => apiError(409, "tt_ven_014", clash),
     });
-    renderApp("/resources/11");
-    await openBlockForm();
-    type(/^From date/, "2026-12-25");
-    type(/^From time/, "09:00");
-    type(/^To time/, "12:00");
-    fireEvent.click(screen.getByRole("button", { name: "Block" }));
-    // Found by its words: a role query over the whole page is slow enough to time out.
-    expect((await screen.findByText(clash)).closest("[role=alert]")).not.toBeNull();
+    const dialog = await openBlock();
+    fireEvent.click(await dialog.findByRole("button", { name: "Fri 25 Dec" }));
+    next(dialog);
+    fireEvent.click(await dialog.findByRole("button", { name: "Block" }));
+    expect((await dialog.findByText(clash)).closest("[role=alert]")).not.toBeNull();
   });
 
   it("manager_unblocksATime", async () => {

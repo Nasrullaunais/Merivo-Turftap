@@ -1,15 +1,16 @@
 import { Label, Switch } from "@heroui/react";
 import { localTimeAt, minuteOfDay, type OpeningHours } from "@turftap/contract";
 import { CopyPlus } from "lucide-react";
-import { useLayoutEffect, useRef } from "react";
-import { Checkbox, CheckboxGroup, Slider, SliderThumb, SliderTrack } from "react-aria-components";
+import { Checkbox, CheckboxGroup } from "react-aria-components";
 
 import { sweepIndex } from "../../components/look";
 import { PILL } from "../../components/Pills";
+import { TimeTrack } from "../../components/TimeTrack";
 import m from "../../i18n/en/venues";
 import type { DayHours, OpeningHoursState } from "./useOpeningHours";
 
 const MINUTES_PER_DAY = 1440;
+const MINUTES_PER_HOUR = 60;
 const STEP_MINUTES = 30;
 const HOUR_MARKS = [0, 6, 12, 18, 24];
 
@@ -154,8 +155,6 @@ function TimeSpan({ opens, closes, large }: { opens: string; closes: string; lar
   );
 }
 
-const percent = (minute: number) => `${(minute / MINUTES_PER_DAY) * 100}%`;
-
 type TrackProps = {
   day: DayHours;
   name: string;
@@ -167,83 +166,22 @@ type TrackProps = {
 
 /** A day from midnight to midnight; the filled part is when it's open. Arrow keys move by 30 min. */
 function HoursTrack({ day, name, opensLabel, closesLabel, onChange, large }: TrackProps) {
-  const opens = minuteOfDay(day.opens);
-  const closes = minuteOfDay(day.closes);
   return (
-    <Slider
-      aria-label={name}
-      value={[opens, closes]}
-      minValue={0}
-      maxValue={MINUTES_PER_DAY}
+    <TimeTrack
+      label={name}
+      thumbs={[
+        { label: opensLabel, minute: minuteOfDay(day.opens) },
+        { label: closesLabel, minute: minuteOfDay(day.closes) },
+      ]}
+      min={0}
+      max={MINUTES_PER_DAY}
       step={STEP_MINUTES}
-      onChange={(value) => {
-        const [from, to] = value as number[];
+      large={large}
+      marks={large ? HOUR_MARKS.map((hour) => hour * MINUTES_PER_HOUR) : undefined}
+      onChange={([from, to]) => {
         if (from! >= to!) return;
         onChange({ opens: localTimeAt(from!), closes: localTimeAt(to!) });
       }}
-      className="grid min-w-0 gap-1"
-    >
-      <SliderTrack className={`relative w-full ${large ? "h-11" : "h-9"}`}>
-        <span
-          aria-hidden
-          className={`absolute inset-x-0 top-1/2 -translate-y-1/2 rounded-full bg-[var(--tt-field)] ${large ? "h-3" : "h-2"}`}
-        />
-        <span
-          aria-hidden
-          className={`absolute top-1/2 -translate-y-1/2 rounded-full bg-accent transition-[left,right] duration-(--tt-dur-1) ${large ? "h-3" : "h-2"}`}
-          style={{ left: percent(opens), right: `calc(100% - ${percent(closes)})` }}
-        />
-        <Thumb index={0} label={opensLabel} time={day.opens} large={large} />
-        <Thumb index={1} label={closesLabel} time={day.closes} large={large} />
-      </SliderTrack>
-      {large && (
-        <span aria-hidden className="relative h-4 text-[0.7rem] text-muted tabular-nums">
-          {HOUR_MARKS.map((hour) => (
-            <span
-              key={hour}
-              className="absolute -translate-x-1/2 first:translate-x-0 last:-translate-x-full"
-              style={{ left: percent(hour * 60) }}
-            >
-              {String(hour).padStart(2, "0")}
-            </span>
-          ))}
-        </span>
-      )}
-    </Slider>
-  );
-}
-
-function Thumb({
-  index,
-  label,
-  time,
-  large,
-}: {
-  index: number;
-  label: string;
-  time: string;
-  large?: boolean;
-}) {
-  const input = useRef<HTMLInputElement>(null);
-  // react-aria reads the value as a number of minutes; screen readers should hear "06:00".
-  useLayoutEffect(() => input.current?.setAttribute("aria-valuetext", time));
-  return (
-    <SliderThumb
-      index={index}
-      inputRef={input}
-      aria-label={label}
-      className="group top-1/2 grid size-8 cursor-grab place-items-center outline-none data-dragging:cursor-grabbing"
-    >
-      <span
-        aria-hidden
-        className={`rounded-full border-2 border-accent bg-[var(--tt-panel)] shadow-md transition-[scale,box-shadow] duration-(--tt-dur-1) group-hover:scale-110 group-data-dragging:scale-125 group-data-focus-visible:ring-4 group-data-focus-visible:ring-focus/40 ${large ? "size-6" : "size-5"}`}
-      />
-      <span
-        aria-hidden
-        className="pointer-events-none absolute bottom-full mb-0.5 scale-90 rounded-md bg-foreground px-1.5 py-0.5 text-[0.7rem] font-semibold text-background tabular-nums opacity-0 transition-[opacity,scale] duration-(--tt-dur-1) group-hover:scale-100 group-hover:opacity-100 group-data-dragging:scale-100 group-data-dragging:opacity-100 group-data-focus-visible:scale-100 group-data-focus-visible:opacity-100"
-      >
-        {time}
-      </span>
-    </SliderThumb>
+    />
   );
 }

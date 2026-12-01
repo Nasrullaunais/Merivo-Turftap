@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
+import { HOLDING_STATUSES } from "@turftap/contract";
 import { useState } from "react";
 import {
-  getResourceOptions,
-  getVenueOptions,
   listBlockedTimesOptions,
+  listBookingsOptions,
+  listClosedDatesOptions,
 } from "@turftap/contract/client/react-query";
 
 const LIST_SIZE = 100;
@@ -17,16 +18,30 @@ export function useBlockedTimes(resourceId: number) {
   });
 }
 
-/** The time zone of the venue a resource belongs to; times are typed and shown in it. */
-export function useVenueTimeZone(resourceId: number) {
-  const { data: venueId } = useQuery({
-    ...getResourceOptions({ path: { id: resourceId } }),
-    select: (reply) => reply.data.venueId,
+/** Bookings that hold the resource's slots in a window: a Blocked Time may not cover them (VEN-07). */
+export function useHeldBookings(resourceId: number, window?: { from: Date; to: Date }) {
+  return useQuery({
+    ...listBookingsOptions({
+      query: {
+        resourceId,
+        from: window?.from.toISOString(),
+        to: window?.to.toISOString(),
+        size: LIST_SIZE,
+      },
+    }),
+    enabled: window !== undefined,
+    select: (reply) =>
+      reply.data.content.filter((booking) =>
+        (HOLDING_STATUSES as readonly string[]).includes(booking.status),
+      ),
   });
-  const { data: timeZone } = useQuery({
-    ...getVenueOptions({ path: { id: venueId ?? 0 } }),
-    enabled: venueId !== undefined,
-    select: (reply) => reply.data.timeZone,
+}
+
+/** The venue's Closed Dates from today: there is nothing to block on them. */
+export function useClosedDays(venueId: number | undefined, from: string | undefined) {
+  return useQuery({
+    ...listClosedDatesOptions({ query: { venueId, from, size: LIST_SIZE } }),
+    enabled: venueId !== undefined && from !== undefined,
+    select: (reply) => new Set(reply.data.content.map((closed) => closed.date)),
   });
-  return timeZone;
 }

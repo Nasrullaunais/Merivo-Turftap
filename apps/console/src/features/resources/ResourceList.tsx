@@ -7,6 +7,7 @@ import { AddCard, CARD_LINK, CardCell, CardGrid } from "../../components/CardGri
 import { EmptyLine, Section } from "../../components/Section";
 import { SkeletonCards } from "../../components/SkeletonRows";
 import { StatePill } from "../../components/StatePill";
+import { REDUCED_MOTION, useMediaQuery } from "../../components/useMediaQuery";
 import { usePresence } from "../../components/usePresence";
 import m from "../../i18n/en/resources";
 import { TYPE_ICONS } from "../../components/resourceLook";
@@ -33,10 +34,14 @@ export function ResourceList({ venueId, canTurnOff, onAdd }: Props) {
   );
 }
 
-function TypeTile({ type }: { type: Resource["type"] }) {
-  const Icon = TYPE_ICONS[type];
+/** Its tile travels into the resource page's header when the card opens it. */
+function TypeTile({ resource }: { resource: Resource }) {
+  const Icon = TYPE_ICONS[resource.type];
   return (
-    <span className="size-11 rounded-xl tt-tile-solid tt-hue-place transition-transform duration-(--tt-dur-2) group-hover:scale-105 group-hover:-rotate-3">
+    <span
+      className="size-11 rounded-xl tt-tile-solid tt-hue-place transition-transform duration-(--tt-dur-2) group-hover:scale-105 group-hover:-rotate-3"
+      style={{ viewTransitionName: `resource-${resource.id}` }}
+    >
       <Icon aria-hidden size={21} />
     </span>
   );
@@ -52,6 +57,7 @@ function ResourceCards({
   onAdd?: () => void;
 }) {
   const shown = usePresence(resources, (resource) => resource.id);
+  const isCalm = useMediaQuery(REDUCED_MOTION);
   return (
     <CardGrid label={m.title} min={CARD_MIN}>
       {shown.map((present, index) => {
@@ -62,11 +68,12 @@ function ResourceCards({
               className={`group relative flex w-full flex-col gap-3 rounded-[18px] tt-card p-4 ${resource.active ? "" : "opacity-70"}`}
             >
               <div className="flex items-start gap-3">
-                <TypeTile type={resource.type} />
+                <TypeTile resource={resource} />
                 <div className="grid min-w-0 flex-1">
                   <Link
                     to="/resources/$resourceId"
                     params={{ resourceId: resource.id }}
+                    viewTransition={!isCalm}
                     className={`truncate font-semibold ${CARD_LINK}`}
                   >
                     {resource.name}

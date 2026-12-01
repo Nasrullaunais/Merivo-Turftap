@@ -22,8 +22,10 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { HUE_CLASS, type Hue, sweepIndex } from "../../components/look";
+import { FactTile } from "../../components/FactTile";
+import { type Hue, sweepIndex } from "../../components/look";
 import { SkeletonLine } from "../../components/SkeletonRows";
+import { VenueScene } from "../../components/VenueScene";
 import { StatePill } from "../../components/StatePill";
 import { countByType } from "../../components/resourceLook";
 import closedText from "../../i18n/en/closedDates";
@@ -36,7 +38,6 @@ import { ReadyRing } from "./ReadyRing";
 import { useVenueFacts } from "./useVenueFacts";
 import { useVenue } from "./useVenue";
 import { hoursGroups, type StepKey } from "./venueModel";
-import { VenueScene } from "./VenueScene";
 
 /** The parts of a venue page the hero's tiles lead to. */
 export type VenuePart = "resources" | "hours" | "payment" | "photos" | "closedDates" | "gym";
@@ -305,50 +306,17 @@ function Facts({
       {tiles.map((tile, index) => (
         <li key={tile.part} style={sweepIndex(index)} className="flex">
           <FactTile
-            tile={tile}
+            hue={tile.hue}
+            icon={tile.icon}
+            label={tile.label}
+            value={tile.value}
+            needsSetUp={tile.needsSetUp}
+            setUpLabel={m.facts.setUp}
             words={tile.part === "hours" && readiness.hours ? hoursWords : undefined}
             onPress={() => onGo(tile.part, !!tile.needsSetUp)}
           />
         </li>
       ))}
     </ul>
-  );
-}
-
-function FactTile({ tile, words, onPress }: { tile: Tile; words?: string; onPress: () => void }) {
-  const Icon = tile.icon;
-  return (
-    <button
-      type="button"
-      onClick={onPress}
-      className={`group relative flex min-h-16 w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-2xl border p-2.5 text-start @xl:min-h-[4.5rem] @xl:gap-3 @xl:p-3 outline-none transition-[translate,box-shadow,background-color,border-color] duration-(--tt-dur-2) ease-(--tt-ease) hover:-translate-y-0.5 hover:shadow-[var(--tt-shadow-raised)] focus-visible:ring-2 focus-visible:ring-focus active:scale-[0.98] ${HUE_CLASS[tile.hue]} ${
-        tile.needsSetUp
-          ? "tt-tone-watch border-[color-mix(in_oklab,var(--tt-tone)_45%,transparent)] bg-[color-mix(in_oklab,var(--tt-tone)_8%,var(--tt-panel))]"
-          : "border-[var(--tt-line)] bg-[var(--tt-panel)] hover:border-[var(--tt-line-strong)]"
-      }`}
-    >
-      <span className="size-9 tt-tile-solid transition-transform duration-(--tt-dur-2) group-hover:scale-105 group-hover:-rotate-3 @xl:size-10">
-        <Icon aria-hidden size={18} />
-      </span>
-      <span className="grid min-w-0 flex-1 gap-0.5">
-        <span className="truncate text-xs text-muted">{tile.label}</span>
-        <span
-          className={`truncate text-sm leading-snug font-semibold ${tile.needsSetUp ? "tt-tone-text" : ""}`}
-        >
-          {words && <span className="sr-only">{words}</span>}
-          <span aria-hidden={!!words || undefined}>{tile.value}</span>
-        </span>
-      </span>
-      {tile.needsSetUp && (
-        <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold tt-tone-text">
-          <span className="sr-only">{m.facts.setUp}</span>
-          <ArrowRight
-            aria-hidden
-            size={14}
-            className="transition-transform duration-(--tt-dur-2) group-hover:translate-x-0.5"
-          />
-        </span>
-      )}
-    </button>
   );
 }
