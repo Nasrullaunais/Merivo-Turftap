@@ -6,7 +6,6 @@ import { type FormEvent, useState } from "react";
 import { IconAction } from "../../components/IconAction";
 import { LoadingButton } from "../../components/LoadingButton";
 import m from "../../i18n/en/staff";
-import { TOUCH_SIZE } from "./roleLook";
 import { whoIs } from "./staffModel";
 import { useChangeStaff } from "./useManageStaff";
 import type { VenueAccess } from "./venueAccess";
@@ -38,12 +37,7 @@ export function StaffVenues({ person, canManage, venues }: Props) {
       </div>
       {canChange && (
         <Popover isOpen={editing} onOpenChange={setEditing}>
-          <IconAction
-            icon={Pencil}
-            label={m.changeVenuesFor(who)}
-            hint={m.changeVenues}
-            className={TOUCH_SIZE}
-          />
+          <IconAction icon={Pencil} label={m.changeVenuesFor(who)} hint={m.changeVenues} />
           <Popover.Content placement="top end" className="w-[min(24rem,calc(100vw-2rem))]">
             <Popover.Dialog aria-label={m.changeVenuesFor(who)}>
               <ChangeVenuesForm

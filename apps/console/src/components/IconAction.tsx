@@ -31,7 +31,7 @@ export function IconAction({
         variant="ghost"
         aria-label={label}
         isPending={isPending}
-        className={`text-muted hover:text-foreground ${danger ? "hover:bg-danger-soft hover:text-danger" : ""} ${className}`}
+        className={`text-muted hover:text-foreground pointer-coarse:size-11 ${danger ? "hover:bg-danger-soft hover:text-danger" : ""} ${className}`}
       >
         {isPending ? <Spinner color="current" size="sm" /> : <Icon aria-hidden size={17} />}
       </Button>

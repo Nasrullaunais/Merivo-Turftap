@@ -1,6 +1,6 @@
 import { Button, Skeleton } from "@heroui/react";
 import { Link } from "@tanstack/react-router";
-import { FULL_AMOUNT_PERCENT } from "@turftap/contract";
+import { FULL_AMOUNT_PERCENT, phoneShown } from "@turftap/contract";
 import type { Venue } from "@turftap/contract/client";
 import { weekdayOf } from "@turftap/ui";
 import {
@@ -31,6 +31,7 @@ import { countByType } from "../../components/resourceLook";
 import closedText from "../../i18n/en/closedDates";
 import resourceText from "../../i18n/en/resources";
 import m from "../../i18n/en/venues";
+import { rememberDeskVenue } from "../../lib/gym/deskVenue";
 import { useVenueToday } from "../../lib/time/useVenueToday";
 import { MiniWeek } from "./MiniWeek";
 import { OpenPill } from "./OpenPill";
@@ -86,11 +87,11 @@ export function VenueHero({ venueId, onGo, onEdit, canFinish }: Props) {
               </span>
               <a
                 href={`tel:${venue.phone}`}
-                aria-label={m.call(venue.phone)}
+                aria-label={m.call(phoneShown(venue.phone))}
                 className="inline-flex items-center gap-1.5 rounded-md tabular-nums outline-none tt-t1 hover:text-accent focus-visible:ring-2 focus-visible:ring-focus"
               >
                 <Phone aria-hidden size={15} />
-                {venue.phone}
+                {phoneShown(venue.phone)}
               </a>
             </div>
           ) : (
@@ -172,7 +173,7 @@ function WorkLink({
     );
   if (!venue.hasGym) return null;
   return (
-    <Link to="/check-ins" className={look}>
+    <Link to="/check-ins" onClick={() => rememberDeskVenue(venue.id)} className={look}>
       <DoorOpen aria-hidden size={16} />
       {m.openCheckIns}
     </Link>

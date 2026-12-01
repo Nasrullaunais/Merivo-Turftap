@@ -1,5 +1,6 @@
 import { CircleCheck } from "lucide-react";
 
+import { CountUp } from "../../components/CountUp";
 import { SkeletonLine } from "../../components/SkeletonRows";
 import { TypeCounts } from "../../components/TypeCounts";
 import m from "../../i18n/en/venues";
@@ -18,8 +19,9 @@ export function VenuesHero() {
       <div className="grid gap-3 lg:max-w-[calc(100%-16rem)]">
         <div className="text-4xl leading-tight font-semibold tracking-tight sm:text-5xl">
           {overview ? (
-            <span key={overview.venues} className="inline-block animate-tt-pop tabular-nums">
-              {m.hero.venues(overview.venues)}
+            <span key={overview.venues} className="inline-block animate-tt-pop">
+              <CountUp value={overview.venues} className="text-[var(--tt-hue)]" />{" "}
+              {m.hero.venuesWord(overview.venues)}
             </span>
           ) : (
             <SkeletonLine label={m.hero.loading} className="h-12 w-56" />

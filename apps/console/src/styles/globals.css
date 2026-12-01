@@ -294,3 +294,16 @@ html:active-view-transition-type(tt-leave)::view-transition-old(tt-sidebar),
 html:active-view-transition-type(tt-leave)::view-transition-old(tt-tenant) {
   animation: tt-shell-out 280ms var(--tt-ease) both;
 }
+
+/* One console page to the next: the old page fades away while the new one plays its own rise,
+   and parts with the same name (a resource's tile) travel between them, both ways. */
+html:active-view-transition-type(tt-page)::view-transition-old(root) {
+  animation: tt-out 160ms var(--tt-ease) both;
+}
+html:active-view-transition-type(tt-page)::view-transition-new(root) {
+  animation: none;
+}
+html:active-view-transition-type(tt-page)::view-transition-group(*) {
+  animation-duration: 320ms;
+  animation-timing-function: var(--tt-ease);
+}

@@ -9,7 +9,7 @@ import {
   TextField,
   Tooltip,
 } from "@heroui/react";
-import { MAX_REJECT_REASON_LENGTH } from "@turftap/contract";
+import { MAX_REJECT_REASON_LENGTH, phoneShown } from "@turftap/contract";
 import type { Payment, ReceiptReading } from "@turftap/contract/client";
 import { formatMoney } from "@turftap/ui";
 import {
@@ -22,6 +22,8 @@ import {
   Equal,
   EqualNot,
   ExternalLink,
+  FileText,
+  ImageOff,
   type LucideIcon,
   MessageCircle,
   Phone,
@@ -112,7 +114,9 @@ export function ReceiptCheck({ payment, onDecide, deciding, onOpenBooking, place
           </div>
         </div>
         {timeZone && (
-          <RecordHistory record={{ type: "payment", id: payment.id }} timeZone={timeZone} />
+          <div className="min-w-0 @max-2xl:order-3">
+            <RecordHistory record={{ type: "payment", id: payment.id }} timeZone={timeZone} />
+          </div>
         )}
       </article>
     </div>
@@ -159,7 +163,7 @@ function Summary({ hue, name, phone, icon: Icon, what, when, pill, place }: Summ
           <h2 className="truncate text-2xl leading-tight font-semibold tracking-tight">{name}</h2>
           <span className="inline-flex items-center gap-1.5 text-sm text-muted tabular-nums">
             <Phone aria-hidden size={14} />
-            {phone}
+            {phoneShown(phone)}
           </span>
         </div>
       </div>
@@ -348,12 +352,19 @@ const PERCENT = 100;
 function ReceiptFile({ url }: { url: string | null }) {
   const [zoomed, setZoomed] = useState(false);
   const [origin, setOrigin] = useState("50% 50%");
+  const [shown, setShown] = useState<"loading" | "shown" | "failed">("loading");
   if (!url)
     return (
       <div className="grid min-h-80 place-items-center tt-surface p-6 text-muted @max-2xl:order-1">
         {m.noReceipt}
       </div>
     );
+  const open = () => window.open(url, "_blank", "noreferrer");
+  // Phones can't show a PDF inside the page, so they get a button to the phone's own viewer.
+  if (isPdf(url) && navigator.pdfViewerEnabled === false)
+    return <FileCard icon={FileText} title={m.pdfReceipt} onOpen={open} />;
+  if (shown === "failed")
+    return <FileCard icon={ImageOff} title={m.receiptNotLoaded} onOpen={open} />;
   const aim = (event: PointerEvent<HTMLElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     const x = ((event.clientX - box.left) / box.width) * PERCENT;
@@ -383,12 +394,17 @@ function ReceiptFile({ url }: { url: string | null }) {
           onClick={() => setZoomed((on) => !on)}
           className={`grid min-h-80 place-items-center overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset ${zoomed ? "cursor-zoom-out touch-none" : "cursor-zoom-in"}`}
         >
+          {shown === "loading" && (
+            <Skeleton aria-hidden className="absolute inset-0 rounded-none" />
+          )}
           <img
             src={url}
             alt={m.receipt}
             draggable={false}
+            onLoad={() => setShown("shown")}
+            onError={() => setShown("failed")}
             style={{ transformOrigin: origin, scale: zoomed ? ZOOM : 1 }}
-            className="max-h-[36rem] w-full object-contain transition-[scale] duration-(--tt-dur-3) ease-(--tt-ease) select-none"
+            className={`max-h-[36rem] w-full object-contain transition-[scale,opacity] duration-(--tt-dur-3) ease-(--tt-ease) select-none ${shown === "shown" ? "opacity-100" : "opacity-0"}`}
           />
         </button>
       )}
@@ -405,11 +421,37 @@ function ReceiptFile({ url }: { url: string | null }) {
           icon={ExternalLink}
           label={m.openReceipt}
           hint={m.openReceipt}
-          onPress={() => window.open(url, "_blank", "noreferrer")}
+          onPress={open}
           className="pointer-events-auto size-9 rounded-full bg-[var(--tt-panel)]/90 shadow-[var(--tt-shadow-card)] backdrop-blur-sm hover:bg-[var(--tt-panel)]"
         />
       </div>
     </figure>
+  );
+}
+
+/** The receipt as a file to open, when the page can't show it itself. */
+function FileCard({
+  icon: Icon,
+  title,
+  onOpen,
+}: {
+  icon: LucideIcon;
+  title: string;
+  onOpen: () => void;
+}) {
+  return (
+    <div
+      className={`grid min-h-56 animate-tt-rise place-items-center content-center gap-3 tt-surface p-6 text-center @max-2xl:order-1 ${HUE_CLASS.money}`}
+    >
+      <span aria-hidden className="tt-tile-solid size-14 animate-tt-pop">
+        <Icon size={26} />
+      </span>
+      <p className="font-semibold">{title}</p>
+      <Button variant="secondary" onPress={onOpen}>
+        <ExternalLink aria-hidden size={16} />
+        {m.openReceipt}
+      </Button>
+    </div>
   );
 }
 

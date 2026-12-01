@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import type { CSSProperties } from "react";
 
 import { sweepIndex } from "./look";
+import { useScrollEdges } from "./useScrollEdges";
 
 export type StateChip<Show> = {
   show: Show | undefined;
@@ -28,8 +29,11 @@ const PERCENT = 100;
 
 /** Counts that double as filters, small enough to leave the grid the room; pressing again clears. */
 export function StateChips<Show>({ label, chips, share, show, onShow }: Props<Show>) {
+  const { ref, style } = useScrollEdges<HTMLDivElement>();
   return (
     <div
+      ref={ref}
+      style={style}
       role="group"
       aria-label={label}
       className="-m-1 flex min-w-0 gap-2 overflow-x-auto p-1 tt-sweep [scrollbar-width:none]"

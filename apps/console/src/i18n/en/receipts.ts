@@ -45,7 +45,6 @@ export default {
   keys: { accept: "A", reject: "R", previous: "←", next: "→", back: "Esc" },
   zoomIn: "Zoom in",
   zoomOut: "Zoom out",
-  turn: "Turn the receipt",
   allDone: "All caught up",
   checkedThisVisit: (count: number) =>
     `You checked ${count} ${plural(count, "receipt", "receipts")}`,
@@ -72,6 +71,8 @@ export default {
   receipt: "Transfer Receipt",
   openReceipt: "Open full size",
   noReceipt: "The receipt file is missing.",
+  pdfReceipt: "PDF receipt",
+  receiptNotLoaded: "The receipt didn't load",
   reading: "What the AI read",
   /** The one line at the top of a check that says what to look at. */
   verdicts: {

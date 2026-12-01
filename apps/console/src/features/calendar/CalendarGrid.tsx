@@ -458,7 +458,7 @@ function BookingDetails({
         <span className="font-semibold">{booking.customerName}</span>
         <span className="inline-flex items-center gap-1.5 text-xs text-muted tabular-nums">
           <Phone aria-hidden size={12} />
-          {booking.customerPhone}
+          {phoneShown(booking.customerPhone)}
         </span>
         <span className="text-xs text-muted">
           <ChannelLabel channel={booking.channel} size={12} />

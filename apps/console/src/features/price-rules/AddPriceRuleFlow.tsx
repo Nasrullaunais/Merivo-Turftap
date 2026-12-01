@@ -274,7 +274,7 @@ function DayPicker({
             type="button"
             aria-pressed={sameDays(value, preset.days)}
             onClick={() => onChange([...preset.days])}
-            className={`${PILL} pointer-coarse:h-11 aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent-soft-foreground active:scale-[0.97]`}
+            className={`${PILL} aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent-soft-foreground active:scale-[0.97]`}
           >
             {m.flow[preset.key]}
           </button>

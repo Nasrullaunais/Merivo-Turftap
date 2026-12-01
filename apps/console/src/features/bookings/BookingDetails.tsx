@@ -3,6 +3,7 @@ import {
   HOLDING_STATUSES,
   MAX_CANCEL_REASON_LENGTH,
   type MyTenant,
+  phoneShown,
   REFUND_ROLES,
 } from "@turftap/contract";
 import type { Booking, Payment, Resource } from "@turftap/contract/client";
@@ -138,7 +139,7 @@ export function BookingDetails({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
           <span className="inline-flex items-center gap-1.5 tabular-nums">
             <Phone aria-hidden size={14} />
-            {booking.customerPhone}
+            {phoneShown(booking.customerPhone)}
           </span>
           <ChannelLabel channel={booking.channel} />
           {booking.repeatSeriesId !== null && (

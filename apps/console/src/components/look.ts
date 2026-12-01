@@ -25,7 +25,7 @@ export const TONE_CLASS: Record<Tone, string> = {
 /** Lets a list's rows rise one after another (`tt-sweep`). */
 export const sweepIndex = (index: number) => ({ "--i": index }) as React.CSSProperties;
 
-/** The colour itself, for parts that mix their own shades of it (`SummaryTiles`). */
+/** The colour itself, for parts that mix their own shades of it (`StateChips`). */
 export const HUE_COLOUR: Record<Hue, string> = {
   booking: "var(--tt-hue-booking)",
   place: "var(--tt-hue-place)",

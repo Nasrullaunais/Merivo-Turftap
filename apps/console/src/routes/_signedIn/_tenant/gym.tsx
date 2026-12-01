@@ -239,6 +239,7 @@ function GymPage() {
         ) : (
           <MembershipCards
             memberships={listed}
+            everything={all}
             venues={venueMap}
             todayAt={todayAt}
             isFiltered={isFiltered}

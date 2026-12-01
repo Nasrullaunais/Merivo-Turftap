@@ -55,6 +55,3 @@ export const ROLE_REACH: Record<StaffRole, Record<AreaKey, Reach>> = {
     staff: "none",
   },
 };
-
-/** The cards' icon buttons grow to a finger's size on touch screens (console-design.md §8). */
-export const TOUCH_SIZE = "pointer-coarse:size-11";

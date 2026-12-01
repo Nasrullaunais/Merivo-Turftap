@@ -1,4 +1,5 @@
 import { Alert, Button, Form, Input, Label, TextField } from "@heroui/react";
+import { phoneShown } from "@turftap/contract";
 import { addDays, onVenueClock, weekdayOf } from "@turftap/ui";
 import { CalendarSearch } from "lucide-react";
 import { type FormEvent, useState } from "react";
@@ -201,7 +202,7 @@ function AffectedBookings(props: AffectedBookingsProps) {
               <span>{resourceNames?.get(booking.resourceId)}</span>
               <span>{booking.customerName}</span>
               <a className="underline" href={`tel:${booking.customerPhone}`}>
-                {booking.customerPhone}
+                {phoneShown(booking.customerPhone)}
               </a>
             </li>
           ))}

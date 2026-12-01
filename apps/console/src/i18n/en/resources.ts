@@ -46,7 +46,6 @@ export default {
   priceLabel: "Price per slot (LKR)",
   addTitle: "Add a resource",
   nameLabel: "Name",
-  typeLabel: "Type",
   slotLabel: "Slot length",
   intervalLabel: "Bookings start every",
   intervalHint: "On the clock: every 30 minutes means 17:00, 17:30, 18:00 …",

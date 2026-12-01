@@ -336,7 +336,7 @@ describe("BKG-07, PAY-08, BKG-08 booking details", () => {
     expect(details.getByText("Court 2")).toBeInTheDocument();
     expect(details.getByText("Fri 25 Dec, 19:00–20:00")).toBeInTheDocument();
     expect(details.getByText("Confirmed")).toBeInTheDocument();
-    expect(details.getByText("+94770001111")).toBeInTheDocument();
+    expect(details.getByText("077 000 1111")).toBeInTheDocument();
     expect(details.getByText("Customer Portal")).toBeInTheDocument();
     expect(amountOf(details, "Price")).toHaveTextContent("LKR 4,500");
     expect(amountOf(details, "Paid")).toHaveTextContent("LKR 2,250");

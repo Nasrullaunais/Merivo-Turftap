@@ -65,7 +65,7 @@ export function QueueHeader({
             <p className="flex items-baseline gap-2.5">
               <span
                 key={waiting}
-                className="animate-tt-pop text-4xl leading-none font-semibold tracking-tight tabular-nums"
+                className="animate-tt-pop text-4xl leading-none font-semibold tracking-tight text-[var(--tt-hue)] tabular-nums"
               >
                 {waiting}
               </span>

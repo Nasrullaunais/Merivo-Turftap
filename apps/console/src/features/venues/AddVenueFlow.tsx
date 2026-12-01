@@ -1,5 +1,5 @@
 import { FieldError, Input, Label, TextField } from "@heroui/react";
-import { PhoneInput } from "@turftap/contract";
+import { PhoneInput, phoneShown } from "@turftap/contract";
 import type { Venue } from "@turftap/contract/client";
 import { ApiError } from "@turftap/ui";
 import { Clock, MapPin, Phone, Type } from "lucide-react";
@@ -128,7 +128,7 @@ export function AddVenueFlow({ venues, onAdded }: Props) {
             </TextField>
             <Suggestions
               icon={Phone}
-              values={others.map((venue) => venue.phone)}
+              values={others.map((venue) => phoneShown(venue.phone))}
               picked={phone}
               onPick={setPhone}
             />
