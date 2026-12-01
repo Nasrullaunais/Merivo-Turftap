@@ -1,8 +1,7 @@
-export function TypingIndicator() {
+export function TypingIndicator({ first }: { first: boolean }) {
   return (
-    <div className="line line--rx">
-      <span className="line__tag mono">BOT</span>
-      <div className="bubble bubble--typing" aria-label="The Assistant is answering">
+    <div className={"msg msg--rx" + (first ? " msg--first" : "")}>
+      <div className="bubble bubble--typing" aria-label="The Assistant is typing">
         <span className="dot" />
         <span className="dot" />
         <span className="dot" />
