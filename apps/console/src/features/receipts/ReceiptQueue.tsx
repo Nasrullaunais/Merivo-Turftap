@@ -251,10 +251,10 @@ function DecidedNote({ payment, status, onNext }: DecidedNoteProps) {
         tone={accepted ? "good" : "bad"}
         icon={accepted ? CircleCheck : CircleX}
         label={m.decided[status]}
-      />
+      />{" "}
       <span className="min-w-0 truncate font-medium">
         <CustomerName payment={payment} />
-      </span>
+      </span>{" "}
       <span className="text-muted tabular-nums">{formatMoney(payment.amount)}</span>
       {onNext && (
         <Button size="sm" className="ms-auto rounded-full" onPress={onNext}>
