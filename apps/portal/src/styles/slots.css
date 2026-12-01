@@ -181,8 +181,12 @@
   }
 }
 /* The mask would clip a box-shadow, so the glow sits on the wrapper and follows the notches. */
+:root {
+  --tt-ticket-glow: drop-shadow(0 18px 22px rgb(10 36 112 / 0.32))
+    drop-shadow(0 2px 3px rgb(10 36 112 / 0.2));
+}
 @utility tt-ticket-glow {
-  filter: drop-shadow(0 18px 22px rgb(10 36 112 / 0.32)) drop-shadow(0 2px 3px rgb(10 36 112 / 0.2));
+  filter: var(--tt-ticket-glow);
 }
 /* Where the stub tears off: a dashed perforation between the two notches. */
 @utility tt-tear-line {
@@ -384,6 +388,10 @@
 ::view-transition-image-pair(.tt-slot) {
   overflow: clip;
   border-radius: 1.125rem;
+}
+/* The pair clips the ticket's glow while it moves, so its group draws the glow instead. */
+::view-transition-group(.tt-chosen) {
+  filter: var(--tt-ticket-glow);
 }
 ::view-transition-old(.tt-slot),
 ::view-transition-new(.tt-slot) {
