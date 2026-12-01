@@ -25,7 +25,8 @@ As an **Owner**, I want unpaid bookings to free their slots, so that slots aren'
 
 ## BKG-04 Walk-in booking
 As **Front Desk**, I want to book for someone at the desk or on the phone, so that every booking lives in one calendar.
-- I type a name and phone number. An existing customer with that number is reused, and their name on record stays as it is.
+- I pick who it's for with as little typing as possible: one of the people booked most recently with one press, or a few letters of their name or phone number. Someone who has never booked can always be added: **New customer** is always in view, and a search that finds no one offers to add them, keeping what I typed. A new customer gives a phone number and a name. An existing customer is reused, and their name on record stays as it is.
+- I pick how long from the lengths that are free from that start ("1 hour", "2 hours"), not a number to type.
 - The booking is confirmed straight away, marked "paid in cash" or "pay later". Paid in cash records a cash payment for the full price, so nothing is left to pay; pay later leaves the full price as the balance.
 - I can book any free slot, including later today and more than 30 days ahead. If someone else just took it, I'm told so, the same as a customer.
 - It is recorded as made on the Staff Console (its **Channel**, `SUM-05`).
@@ -34,6 +35,9 @@ As **Front Desk**, I want to book for someone at the desk or on the phone, so th
 As **Staff**, I want a day and week calendar per venue, so that I can see what's happening at a glance.
 - Each booking's state shows by colour and icon: waiting for payment, waiting for receipt check, confirmed, blocked.
 - New bookings appear without refreshing the page.
+- Only times that can still be booked offer a booking: a whole slot that hasn't started, starts on the resource's Start Interval, fits before closing and runs into nothing. Pointing at one shows the whole slot it would book.
+- Each resource says what is on now ("On now · until 19:00") or how long it stays free ("Free until 18:00").
+- **New booking** asks one thing at a time, as the quick walk-in does (`TOD-02`), starting on the day shown (today if that day has gone). After booking, the calendar moves to the booking's day.
 - Given a booking's receipt waits for a check, when I open the booking, then I can check the receipt there without leaving the calendar. Receipts already accepted or rejected open there too, to look at, with the reason for a rejection.
 
 ## BKG-06 Customer cancels

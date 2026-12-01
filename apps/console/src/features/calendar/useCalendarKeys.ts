@@ -6,13 +6,15 @@ type Actions = {
   move: (steps: number) => void;
   today: () => void;
   setView: (view: CalendarView) => void;
+  /** Missing when the person may not book. */
+  newBooking?: () => void;
 };
 
 /** Fields, lists and dialogs keep their own keys; the calendar only listens when none has focus. */
 const BUSY_PLACES =
   "input, textarea, select, [contenteditable], [role=listbox], [role=grid], [role=dialog], [role=menu]";
 
-/** ← and → move, T goes to today, D and W switch the view. */
+/** ← and → move, T goes to today, D and W switch the view, N starts a new booking. */
 export function useCalendarKeys(actions: Actions) {
   const latest = useRef(actions);
   useEffect(() => {
@@ -29,6 +31,7 @@ export function useCalendarKeys(actions: Actions) {
         t: latest.current.today,
         d: () => latest.current.setView("day"),
         w: () => latest.current.setView("week"),
+        n: latest.current.newBooking,
       }[event.key.length === 1 ? event.key.toLowerCase() : event.key];
       if (!act) return;
       event.preventDefault();

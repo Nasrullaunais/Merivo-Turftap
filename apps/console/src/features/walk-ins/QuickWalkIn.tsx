@@ -1,6 +1,6 @@
 import type { ResourceType, WalkInPayment } from "@turftap/contract";
 import type { Booking, Resource, Venue } from "@turftap/contract/client";
-import { Clock, LayoutGrid, type LucideIcon, Timer, User } from "lucide-react";
+import { CalendarDays, Clock, LayoutGrid, type LucideIcon, Timer, User } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import { Collapse } from "../../components/Collapse";
@@ -10,16 +10,17 @@ import { SkeletonRows } from "../../components/SkeletonRows";
 import { SmoothHeight } from "../../components/SmoothHeight";
 import resourceText from "../../i18n/en/resources";
 import m from "../../i18n/en/walkIns";
-import { LengthStep, PayStep, TimeStep, TypeStep, WhoStep } from "./QuickWalkInSteps";
+import { DayStep, LengthStep, PayStep, TimeStep, TypeStep, WhoStep } from "./QuickWalkInSteps";
 import { useBookableResources, useFirstFree } from "./useWalkIn";
 import { DEFAULT_PAYMENT, type FreeTime, lengthsFor, typesOf } from "./walkInChoices";
 
-type Step = "type" | "length" | "time" | "who" | "pay";
-const STEPS: Step[] = ["type", "length", "time", "who", "pay"];
+type Step = "type" | "length" | "day" | "time" | "who" | "pay";
+const STEPS: Step[] = ["type", "length", "day", "time", "who", "pay"];
 
 type Answers = {
   type?: ResourceType;
   minutes?: number;
+  date?: string;
   time?: FreeTime;
   customer?: { phone: string; name: string };
 };
@@ -27,6 +28,7 @@ type Answers = {
 const firstUnanswered = (answers: Answers): Step => {
   if (!answers.type) return "type";
   if (!answers.minutes) return "length";
+  if (!answers.date) return "day";
   if (!answers.time) return "time";
   if (!answers.customer) return "who";
   return "pay";
@@ -37,13 +39,15 @@ type Props = {
   venues: Venue[];
   /** Today on the venues' clock. */
   today: string;
+  /** The day to book, today unless the calendar shows another; it can be changed on the way. */
+  date?: string;
   /** TOD-03: a free resource pressed in Now and next; its soonest free time is picked. */
   from?: Resource;
   onBooked: (booking: Booking) => void;
 };
 
 /** TOD-02: a walk-in with nothing picked yet, asked one thing at a time. */
-export function QuickWalkIn({ venues, today, from, onBooked }: Props) {
+export function QuickWalkIn({ venues, today, date = today, from, onBooked }: Props) {
   const resources = useBookableResources(venues);
   const first = useFirstFree(from, today);
   if (!resources || (from && first.isPending))
@@ -56,7 +60,7 @@ export function QuickWalkIn({ venues, today, from, onBooked }: Props) {
     );
 
   const types = typesOf(resources);
-  const start: Answers = { type: types.length === 1 ? types[0] : undefined };
+  const start: Answers = { type: types.length === 1 ? types[0] : undefined, date };
   const venue = from && venues.find((each) => each.id === from.venueId);
   if (from && venue) {
     start.type = from.type;
@@ -88,8 +92,6 @@ function Steps({ resources, types, venues, today, start, onBooked }: StepsProps)
   const [answers, setAnswers] = useState(start);
   const [step, setStep] = useState(() => firstUnanswered(start));
   const [motion, setMotion] = useState<"next" | "previous">();
-  const [phone, setPhone] = useState("");
-  const [typedName, setTypedName] = useState("");
   const [payment, setPayment] = useState<WalkInPayment>(DEFAULT_PAYMENT);
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -122,18 +124,27 @@ function Steps({ resources, types, venues, today, start, onBooked }: StepsProps)
   const pickLength = (minutes: number) =>
     answer(minutes === answers.minutes ? {} : { minutes, time: undefined });
 
-  const { type, minutes, time, customer } = answers;
+  const { type, minutes, date, time, customer } = answers;
   const bodies: Record<Step, () => ReactNode> = {
     type: () => <TypeStep types={types} picked={type} onPick={pickType} />,
     length: () => (
       <LengthStep lengths={lengthsFor(ofType(type))} picked={minutes} onPick={pickLength} />
+    ),
+    day: () => (
+      <DayStep
+        today={today}
+        picked={date}
+        onPick={(picked) => answer(picked === date ? {} : { date: picked, time: undefined })}
+      />
     ),
     time: () => (
       <TimeStep
         type={type!}
         minutes={minutes!}
         lengths={lengthsFor(ofType(type))}
+        date={date!}
         today={today}
+        onOtherDay={() => go("day")}
         resources={ofType(type)}
         venues={venues}
         picked={time}
@@ -141,20 +152,12 @@ function Steps({ resources, types, venues, today, start, onBooked }: StepsProps)
         onLength={pickLength}
       />
     ),
-    who: () => (
-      <WhoStep
-        phone={phone}
-        onPhoneChange={setPhone}
-        typedName={typedName}
-        onTypedNameChange={setTypedName}
-        onAnswer={(who) => answer({ customer: who })}
-      />
-    ),
+    who: () => <WhoStep onAnswer={(who) => answer({ customer: who })} />,
     pay: () => (
       <PayStep
         time={time!}
         minutes={minutes!}
-        today={today}
+        date={date!}
         customer={customer!}
         payment={payment}
         onPaymentChange={setPayment}
@@ -168,6 +171,8 @@ function Steps({ resources, types, venues, today, start, onBooked }: StepsProps)
     chips.push({ step: "type", id: type, icon: TYPE_ICONS[type], label: resourceText.types[type] });
   if (minutes)
     chips.push({ step: "length", id: String(minutes), icon: Timer, label: m.length(minutes) });
+  if (date && date !== today)
+    chips.push({ step: "day", id: date, icon: CalendarDays, label: m.dayLabel(date) });
   if (time)
     chips.push({
       step: "time",

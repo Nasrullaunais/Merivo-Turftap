@@ -1,30 +1,13 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MAX_PAGE_SIZE } from "@turftap/contract";
 import {
   createCheckInMutation,
   deleteCheckInMutation,
   listCheckInsOptions,
   listCheckInsQueryKey,
-  listCustomersOptions,
   listMembershipsOptions,
   listVenuesOptions,
 } from "@turftap/contract/client/react-query";
-import { useEffect, useState } from "react";
-
-// Fewer letters than this match too many customers to be worth listing.
-const MIN_SEARCH_LENGTH = 3;
-const MAX_MATCHES = 6;
-const TYPING_PAUSE_MS = 180;
-
-/** The value once typing has paused, so each key press doesn't ask the API. */
-function useSettled(value: string) {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(value), TYPING_PAUSE_MS);
-    return () => clearTimeout(timer);
-  }, [value]);
-  return settled;
-}
 
 /** Open venues the caller works at; the desk checks people in at one of them. */
 /** VEN-08: only venues with a gym check members in. */
@@ -33,22 +16,6 @@ export function useDeskVenues() {
     ...listVenuesOptions({ query: { active: "true", size: MAX_PAGE_SIZE } }),
     select: (reply) => reply.data.content.filter((venue) => venue.hasGym),
   });
-}
-
-/** D-23: customers whose phone or name holds what was typed ("077 123" finds +94771234567). */
-export function useCustomerSearch(typed: string) {
-  const search = useSettled(typed.trim());
-  const isLongEnough = search.length >= MIN_SEARCH_LENGTH;
-  const query = useQuery({
-    ...listCustomersOptions({ query: { search, size: MAX_MATCHES } }),
-    enabled: isLongEnough,
-    placeholderData: keepPreviousData,
-    select: (reply) => reply.data.content,
-  });
-  return {
-    customers: isLongEnough && typed.trim().length >= MIN_SEARCH_LENGTH ? query.data : undefined,
-    isSearching: typed.trim() !== search || query.isFetching,
-  };
 }
 
 export function useCustomerMemberships(customerId: number | undefined, venueId: number) {

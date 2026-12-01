@@ -17,6 +17,7 @@ const onDate = (options: Intl.DateTimeFormatOptions) => (date: string) =>
     new Date(`${date}T00:00:00Z`),
   );
 const dayOf = onDate({ weekday: "short", day: "numeric", month: "short" });
+const weekday = onDate({ weekday: "short" });
 
 const MINUTES_PER_HOUR = 60;
 const HALF_HOUR = 30;
@@ -36,11 +37,30 @@ export default {
   /** "Fri 25 Dec, 19:00–21:00" on the venue's clock. */
   when: (startsAt: string, endsAt: string, timeZone: string) =>
     `${shortDate(startsAt, timeZone)}, ${clock(startsAt, timeZone)}–${clock(endsAt, timeZone)}`,
+  whoLabel: "Phone or name",
+  whoPlaceholder: "Name or number",
+  whoHint: "Type a phone number or part of a name.",
+  recent: "Recent customers",
+  matches: "Customers found",
+  searching: "Looking…",
+  noMatch: "No one by that name yet.",
+  noMatchNumber: "No one with that number yet.",
+  /** "Add “Kamal” as a new customer" */
+  addNamed: (name: string) => `Add “${name}” as a new customer`,
+  addNumber: "Add a new customer with this number",
+  newCustomerButton: "New customer",
+  /** The same button on a phone, where the search box needs the room. */
+  newShort: "New",
+  searchInstead: "Search",
   phoneLabel: "Phone number",
-  phoneInvalid: "Enter a phone number like 077 123 4567",
+  phonePlaceholder: "077 123 4567",
+  phoneUnfinished: "Type the whole number, like 077 123 4567",
+  alreadyCustomer: "Already a customer",
+  /** "New customer: 077 123 4567" */
+  newCustomer: (phone: string) => `New customer: ${phone}`,
+  someoneElse: "Someone else",
   nameLabel: "Name",
-  existingCustomer: "Already a customer",
-  slotsLabel: "Slots",
+  lengthLabel: "How long",
   paymentLabel: "Payment",
   payments: { CASH: "Paid in cash", PAY_LATER: "Pay later" },
   price: "Price",
@@ -65,14 +85,30 @@ export default {
   answers: "Booking so far",
   /** Hidden from sight: the answer beside it says what changes. */
   change: "Change",
-  steps: { type: "Type", length: "How long", time: "When", who: "Who", pay: "Payment" },
+  steps: {
+    type: "Type",
+    length: "How long",
+    day: "Which day",
+    time: "When",
+    who: "Who",
+    pay: "Payment",
+  },
   length,
   clock,
   loadingResources: "Loading resources",
   loadingTimes: "Loading free times",
   laterTimes: "Later times",
-  nothingFree: (minutes: number) => `Nothing free today for ${length(minutes)}`,
+  /** `when` is the day asked about, left out for today. */
+  nothingFree: (minutes: number, when?: string) =>
+    `Nothing free ${when ? `on ${dayOf(when)}` : "today"} for ${length(minutes)}`,
   shorter: "Shorter",
-  openCalendar: "Open the calendar",
+  otherDay: "Another day",
+  /** "Today", else the weekday: the small word over a day's number. */
+  dayWord: (date: string, today: string) => (date === today ? "Today" : weekday(date)),
+  /** "Wed 2 Dec", or "Today, Mon 30 Nov". */
+  dayChoice: (date: string, today: string) =>
+    date === today ? `Today, ${dayOf(date)}` : dayOf(date),
+  dayLabel: dayOf,
+  dayNumber: onDate({ day: "numeric" }),
   next: "Next",
 };

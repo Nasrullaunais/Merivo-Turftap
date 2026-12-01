@@ -85,3 +85,29 @@ export function TogglePills({ required, ...props }: ToggleProps) {
     </CheckboxGroup>
   );
 }
+
+const TRACK_PILL =
+  "inline-flex shrink-0 whitespace-nowrap h-9 cursor-pointer items-center gap-2 rounded-full px-3.5 text-sm font-medium text-muted outline-none select-none transition-[background-color,color,box-shadow,scale] duration-(--tt-dur-2) ease-(--tt-ease) hover:bg-[var(--tt-hover)] hover:text-foreground data-pressed:scale-[0.97] data-focus-visible:ring-2 data-focus-visible:ring-focus data-selected:bg-accent data-selected:text-accent-foreground data-selected:shadow-[0_6px_14px_-6px_var(--accent)]";
+
+/** Pick where to look, such as a venue: one row in a rounded track that scrolls sideways on a phone. */
+export function TrackPills<T extends string>(props: Omit<ChoiceProps<T>, "description">) {
+  return (
+    <RadioGroup
+      name={props.name}
+      orientation="horizontal"
+      value={props.value}
+      onChange={(value) => props.onChange(value as T)}
+      className="min-w-0"
+    >
+      <Label className="sr-only">{props.label}</Label>
+      <div className="inline-flex max-w-full gap-1 overflow-x-auto rounded-full border border-[var(--tt-line)] bg-[var(--tt-panel)]/80 p-1 [scrollbar-width:none] backdrop-blur-sm">
+        {props.choices.map(({ value, label, icon: Icon, isDisabled }) => (
+          <Radio key={value} value={value} isDisabled={isDisabled} className={TRACK_PILL}>
+            {Icon && <Icon aria-hidden size={15} />}
+            {label}
+          </Radio>
+        ))}
+      </div>
+    </RadioGroup>
+  );
+}

@@ -1,8 +1,7 @@
 import { Alert, Button, Form, Skeleton } from "@heroui/react";
-import { Link } from "@tanstack/react-router";
 import type { ResourceType, WalkInPayment } from "@turftap/contract";
 import type { Booking, Resource, Venue } from "@turftap/contract/client";
-import { ApiError } from "@turftap/ui";
+import { addDays, ApiError } from "@turftap/ui";
 import { ArrowRight, CalendarCheck, CalendarDays, CalendarX2, ChevronDown } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
@@ -13,8 +12,8 @@ import { TYPE_ICONS } from "../../components/resourceLook";
 import { TopicTile } from "../../components/TopicTile";
 import resourceText from "../../i18n/en/resources";
 import m from "../../i18n/en/walkIns";
-import { useCustomerByPhone } from "../../lib/customers/useCustomerByPhone";
-import { CustomerFields } from "./CustomerFields";
+import { CustomerPicker } from "./CustomerPicker";
+import { useCustomerPick, type Who } from "./useCustomerPick";
 import { PaymentChoice } from "./PaymentChoice";
 import { SlotCard } from "./SlotCard";
 import { useBookWalkIn, useForgetFreeTimes, useFreeTimes } from "./useWalkIn";
@@ -82,15 +81,17 @@ type TimeProps = Choosing<FreeTime> & {
   type: ResourceType;
   minutes: number;
   lengths: number[];
+  date: string;
   today: string;
+  onOtherDay: () => void;
   resources: Resource[];
   venues: Venue[];
   onLength: (minutes: number) => void;
 };
 
 export function TimeStep(props: TimeProps) {
-  const { type, minutes, lengths, today, resources, venues, picked, onPick, onLength } = props;
-  const times = useFreeTimes({ type, minutes, date: today, resources, venues });
+  const { type, minutes, lengths, date, resources, venues, picked, onPick, onLength } = props;
+  const times = useFreeTimes({ type, minutes, date, resources, venues });
   const [isLaterOpen, setLaterOpen] = useState(false);
 
   if (!times)
@@ -105,9 +106,10 @@ export function TimeStep(props: TimeProps) {
     return (
       <NothingFree
         minutes={minutes}
+        when={date === props.today ? undefined : date}
         shorter={lengths.filter((length) => length < minutes)}
-        venueId={venues.length === 1 ? venues[0]!.id : undefined}
         onLength={onLength}
+        onOtherDay={props.onOtherDay}
       />
     );
 
@@ -153,6 +155,14 @@ export function TimeStep(props: TimeProps) {
           </Collapse>
         </>
       )}
+      <button
+        type="button"
+        onClick={props.onOtherDay}
+        className={`${PRESS} mt-1 inline-flex h-10 items-center gap-1.5 justify-self-start rounded-lg px-2 text-sm font-medium text-accent hover:bg-accent-soft hover:text-accent-soft-foreground`}
+      >
+        <CalendarDays aria-hidden size={16} />
+        {m.otherDay}
+      </button>
     </div>
   );
 }
@@ -188,59 +198,81 @@ function TimeChoice({ time, withVenue, isPicked, onPick }: TimeChoiceProps) {
 
 type NothingFreeProps = {
   minutes: number;
+  /** The day asked about, when it isn't today. */
+  when: string | undefined;
   shorter: number[];
-  venueId: number | undefined;
   onLength: (minutes: number) => void;
+  onOtherDay: () => void;
 };
 
-/** TOD-02: nothing free today for that length, so a shorter one is offered. */
-function NothingFree({ minutes, shorter, venueId, onLength }: NothingFreeProps) {
+/** TOD-02: nothing free that day for that length, so a shorter one or another day is offered. */
+function NothingFree({ minutes, when, shorter, onLength, onOtherDay }: NothingFreeProps) {
   return (
     <div className="grid animate-tt-rise justify-items-start gap-3 rounded-2xl border border-[var(--tt-line)] p-4">
       <p className="flex items-center gap-3 font-medium">
         <TopicTile hue="plain" icon={CalendarX2} size={32} />
-        {m.nothingFree(minutes)}
+        {m.nothingFree(minutes, when)}
       </p>
-      {shorter.length > 0 ? (
-        <div role="group" aria-label={m.shorter} className="flex flex-wrap gap-2">
-          {shorter.map((length) => (
-            <button key={length} type="button" onClick={() => onLength(length)} className={PILL}>
-              {m.length(length)}
-            </button>
-          ))}
-        </div>
-      ) : (
-        <Link
-          to="/calendar"
-          search={venueId === undefined ? {} : { venue: venueId }}
-          className={`${PILL} gap-2`}
-        >
+      <div className="flex flex-wrap gap-2">
+        {shorter.length > 0 && (
+          <div role="group" aria-label={m.shorter} className="flex flex-wrap gap-2">
+            {shorter.map((length) => (
+              <button key={length} type="button" onClick={() => onLength(length)} className={PILL}>
+                {m.length(length)}
+              </button>
+            ))}
+          </div>
+        )}
+        <button type="button" onClick={onOtherDay} className={`${PILL} gap-2`}>
           <CalendarDays aria-hidden size={16} />
-          {m.openCalendar}
-        </Link>
-      )}
+          {m.otherDay}
+        </button>
+      </div>
     </div>
   );
 }
 
-type WhoProps = {
-  phone: string;
-  onPhoneChange: (phone: string) => void;
-  typedName: string;
-  onTypedNameChange: (name: string) => void;
-  onAnswer: (customer: { phone: string; name: string }) => void;
-};
+/** How many days ahead a booking can be picked for, today included. */
+const DAYS_OFFERED = 14;
 
-export function WhoStep({ onAnswer, ...fields }: WhoProps) {
-  const { data: customer } = useCustomerByPhone(fields.phone);
+export function DayStep({ today, picked, onPick }: Choosing<string> & { today: string }) {
+  return (
+    <ul className="grid grid-cols-4 gap-2 tt-sweep sm:grid-cols-7">
+      {Array.from({ length: DAYS_OFFERED }, (_, index) => {
+        const day = addDays(today, index);
+        return (
+          <li key={day} style={sweepIndex(index)}>
+            <button
+              type="button"
+              aria-pressed={day === picked}
+              aria-label={m.dayChoice(day, today)}
+              onClick={() => onPick(day)}
+              className={`${TILE} grid w-full justify-items-center gap-0.5 px-1 py-2`}
+            >
+              <span aria-hidden className="text-xs text-muted">
+                {m.dayWord(day, today)}
+              </span>
+              <span aria-hidden className="text-lg font-semibold text-foreground tabular-nums">
+                {m.dayNumber(day)}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function WhoStep({ onAnswer }: { onAnswer: (customer: Who) => void }) {
+  const pick = useCustomerPick();
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    onAnswer({ phone: fields.phone, name: customer?.name ?? fields.typedName.trim() });
+    if (pick.who) onAnswer(pick.who);
   };
   return (
     <Form className="grid gap-5" onSubmit={submit}>
-      <CustomerFields {...fields} customer={customer} />
-      <Button type="submit" className="justify-self-start">
+      <CustomerPicker pick={pick} onChoose={onAnswer} />
+      <Button type="submit" isDisabled={!pick.who} className="justify-self-start">
         {m.next}
         <ArrowRight aria-hidden size={16} />
       </Button>
@@ -251,16 +283,16 @@ export function WhoStep({ onAnswer, ...fields }: WhoProps) {
 type PayProps = {
   time: FreeTime;
   minutes: number;
-  today: string;
+  date: string;
   customer: { phone: string; name: string };
   payment: WalkInPayment;
   onPaymentChange: (payment: WalkInPayment) => void;
   onBooked: (booking: Booking) => void;
 };
 
-export function PayStep({ time, minutes, today, customer, payment, ...on }: PayProps) {
+export function PayStep({ time, minutes, date, customer, payment, ...on }: PayProps) {
   const { slot, resource, venue } = time;
-  const book = useBookWalkIn(resource.id, today, on.onBooked);
+  const book = useBookWalkIn(resource.id, date, on.onBooked);
   const forgetFreeTimes = useForgetFreeTimes();
   const refused = book.error instanceof ApiError ? book.error : undefined;
 

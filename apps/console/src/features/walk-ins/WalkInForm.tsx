@@ -8,8 +8,9 @@ import { type FormEvent, useState } from "react";
 import { Collapse } from "../../components/Collapse";
 import { LoadingButton } from "../../components/LoadingButton";
 import m from "../../i18n/en/walkIns";
-import { useCustomerByPhone } from "../../lib/customers/useCustomerByPhone";
-import { CustomerFields } from "./CustomerFields";
+import { ChoicePills } from "../../components/Pills";
+import { CustomerPicker } from "./CustomerPicker";
+import { useCustomerPick } from "./useCustomerPick";
 import { PaymentChoice } from "./PaymentChoice";
 import { SeriesClashes } from "./SeriesClashes";
 import { SlotCard } from "./SlotCard";
@@ -19,6 +20,8 @@ import { DEFAULT_PAYMENT } from "./walkInChoices";
 const MS_PER_MINUTE = 60_000;
 const DEFAULT_SERIES_WEEKS = 4;
 const DAYS_PER_WEEK = 7;
+/** Longer than this is rare at a desk; the rest of the day stays bookable from the calendar. */
+const MAX_SLOTS_OFFERED = 6;
 
 type Props = {
   resource: Resource;
@@ -88,18 +91,17 @@ function WalkInFields(props: FieldsProps) {
   const { resource, startsAt, date, slots, freeInARow, price, canRepeat, ...on } = props;
   const book = useBookWalkIn(resource.id, date, on.onBooked);
   const series = useBookSeries(on.onBooked);
-  const [phone, setPhone] = useState("");
-  const [typedName, setTypedName] = useState("");
+  const pick = useCustomerPick();
+  const { who } = pick;
   const [payment, setPayment] = useState<WalkInPayment>(DEFAULT_PAYMENT);
   const [repeat, setRepeat] = useState(false);
   const [weeks, setWeeks] = useState(DEFAULT_SERIES_WEEKS);
   const [skipped, setSkipped] = useState<string[]>([]);
   // Kept apart from the error, which clears while skipping them is sent.
   const [clashes, setClashes] = useState<string[]>([]);
-  const { data: customer } = useCustomerByPhone(phone);
   const failed = repeat ? series.error : book.error;
   const refused = failed instanceof ApiError ? failed : undefined;
-  const customerName = customer?.name ?? typedName.trim();
+  const customer = who && { customerName: who.name, customerPhone: who.phone };
 
   // A changed series may clash on other weeks, so earlier clashes and skips no longer apply.
   const changeSeries = (change: () => void) => {
@@ -113,48 +115,38 @@ function WalkInFields(props: FieldsProps) {
     setSkipped(skipDates);
     const body = { resourceId: resource.id, startsAt, slots, weeks, skipDates };
     series.mutate(
-      { body: { ...body, customerName, customerPhone: phone } },
+      { body: { ...body, ...customer! } },
       { onError: (error) => setClashes(error instanceof ApiError ? error.clashingDates : []) },
     );
   };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!customer) return;
     if (repeat) return bookSeries(skipped);
     book.mutate({
       body: {
         resourceId: resource.id,
         startsAt,
         slots,
-        walkIn: { customerName, customerPhone: phone, payment },
+        walkIn: { ...customer, payment },
       },
     });
   };
 
   return (
     <Form className="grid gap-5" onSubmit={submit}>
-      <CustomerFields
-        phone={phone}
-        onPhoneChange={setPhone}
-        typedName={typedName}
-        onTypedNameChange={setTypedName}
-        customer={customer}
-      />
-      <NumberField
+      <ChoicePills
         name="slots"
-        className="w-40"
-        minValue={1}
-        maxValue={freeInARow}
-        value={slots}
-        onChange={(value) => changeSeries(() => on.onSlotsChange(Number.isNaN(value) ? 1 : value))}
-      >
-        <Label>{m.slotsLabel}</Label>
-        <NumberField.Group>
-          <NumberField.DecrementButton />
-          <NumberField.Input className="tabular-nums" />
-          <NumberField.IncrementButton />
-        </NumberField.Group>
-      </NumberField>
+        label={m.lengthLabel}
+        value={String(slots)}
+        onChange={(value) => changeSeries(() => on.onSlotsChange(Number(value)))}
+        choices={Array.from({ length: Math.min(freeInARow, MAX_SLOTS_OFFERED) }, (_, index) => ({
+          value: String(index + 1),
+          label: m.length((index + 1) * resource.slotMinutes),
+        }))}
+      />
+      <CustomerPicker pick={pick} />
       <div className="grid">
         {canRepeat && (
           <Switch isSelected={repeat} onChange={(isOn) => changeSeries(() => setRepeat(isOn))}>
@@ -222,6 +214,7 @@ function WalkInFields(props: FieldsProps) {
             type="submit"
             icon={CalendarCheck}
             isPending={book.isPending || series.isPending}
+            isDisabled={!customer}
             className="justify-self-start"
           >
             {repeat ? m.bookWeeks(weeks) : m.submit}

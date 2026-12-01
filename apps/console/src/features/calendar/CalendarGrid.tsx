@@ -1,19 +1,27 @@
 import { Tooltip } from "@heroui/react";
-import { localTimeAt, minuteOfDay } from "@turftap/contract";
+import { localTimeAt, minuteOfDay, phoneShown } from "@turftap/contract";
 import type { Booking, Resource } from "@turftap/contract/client";
 import { formatMoney, instantInZone } from "@turftap/ui";
-import { Phone } from "lucide-react";
+import { Phone, Plus } from "lucide-react";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Focusable } from "react-aria-components";
 
+import { Avatar } from "../../components/Avatar";
 import { ChannelLabel } from "../../components/ChannelLabel";
 import { TONE_CLASS } from "../../components/look";
 import { TYPE_ICONS } from "../../components/resourceLook";
 import { StatePill } from "../../components/StatePill";
-import { TopicTile } from "../../components/TopicTile";
 import { type Present, usePresence } from "../../components/usePresence";
 import m from "../../i18n/en/calendar";
-import { type CalendarView, type Column, type Entry, isOpen, onVenueClock } from "./calendarGrid";
+import {
+  type CalendarView,
+  type Column,
+  type Entry,
+  isOpen,
+  onVenueClock,
+  startRows,
+  type VenueNow,
+} from "./calendarGrid";
 import { type CalendarState, STATE_COLOURS, STATE_ICONS, STATE_TONES } from "./calendarStates";
 import { StateIcon } from "./StateIcon";
 
@@ -24,6 +32,7 @@ const FIRST_CELL = 2;
 /** An entry this many rows tall has room for the customer's phone number too. */
 const ROWS_FOR_PHONE = 3;
 const STAGGER_MS = 25;
+const HEAD_STAGGER_MS = 50;
 const MAX_STAGGER = 12;
 
 export type SlotPress = (slot: { resource: Resource; startsAt: string; timeZone: string }) => void;
@@ -45,21 +54,29 @@ type Props = {
   onBookingPress?: BookingPress;
 };
 
-type Now = { date: string; minute: number };
+/** `at` is the same moment in milliseconds, for comparing with a booking's start and end. */
+type Now = VenueNow & { at: number };
+/** A free row under the pointer or in focus: the slot it would book is drawn from there. */
+type Hovered = { column: number; minute: number };
 
 export function CalendarGrid(props: Props) {
   const { view, columns, rows, timeZone } = props;
   const rowCount = Math.max(rows.length, 1);
   const now = useVenueNow(timeZone);
   const shown = usePresence(props.entries, (entry) => entry.key);
+  const [hovered, setHovered] = useState<Hovered>();
 
   return (
     <div
       data-calendar-scroll
-      className="relative min-h-0 flex-1 overflow-auto overscroll-contain tt-panel"
+      className="relative min-h-0 flex-1 overflow-auto overscroll-contain tt-surface"
     >
       <div
         className="grid min-w-fit px-3 pb-4"
+        onPointerLeave={() => setHovered(undefined)}
+        onPointerOver={(event) => {
+          if (!(event.target as Element).closest("[data-free-slot]")) setHovered(undefined);
+        }}
         style={{
           gridTemplateColumns: `3.5rem repeat(${columns.length}, minmax(8.5rem, 1fr))`,
           gridTemplateRows: `auto repeat(${rowCount}, ${ROW_HEIGHT})`,
@@ -67,7 +84,7 @@ export function CalendarGrid(props: Props) {
       >
         <div
           aria-hidden
-          className="sticky top-0 z-50 -ms-3 mb-2 border-b border-[var(--tt-line)] bg-[var(--tt-panel)]"
+          className="sticky top-0 z-50 -ms-3 mb-2 rounded-tl-[20px] border-b border-[var(--tt-line)] bg-[var(--tt-panel)]"
           style={{ gridColumn: 1, gridRow: 1 }}
         />
         {columns.map((column, index) => (
@@ -78,7 +95,8 @@ export function CalendarGrid(props: Props) {
             index={index}
             rows={rows}
             entries={props.entries}
-            isToday={column.date === now.date}
+            now={now}
+            timeZone={timeZone}
           />
         ))}
         {rows.map(
@@ -86,7 +104,7 @@ export function CalendarGrid(props: Props) {
             (row === 0 || minute % MINUTES_PER_HOUR === 0) && (
               <div
                 key={minute}
-                className="-translate-y-2 text-xs text-muted tabular-nums"
+                className="-translate-y-2 text-xs font-medium text-muted tabular-nums"
                 style={{ gridColumn: 1, gridRow: row + FIRST_CELL }}
               >
                 {localTimeAt(minute)}
@@ -95,7 +113,14 @@ export function CalendarGrid(props: Props) {
         )}
         {columns.map((column, index) =>
           isOpen(column) ? (
-            <FreeSlots key={index} {...props} column={column} index={index} />
+            <FreeSlots
+              key={index}
+              {...props}
+              column={column}
+              index={index}
+              now={now}
+              onHover={setHovered}
+            />
           ) : (
             <div
               key={index}
@@ -111,57 +136,166 @@ export function CalendarGrid(props: Props) {
           ),
         )}
         <PastShade columns={columns} rows={rows} now={now} />
+        {hovered && <SlotGhost {...hovered} columns={columns} rows={rows} />}
         <NowLine columns={columns} rows={rows} now={now} />
         {shown.map((present, order) => (
-          <EntryCard key={present.key} present={present} order={order} {...props} />
+          <EntryCard key={present.key} present={present} order={order} now={now} {...props} />
         ))}
       </div>
     </div>
   );
 }
 
-/** A column's name, and a thin bar showing how much of its open time is taken. */
+/** The slot a press would book, drawn over every row it covers, so its length is never a guess. */
+function SlotGhost({
+  column,
+  minute,
+  columns,
+  rows,
+}: Hovered & { columns: Column[]; rows: number[] }) {
+  const { slotMinutes } = columns[column]!.resource;
+  const first = rows.indexOf(minute);
+  const span = rows.filter((row) => row >= minute && row < minute + slotMinutes).length;
+  if (first < 0 || span === 0) return null;
+  return (
+    <div
+      key={column}
+      aria-hidden
+      className="pointer-events-none relative z-20 mx-1 my-0.5 flex animate-tt-fade items-start gap-1 rounded-lg border border-dashed border-accent bg-accent-soft/90 px-2 py-1 text-xs font-semibold text-accent-soft-foreground shadow-[0_6px_16px_-8px_var(--accent)] tabular-nums"
+      style={{
+        gridColumn: column + FIRST_CELL,
+        gridRow: `${first + FIRST_CELL} / span ${span}`,
+      }}
+    >
+      <Plus size={14} strokeWidth={2.5} className="mt-px shrink-0" />
+      {m.slotRange(localTimeAt(minute), localTimeAt(minute + slotMinutes))}
+    </div>
+  );
+}
+
+/** A column's name, what it is doing now, and a bar of how much of its open time is taken. */
 function ColumnHead({
   view,
   column,
   index,
   rows,
   entries,
-  isToday,
+  now,
+  timeZone,
 }: {
   view: CalendarView;
   column: Column;
   index: number;
   rows: number[];
   entries: Entry[];
-  isToday: boolean;
+  now: Now;
+  timeZone: string;
 }) {
   const share = takenShare(column, index, rows, entries);
+  const isToday = column.date === now.date;
+  const TypeIcon = TYPE_ICONS[column.resource.type];
   return (
     <div
-      className="sticky top-0 z-40 mb-2 grid gap-2 border-b border-[var(--tt-line)] bg-[var(--tt-panel)] px-2 pt-3 pb-2.5"
-      style={{ gridColumn: index + FIRST_CELL, gridRow: 1 }}
+      className="sticky top-0 z-40 mb-2 grid animate-tt-rise gap-2 border-b border-[var(--tt-line)] bg-[var(--tt-panel)] px-2 pt-3 pb-2.5"
+      style={{
+        gridColumn: index + FIRST_CELL,
+        gridRow: 1,
+        animationDelay: `${Math.min(index, MAX_STAGGER) * HEAD_STAGGER_MS}ms`,
+      }}
     >
-      {view === "day" ? (
-        <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
-          <TopicTile hue="place" icon={TYPE_ICONS[column.resource.type]} size={26} />
-          <span className="truncate">{column.resource.name}</span>
+      <span className="flex min-w-0 items-center gap-2.5">
+        {view === "day" && (
+          <span aria-hidden className="tt-tile-solid tt-hue-place size-7 rounded-[10px] sm:size-8">
+            <TypeIcon size={15} />
+          </span>
+        )}
+        <span className="grid min-w-0 flex-1">
+          <span
+            className={`truncate text-sm font-semibold ${isToday && view === "week" ? "text-accent" : ""}`}
+          >
+            {view === "day" ? column.resource.name : m.dayColumn(column.date)}
+          </span>
+          <ColumnStatus
+            column={column}
+            index={index}
+            entries={entries}
+            now={now}
+            timeZone={timeZone}
+          />
         </span>
-      ) : (
         <span
-          className={`flex items-center gap-1.5 text-sm font-semibold ${isToday ? "text-accent" : ""}`}
+          className={`shrink-0 self-start pt-0.5 text-xs font-semibold text-muted tabular-nums max-sm:hidden ${view === "week" ? "hidden" : ""}`}
         >
-          {isToday && <span aria-hidden className="size-1.5 rounded-full bg-accent" />}
-          <span>{m.dayColumn(column.date)}</span>
+          {m.percent(Math.round(share * 100))}
         </span>
-      )}
-      <span aria-hidden className="h-1 overflow-hidden rounded-full bg-[var(--tt-field)]">
+      </span>
+      <span aria-hidden className="h-1.5 overflow-hidden rounded-full bg-[var(--tt-field)]">
         <span
-          className="block h-full origin-left rounded-full bg-accent transition-[width] duration-(--tt-dur-3) ease-(--tt-ease)"
+          className="block h-full origin-left animate-tt-grow rounded-full bg-linear-to-r from-[color-mix(in_oklab,var(--accent)_70%,white)] to-accent transition-[width] duration-(--tt-dur-3) ease-(--tt-ease)"
           style={{ width: `${Math.round(share * 100)}%` }}
         />
       </span>
     </div>
+  );
+}
+
+/** One short line under a column's name: what is on now, how long it stays free, or the day's count. */
+function ColumnStatus({
+  column,
+  index,
+  entries,
+  now,
+  timeZone,
+}: {
+  column: Column;
+  index: number;
+  entries: Entry[];
+  now: Now;
+  timeZone: string;
+}) {
+  const line = "flex min-w-0 items-center gap-1.5 truncate text-xs";
+  if (!isOpen(column)) return <span className={`${line} text-muted`}>{m.closed}</span>;
+  const own = entries.filter((entry) => entry.column === index);
+  if (column.date !== now.date)
+    return (
+      <span className={`${line} text-muted`}>
+        {m.bookingCount(own.filter((entry) => entry.booking).length, column.date > now.date)}
+      </span>
+    );
+
+  const { at } = now;
+  const current = own.find(
+    (entry) => Date.parse(entry.startsAt) <= at && at < Date.parse(entry.endsAt),
+  );
+  const ends = current && m.clock(current.endsAt, timeZone);
+  if (current?.booking)
+    return (
+      <span className={`${line} font-medium text-accent`}>
+        <LiveDot />
+        {m.onNowUntil(ends!)}
+      </span>
+    );
+  if (current) return <span className={`${line} text-muted`}>{m.blockedUntil(ends!)}</span>;
+  if (now.minute >= minuteOfDay(column.hours!.closes))
+    return <span className={`${line} text-muted`}>{m.doneForToday}</span>;
+  const next = own
+    .filter((entry) => Date.parse(entry.startsAt) > at)
+    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[0];
+  return (
+    <span className={`${line} font-medium text-accent`}>
+      <span aria-hidden className="size-1.5 shrink-0 rounded-full border border-accent" />
+      {next ? m.freeUntil(m.clock(next.startsAt, timeZone)) : m.freeRestOfDay}
+    </span>
+  );
+}
+
+/** A dot with a soft ring that keeps growing: something is happening right now. */
+function LiveDot() {
+  return (
+    <span aria-hidden className="relative grid size-1.5 shrink-0 place-items-center">
+      <span className="absolute inset-0 animate-tt-breathe rounded-full bg-current" />
+      <span className="size-1.5 rounded-full bg-current" />
+    </span>
   );
 }
 
@@ -181,26 +315,33 @@ function FreeSlots({
   rows,
   entries,
   timeZone,
+  now,
   onSlotPress,
-}: Props & { column: Column; index: number }) {
+  onHover,
+}: Props & { column: Column; index: number; now: Now; onHover: (at?: Hovered) => void }) {
   const [opens, closes] = [minuteOfDay(column.hours!.opens), minuteOfDay(column.hours!.closes)];
-  const taken = new Set(
-    entries
-      .filter((entry) => entry.column === index)
-      .flatMap((entry) => rows.slice(entry.first, entry.last + 1)),
-  );
+  const starts = onSlotPress ? startRows(column, index, rows, entries, now) : new Set<number>();
   const where = `${column.resource.name}, ${m.dayColumn(column.date)}`;
 
   return rows.map((minute, row) => {
-    if (minute < opens || minute >= closes || taken.has(minute)) return null;
+    if (minute < opens || minute >= closes) return null;
+    const lines = `shadow-[inset_1px_0_0_var(--tt-line)] ${minute % MINUTES_PER_HOUR === 0 ? "border-t border-[var(--tt-line)]" : "border-t border-dashed border-[var(--tt-line)]/70"}`;
+    const style = { gridColumn: index + FIRST_CELL, gridRow: row + FIRST_CELL };
+    if (!starts.has(minute))
+      return <div key={minute} aria-hidden className={lines} style={style} />;
     const time = localTimeAt(minute);
+    const hover = () => onHover({ column: index, minute });
     return (
       <button
         key={minute}
         type="button"
+        data-free-slot
         aria-label={m.freeSlot(where, time)}
-        className={`flex cursor-pointer items-center px-2 text-start text-xs font-semibold text-transparent outline-none tt-t1 shadow-[inset_1px_0_0_var(--tt-line)] hover:rounded-lg hover:bg-accent-soft hover:text-accent-soft-foreground hover:shadow-[inset_0_0_0_1px_var(--accent)] focus-visible:rounded-lg focus-visible:text-accent-soft-foreground focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset ${minute % MINUTES_PER_HOUR === 0 ? "border-t border-[var(--tt-line)]" : "border-t border-dashed border-[var(--tt-line)]"}`}
-        style={{ gridColumn: index + FIRST_CELL, gridRow: row + FIRST_CELL }}
+        className={`cursor-pointer outline-none focus-visible:rounded-lg focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset active:scale-[0.99] ${lines}`}
+        style={style}
+        onPointerEnter={hover}
+        onFocus={hover}
+        onBlur={() => onHover(undefined)}
         onClick={() =>
           onSlotPress?.({
             resource: column.resource,
@@ -208,11 +349,7 @@ function FreeSlots({
             timeZone,
           })
         }
-      >
-        <span aria-hidden className="tabular-nums">
-          {m.freeSlotHint(time)}
-        </span>
-      </button>
+      />
     );
   });
 }
@@ -223,25 +360,45 @@ function EntryCard({
   timeZone,
   columns,
   filter,
+  now,
   onBookingPress,
-}: Props & { present: Present<Entry>; order: number }) {
+}: Props & { present: Present<Entry>; order: number; now: Now }) {
   const { item: entry, isNew, isLeaving } = present;
   const { booking } = entry;
   const { resource } = columns[entry.column]!;
   const who = booking?.customerName ?? entry.reason ?? m.states.BLOCKED;
   const isTall = entry.last - entry.first + 1 >= ROWS_FOR_PHONE;
   const isDimmed = filter !== undefined && filter !== entry.state;
+  const { at } = now;
+  const isOnNow = booking && Date.parse(entry.startsAt) <= at && at < Date.parse(entry.endsAt);
+  const owes = booking && booking.balance.amount > 0;
   const card = (
     <>
       <span className="flex items-center gap-1 font-semibold tabular-nums">
         <StateIcon state={entry.state} />
         {m.window(entry.startsAt, entry.endsAt, timeZone)}
       </span>
-      <span className="truncate font-medium">{who}</span>
+      <span className="flex min-w-0 items-center gap-1.5 font-medium">
+        {booking && <Avatar name={booking.customerName} size={22} className="shadow-none!" />}
+        <span className="truncate">{who}</span>
+      </span>
+      {owes && (
+        <span
+          role="img"
+          aria-label={m.balanceOwed}
+          className="absolute end-2 top-2 size-2 rounded-full bg-[var(--tt-tone-watch)] ring-2 ring-white/70"
+        />
+      )}
       {isTall && booking && (
         <span className="inline-flex items-center gap-1 truncate opacity-80 tabular-nums">
           <Phone aria-hidden size={11} />
-          {booking.customerPhone}
+          {phoneShown(booking.customerPhone)}
+        </span>
+      )}
+      {isOnNow && (
+        <span className="mt-auto inline-flex items-center gap-1 self-start rounded-full bg-[var(--tt-tone)] px-1.5 py-px text-[10px] font-semibold text-white">
+          <LiveDot />
+          {m.onNow}
         </span>
       )}
       {isNew && (
@@ -252,7 +409,7 @@ function EntryCard({
       )}
     </>
   );
-  const className = `relative z-10 mx-1 my-0.5 flex flex-col gap-px overflow-hidden rounded-lg px-2 py-1 text-left text-xs outline-none focus-visible:ring-2 focus-visible:ring-focus animate-tt-card-in ${STATE_COLOURS[entry.state]} ${booking ? "cursor-pointer hover:z-20 hover:-translate-y-px hover:shadow-[var(--tt-shadow-raised)]" : ""} ${isDimmed ? "opacity-25 saturate-0" : ""} ${isLeaving ? "tt-leaving" : ""}`;
+  const className = `relative z-10 mx-1 my-0.5 flex flex-col gap-0.5 overflow-hidden rounded-xl px-2 py-1.5 text-left text-xs outline-none focus-visible:ring-2 focus-visible:ring-focus animate-tt-card-in ${STATE_COLOURS[entry.state]} ${booking ? "cursor-pointer hover:z-20 hover:-translate-y-0.5 hover:shadow-[var(--tt-shadow-raised)] active:translate-y-0 active:scale-[0.99]" : ""} ${isOnNow ? "ring-2 ring-[color-mix(in_oklab,var(--tt-tone)_55%,transparent)]" : ""} ${isDimmed ? "opacity-25 saturate-0" : ""} ${isLeaving ? "tt-leaving" : ""}`;
   const style: CSSProperties = {
     gridColumn: entry.column + FIRST_CELL,
     gridRow: `${entry.first + FIRST_CELL} / ${entry.last + FIRST_CELL + 1}`,
@@ -338,10 +495,15 @@ const NOW_REFRESH_MS = 60_000;
 const NOW_FROM_TOP = 1 / 3;
 
 /** The venue's date and minute now, moved on once a minute. */
+function readNow(timeZone: string): Now {
+  const at = new Date();
+  return { ...onVenueClock(at, timeZone), at: at.getTime() };
+}
+
 function useVenueNow(timeZone: string) {
-  const [now, setNow] = useState(() => onVenueClock(new Date(), timeZone));
+  const [now, setNow] = useState(() => readNow(timeZone));
   useEffect(() => {
-    const timer = setInterval(() => setNow(onVenueClock(new Date(), timeZone)), NOW_REFRESH_MS);
+    const timer = setInterval(() => setNow(readNow(timeZone)), NOW_REFRESH_MS);
     return () => clearInterval(timer);
   }, [timeZone]);
   return now;
@@ -414,8 +576,11 @@ function NowLine({ columns, rows, now }: { columns: Column[]; rows: number[]; no
           top,
         }}
       >
-        <div className="absolute inset-x-0 -top-px h-0.5 bg-danger" />
-        <div className="absolute -start-1.5 -top-[5px] size-3 rounded-full bg-danger ring-2 ring-[var(--tt-panel)]" />
+        <div className="absolute inset-x-0 -top-px h-0.5 origin-left animate-tt-grow rounded-full bg-danger" />
+        <div className="absolute -start-1.5 -top-[5px] size-3">
+          <span className="absolute inset-0 animate-tt-breathe rounded-full bg-danger" />
+          <span className="absolute inset-0 rounded-full bg-danger ring-2 ring-[var(--tt-panel)]" />
+        </div>
       </div>
     </>
   );

@@ -13,10 +13,34 @@ const clock = (instant: string, timeZone: string) =>
 
 const weekdayShort = onDate({ weekday: "short" });
 const dayNumber = onDate({ day: "numeric" });
+const monthShort = onDate({ month: "short" });
 const fullDate = onDate({ weekday: "short", day: "numeric", month: "short", year: "numeric" });
 const shortDate = onDate({ weekday: "short", day: "numeric", month: "short" });
 const dayAndMonth = onDate({ day: "numeric", month: "short" });
 const dayMonthAndYear = onDate({ day: "numeric", month: "short", year: "numeric" });
+
+const MS_PER_DAY = 86_400_000;
+const DAYS_PER_WEEK = 7;
+const daysBetween = (from: string, to: string) =>
+  Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / MS_PER_DAY);
+
+/** Where the day shown sits from today: "Today", "Tomorrow", "In 3 days", "2 days ago". */
+const fromToday = (date: string, today: string) => {
+  const days = daysBetween(today, date);
+  if (days === 0) return "Today";
+  if (days === 1) return "Tomorrow";
+  if (days === -1) return "Yesterday";
+  return days > 0 ? `In ${days} days` : `${-days} days ago`;
+};
+
+/** The same for a week, from the Mondays of both: "This week", "Next week", "In 3 weeks". */
+const weekFromToday = (monday: string, todaysMonday: string) => {
+  const weeks = daysBetween(todaysMonday, monday) / DAYS_PER_WEEK;
+  if (weeks === 0) return "This week";
+  if (weeks === 1) return "Next week";
+  if (weeks === -1) return "Last week";
+  return weeks > 0 ? `In ${weeks} weeks` : `${-weeks} weeks ago`;
+};
 
 const states = {
   AWAITING_PAYMENT: "Waiting for payment",
@@ -51,11 +75,33 @@ export default {
   pickDate: "Pick a date",
   weekStrip: "Days of this week",
   weekday: weekdayShort,
+  /** "M", for the week strip on a phone, where "Mon" doesn't fit. */
+  weekdayLetter: onDate({ weekday: "narrow" }),
   dayNumber,
-  /** "Mon 21 Dec, 3 bookings", for a day in the strip. */
-  stripDay: (date: string, bookings: number, isClosed: boolean) =>
-    `${shortDate(date)}, ${isClosed ? "closed" : bookings === 1 ? "1 booking" : `${bookings} bookings`}`,
-  keys: { previous: "←", next: "→", today: "T", day: "D", week: "W" },
+  /** "Dec, 3 bookings": read after a strip day's weekday and number, as "Mon 21 Dec, 3 bookings". */
+  stripDayRest: (date: string, bookings: number, isClosed: boolean) =>
+    `${monthShort(date)}, ${isClosed ? "closed" : bookings === 1 ? "1 booking" : `${bookings} bookings`}`,
+  keys: { previous: "←", next: "→", today: "T", day: "D", week: "W", newBooking: "N" },
+  fromToday,
+  weekFromToday,
+  newBooking: "New booking",
+  clock,
+  /** "45%" of a column's open time taken. */
+  percent: (percent: number) => `${percent}%`,
+  /** Under a column's name on another day than today. */
+  bookingCount: (count: number, isAhead: boolean) => {
+    if (count === 0) return isAhead ? "Nothing booked yet" : "No bookings";
+    return count === 1 ? "1 booking" : `${count} bookings`;
+  },
+  onNow: "On now",
+  onNowUntil: (time: string) => `On now · until ${time}`,
+  blockedUntil: (time: string) => `Blocked until ${time}`,
+  freeUntil: (time: string) => `Free until ${time}`,
+  freeRestOfDay: "Free for the rest of the day",
+  doneForToday: "Done for today",
+  balanceOwed: "Balance owed",
+  /** "18:30–19:30": the slot a press on a free time would book. */
+  slotRange: (from: string, to: string) => `${from}–${to}`,
   price: "Price",
   paid: "Paid",
   balance: "Balance",
@@ -67,6 +113,4 @@ export default {
     `${clock(startsAt, timeZone)}–${clock(endsAt, timeZone)}`,
   /** "Free: Court 1, Fri 25 Dec, 19:00", where the column is "Fri 25 Dec". */
   freeSlot: (where: string, time: string) => `Free: ${where}, ${time}`,
-  /** Shown on a free slot under the pointer. */
-  freeSlotHint: (time: string) => `+ ${time}`,
 };
