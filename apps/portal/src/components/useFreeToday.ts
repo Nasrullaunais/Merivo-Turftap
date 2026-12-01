@@ -8,8 +8,13 @@ import { useNow } from "../lib/time/useNow";
 
 const RECHECK_MS = 60_000;
 
+/** One start time left today; free when any of the resources is free then. */
+export type DaySlot = { startsAt: string; endsAt: string; free: boolean };
+
 export type FreeToday =
-  { kind: "free"; from: string; count: number } | { kind: "full" } | { kind: "over" };
+  | { kind: "free"; from: string; count: number; day: DaySlot[] }
+  | { kind: "full"; day: DaySlot[] }
+  | { kind: "over" };
 
 /** What is still free today across some of a venue's resources, from now on. */
 export function useFreeToday(resources: readonly Resource[], venue: Venue) {
@@ -30,8 +35,18 @@ export function useFreeToday(resources: readonly Resource[], venue: Venue) {
         .filter((slot) => slot.free)
         .map((slot) => slot.startsAt)
         .toSorted();
-      if (free[0]) return { kind: "free", from: free[0], count: free.length };
-      return ahead.length ? { kind: "full" } : { kind: "over" };
+      const byStart = new Map<string, DaySlot>();
+      for (const slot of ahead) {
+        const seen = byStart.get(slot.startsAt);
+        byStart.set(slot.startsAt, {
+          startsAt: slot.startsAt,
+          endsAt: seen && seen.endsAt > slot.endsAt ? seen.endsAt : slot.endsAt,
+          free: slot.free || (seen?.free ?? false),
+        });
+      }
+      const day = [...byStart.values()].toSorted((a, b) => a.startsAt.localeCompare(b.startsAt));
+      if (free[0]) return { kind: "free", from: free[0], count: free.length, day };
+      return ahead.length ? { kind: "full", day } : { kind: "over" };
     },
   });
 }

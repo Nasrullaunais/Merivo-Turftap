@@ -1,21 +1,21 @@
-import { Skeleton } from "@heroui/react";
 import { Link } from "@tanstack/react-router";
 import { membershipLastDay } from "@turftap/contract";
 import type { MembershipPlan, Venue } from "@turftap/contract/client";
 import { daysFrom, formatMoney, onVenueClock } from "@turftap/ui";
-import { ArrowRight, BadgeCheck, Sparkles, Store } from "lucide-react";
+import { ArrowUpRight, Sparkles, Store } from "lucide-react";
 
-import { arrivalDelay } from "../../components/look";
+import { cardArrival, gridFor, headingArrival } from "../../components/browseLook";
+import { Relic } from "../../components/Relic";
 import m from "../../i18n/en/memberships";
+import sports from "../../i18n/en/sports";
 import { useNow } from "../../lib/time/useNow";
 import { usePlans } from "./usePlans";
 
-const CARDS_START_MS = 240;
-const SKELETON_CARDS = 2;
+const SKELETON_PASSES = 3;
 const CENTS_PER_RUPEE = 100;
 const RECHECK_MS = 60_000;
 
-/** MEM-02: a gym's Membership Plans with their price, length and cost a day. A tap starts buying one. */
+/** MEM-02: a gym's Membership Plans as passes, with price, length and cost a day. A tap buys one. */
 export function GymPlans({ venue }: { venue: Venue }) {
   const plans = usePlans(venue.id, venue.hasGym);
   const now = useNow(RECHECK_MS);
@@ -31,22 +31,15 @@ export function GymPlans({ venue }: { venue: Venue }) {
       : undefined;
 
   return (
-    <section aria-labelledby="plans-title" className="grid gap-4">
-      <h2
-        id="plans-title"
-        className="animate-tt-rise text-xl font-semibold tracking-tight [animation-delay:200ms]"
-      >
+    <section aria-labelledby="plans-title" className="grid gap-6">
+      <h2 id="plans-title" className="tt-browse-heading tt-arrive" style={headingArrival()}>
         {m.plans.title}
       </h2>
       {plans.data ? (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className={gridFor(plans.data.length)}>
           {plans.data.map((plan, index) => (
-            <li
-              key={plan.id}
-              className="animate-tt-card-in"
-              style={arrivalDelay(index, CARDS_START_MS)}
-            >
-              <PlanCard
+            <li key={plan.id} className="tt-arrive" style={cardArrival(index)}>
+              <Pass
                 plan={plan}
                 venue={venue}
                 perDay={{
@@ -59,16 +52,13 @@ export function GymPlans({ venue }: { venue: Venue }) {
           ))}
         </ul>
       ) : (
-        <ul
-          role="status"
-          aria-label={m.plans.loading}
-          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
-        >
-          {Array.from({ length: SKELETON_CARDS }, (_, index) => (
-            <li key={index} className="tt-panel grid animate-tt-fade gap-3 rounded-3xl p-5">
-              <Skeleton className="size-11 rounded-xl" />
-              <Skeleton className="h-7 w-1/2 rounded-md" />
-              <Skeleton className="h-4 w-2/3 rounded-md" />
+        <ul role="status" aria-label={m.plans.loading} className={gridFor(SKELETON_PASSES)}>
+          {Array.from({ length: SKELETON_PASSES }, (_, index) => (
+            <li key={index} className="animate-tt-fade">
+              <div className="tt-pass tt-waiting h-[16.25rem] content-between p-5">
+                <span className="h-8 w-1/2 rounded-lg bg-white/14" />
+                <span className="h-9 w-2/3 rounded-lg bg-white/10" />
+              </div>
             </li>
           ))}
         </ul>
@@ -77,65 +67,71 @@ export function GymPlans({ venue }: { venue: Venue }) {
   );
 }
 
-type CardProps = {
+type PassProps = {
   plan: MembershipPlan;
   venue: Venue;
   perDay: MembershipPlan["price"];
   best: boolean;
 };
 
-function PlanCard({ plan, venue, perDay, best }: CardProps) {
+/** A membership drawn as a gym pass: name and length above the tear, price below it. */
+function Pass({ plan, venue, perDay, best }: PassProps) {
   const face = (
     <>
-      <div className="flex items-center gap-3">
-        <span className="tt-tile tt-hue-membership size-11 rounded-xl transition-transform duration-200 group-hover:scale-110">
-          <BadgeCheck size={22} aria-hidden />
-        </span>
-        <h3 className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">
-          {plan.name}
-        </h3>
-        {best && (
-          <span className="tt-tone-good tt-pill shrink-0">
-            <Sparkles size={13} aria-hidden />
-            {m.plans.bestValue}
-          </span>
-        )}
-      </div>
-      <div className="flex items-end gap-3">
-        <div className="grid min-w-0 flex-1 gap-0.5">
-          <p className="text-2xl font-semibold tracking-tight tabular-nums">
-            {formatMoney(plan.price)}
-          </p>
-          <p className="text-sm text-muted">
-            {m.planLength(plan.lengthCount, plan.lengthUnit)} ·{" "}
-            <span className="tabular-nums">{m.plans.perDay(formatMoney(perDay))}</span>
-          </p>
+      {best && <Relic kind="kettlebell" className="tt-card-relic z-10" />}
+      <div data-best={best} className="tt-pass tt-grain">
+        <div className="relative z-[1] grid content-between p-5">
+          <h3 className="tt-display line-clamp-2 text-3xl text-balance">{plan.name}</h3>
+          <div className="flex items-end justify-between gap-3">
+            <p className="flex items-baseline gap-2">
+              <span className="tt-pass-length">{plan.lengthCount}</span>{" "}
+              <span className="tt-display text-2xl text-white/85">
+                {sports.lengthWord(plan.lengthCount, plan.lengthUnit)}
+              </span>
+            </p>
+            {best && (
+              <span className="mb-1 inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-volt px-2.5 text-xs font-bold text-cobalt">
+                <Sparkles size={13} aria-hidden />
+                {m.plans.bestValue}
+              </span>
+            )}
+          </div>
         </div>
-        {venue.payAtVenue ? (
-          <span className="tt-tone-off tt-pill shrink-0">
-            <Store size={13} aria-hidden />
-            {m.plans.atDesk}
-          </span>
-        ) : (
-          <span
-            aria-hidden
-            className="tt-hue-membership grid size-11 shrink-0 place-items-center rounded-full bg-[color-mix(in_oklab,var(--tt-hue)_13%,var(--tt-panel))] text-[var(--tt-hue)] transition-[background-color,color,translate] duration-200 group-hover:translate-x-0.5 group-hover:bg-[var(--tt-hue)] group-hover:text-white"
-          >
-            <ArrowRight size={20} />
-          </span>
-        )}
+        <span aria-hidden className="tt-pass-tear" />
+        <div className="relative z-[1] flex items-end justify-between gap-3 p-5 pt-6">
+          <div className="grid gap-1.5">
+            <p className="tt-display text-4xl">{formatMoney(plan.price)}</p>
+            <p className="text-sm text-white/70 tabular-nums">
+              {m.plans.perDay(formatMoney(perDay))}
+            </p>
+          </div>
+          {venue.payAtVenue ? (
+            <span className="tt-glass-chip">
+              <Store size={14} aria-hidden />
+              {m.plans.atDesk}
+            </span>
+          ) : (
+            <span aria-hidden className="tt-card-arrow">
+              <ArrowUpRight size={22} />
+            </span>
+          )}
+        </div>
       </div>
     </>
   );
   if (venue.payAtVenue) {
-    return <div className="tt-panel grid h-full gap-4 rounded-3xl p-5">{face}</div>;
+    return (
+      <div data-best={best} className="tt-pass-lift">
+        {face}
+      </div>
+    );
   }
   return (
     <Link
       to="/plans/$planId"
       params={{ planId: plan.id }}
       data-best={best}
-      className="tt-card group grid h-full gap-4 rounded-3xl p-5 outline-offset-2 active:scale-[0.98] data-[best=true]:ring-2 data-[best=true]:ring-[color-mix(in_oklab,var(--tt-tone-good)_45%,transparent)]"
+      className="tt-pass-lift group"
     >
       {face}
     </Link>

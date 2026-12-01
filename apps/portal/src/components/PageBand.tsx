@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { useCoverPhoto } from "../lib/photos/useCoverPhoto";
 import { OFFER_PHOTOS, PHOTOS } from "./photos";
-import { BAND_SLOTS } from "./relicLook";
+import { BAND_SLOTS, PHONE_BAND_SLOTS } from "./relicLook";
 import { RelicField } from "./RelicField";
 import type { Offer } from "./sportLook";
 
@@ -47,7 +47,12 @@ export function PageBand({ photoOf, offers, alternate, alt = "", top, title, chi
       <RelicField
         offers={offers}
         slots={BAND_SLOTS}
-        className="inset-y-0 right-0 left-1/3 hidden sm:block"
+        className="top-16 right-0 bottom-0 left-1/3 hidden sm:block"
+      />
+      <RelicField
+        offers={offers}
+        slots={PHONE_BAND_SLOTS}
+        className="top-16 right-0 h-24 w-36 sm:hidden"
       />
       <div className="relative z-10 mx-auto grid max-w-5xl gap-4 px-4 pt-6 pb-14 sm:pt-10 sm:pb-20">
         {top && <div className="tt-arrive">{top}</div>}

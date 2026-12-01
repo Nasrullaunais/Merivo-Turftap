@@ -41,6 +41,13 @@ export const BAND_SLOTS: RelicSlot[] = [
   { x: 66, y: 82, size: 1.6, depth: 0.25, tilt: 40 },
 ];
 
+/** A band on a phone: a few small things beside the way back, above the title. */
+export const PHONE_BAND_SLOTS: RelicSlot[] = [
+  { x: 58, y: 52, size: 3.2, depth: 1, tilt: -14 },
+  { x: 18, y: 30, size: 1.8, depth: 0.4, tilt: 22 },
+  { x: 88, y: 24, size: 2.2, depth: 0.6, tilt: -8 },
+];
+
 /** Fills the slots in turn from each offer, with the stopwatch (booking a time) always among them. */
 export function relicsFor(offers: readonly Offer[], count: number): RelicKind[] {
   const lists = offers.length ? offers.map((offer) => RELICS_OF[offer]) : [["football" as const]];
