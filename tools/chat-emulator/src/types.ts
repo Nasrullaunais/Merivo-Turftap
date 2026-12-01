@@ -1,5 +1,8 @@
 export type Role = "tx" | "rx" | "sys" | "err";
 
+/** WhatsApp's ticks: a clock while sending, grey ticks once delivered, blue once answered. */
+export type Delivery = "sending" | "delivered" | "read" | "failed";
+
 export interface ChatMessage {
   id: string;
   role: Role;
@@ -11,6 +14,8 @@ export interface ChatMessage {
   footer?: string;
   /** A photo or file the customer sent; `previewUrl` shows a photo in the chat. */
   attachment?: { name: string; previewUrl?: string };
+  /** Only on the customer's own messages. */
+  status?: Delivery;
 }
 
 export interface Choice {

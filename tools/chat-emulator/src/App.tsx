@@ -2,15 +2,20 @@ import { useEffect, useRef, useState } from "react";
 
 import { choicesOf, fetchInbox, sendMedia, sendMessage, sendTap } from "./api";
 import { Composer } from "./components/Composer";
-import { ControlPanel } from "./components/ControlPanel";
+import { ContactInfo } from "./components/ContactInfo";
 import { Header } from "./components/Header";
+import { DownIcon } from "./components/Icons";
+import { ListSheet } from "./components/ListSheet";
 import { MessageBubble } from "./components/MessageBubble";
 import { TypingIndicator } from "./components/TypingIndicator";
 import { useLocalStorage } from "./lib/useLocalStorage";
 import { nowStamp, uid } from "./lib/util";
-import type { ChatMessage, Choice, Choices, Settings } from "./types";
+import type { ChatMessage, Choice, Choices, Delivery, Settings } from "./types";
 
 const POLL_INTERVAL_MS = 1500;
+const TOAST_MS = 2400;
+// How far above the bottom the reader may scroll before the jump-down button shows.
+const NEAR_BOTTOM_PX = 160;
 // The first answer after n8n starts can take half a minute.
 const REPLY_WAIT_MS = 60_000;
 
@@ -26,7 +31,7 @@ if (contactName) document.title = `${contactName} · WhatsApp`;
 const greeting = (): ChatMessage => ({
   id: uid(),
   role: "sys",
-  text: "Pick the business number and your phone in settings, then write to the Assistant as a customer would on WhatsApp.",
+  text: "Tap the name above to pick the business number and your phone, then write to the Assistant as a customer would.",
   time: nowStamp(),
 });
 
@@ -44,19 +49,41 @@ export default function App() {
   const [messages, setMessages] = useState<ChatMessage[]>(firstMessages);
   const [draft, setDraft] = useState("");
   const [waiting, setWaiting] = useState(false);
-  const [panelOpen, setPanelOpen] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [openList, setOpenList] = useState<Choices>();
+  const [toast, setToast] = useState("");
+  const [toastShown, setToastShown] = useState(false);
+  const [awayFromBottom, setAwayFromBottom] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const waitTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const live = settings.businessNumberId.trim() !== "" && settings.phone.trim() !== "";
+  const name = contactName ?? "TurfTap Assistant";
 
-  const push = (msg: Omit<ChatMessage, "id" | "time">) =>
-    setMessages((prev) => [...prev, { ...msg, id: uid(), time: nowStamp() }]);
+  const push = (msg: Omit<ChatMessage, "id" | "time">) => {
+    const id = uid();
+    setMessages((prev) => [...prev, { ...msg, id, time: nowStamp() }]);
+    return id;
+  };
 
-  useEffect(() => {
+  const mark = (id: string, status: Delivery) =>
+    setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, status } : m)));
+
+  const showToast = (text: string) => {
+    setToast(text);
+    setToastShown(true);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToastShown(false), TOAST_MS);
+  };
+  const unsupported = (what: string) => showToast(`${what} aren't part of the emulator`);
+
+  const scrollDown = () => {
     const el = scrollRef.current;
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  }, [messages, waiting]);
+  };
+
+  useEffect(scrollDown, [messages, waiting]);
 
   // Pin to the visual viewport so the on-screen keyboard shrinks the layout instead of scrolling it.
   useEffect(() => {
@@ -90,14 +117,14 @@ export default function App() {
         clearTimeout(waitTimer.current);
         setWaiting(false);
         setMessages((prev) => [
-          ...prev,
+          ...prev.map((m) => (m.status === "delivered" ? { ...m, status: "read" as const } : m)),
           ...fresh.map((m) => ({
             id: uid(),
             role: "rx" as const,
             text: m.text,
             choices: choicesOf(m.messageId, m.interactive),
             footer: m.interactive?.footer?.text,
-            time: new Date(m.sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+            time: new Date(m.sentAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
           })),
         ]);
       } catch {
@@ -119,9 +146,10 @@ export default function App() {
     shown: Pick<ChatMessage, "text" | "attachment">,
     delivery: () => Promise<{ ok: boolean; status: number }>,
   ) {
-    push({ role: "tx", ...shown });
+    const id = push({ role: "tx", ...shown, status: "sending" });
     try {
       const res = await delivery();
+      mark(id, res.ok ? "delivered" : "failed");
       if (!res.ok) {
         push({ role: "err", text: `The Assistant refused the message (HTTP ${res.status}).` });
         return;
@@ -136,6 +164,7 @@ export default function App() {
         });
       }, REPLY_WAIT_MS);
     } catch (err) {
+      mark(id, "failed");
       push({
         role: "err",
         text: `Could not reach n8n: ${err instanceof Error ? err.message : String(err)}. Is it running, with bun run assistant:setup done?`,
@@ -145,8 +174,8 @@ export default function App() {
 
   function ready() {
     if (live) return true;
-    push({ role: "err", text: "Set the business number and your phone in settings first." });
-    setPanelOpen(true);
+    push({ role: "err", text: "Set the business number and your phone in contact info first." });
+    setInfoOpen(true);
     return false;
   }
 
@@ -168,29 +197,78 @@ export default function App() {
   }
 
   // WhatsApp shows a tapped button or list row as the customer's own message.
-  const tap = (choices: Choices, choice: Choice) =>
-    void deliver({ text: choice.title }, () => sendTap(settings, choices, choice));
+  const tap = (choices: Choices, choice: Choice) => {
+    setOpenList(undefined);
+    if (ready()) void deliver({ text: choice.title }, () => sendTap(settings, choices, choice));
+  };
+
+  const clearChat = () => setMessages(firstMessages());
+  const sideOf = (m?: ChatMessage) => (m?.role === "tx" || m?.role === "rx" ? m.role : undefined);
+  const lastSide = sideOf(messages.at(-1));
 
   return (
     <div className="app">
       <Header
-        settings={settings}
-        contactName={contactName}
+        name={name}
         live={live}
-        panelOpen={panelOpen}
-        onTogglePanel={() => setPanelOpen((open) => !open)}
-        onNewChat={() => setMessages(firstMessages())}
+        typing={waiting}
+        onOpenInfo={() => setInfoOpen(true)}
+        onClearChat={clearChat}
+        onUnsupported={unsupported}
       />
-      <ControlPanel open={panelOpen} settings={settings} onChange={changeSettings} />
-      <main className="stream" ref={scrollRef}>
-        <div className="stream__inner">
-          {messages.map((m) => (
-            <MessageBubble key={m.id} msg={m} onTap={tap} />
-          ))}
-          {waiting && <TypingIndicator />}
+      <div className="chat">
+        <main
+          className="stream"
+          ref={scrollRef}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            setAwayFromBottom(el.scrollHeight - el.scrollTop - el.clientHeight > NEAR_BOTTOM_PX);
+          }}
+        >
+          <div className="stream__inner">
+            <span className="day">Today</span>
+            {messages.map((m, i) => (
+              <MessageBubble
+                key={m.id}
+                msg={m}
+                first={sideOf(messages[i - 1]) !== m.role}
+                onTap={tap}
+                onOpenList={setOpenList}
+              />
+            ))}
+            {waiting && <TypingIndicator first={lastSide !== "rx"} />}
+          </div>
+        </main>
+        <button
+          type="button"
+          className={"jump" + (awayFromBottom ? " jump--shown" : "")}
+          aria-label="Scroll to the latest message"
+          tabIndex={awayFromBottom ? 0 : -1}
+          onClick={scrollDown}
+        >
+          <DownIcon />
+        </button>
+        <div className={"toast" + (toastShown ? " toast--shown" : "")} role="status">
+          {toast}
         </div>
-      </main>
-      <Composer value={draft} onChange={setDraft} onSend={send} onAttach={attach} />
+      </div>
+      <Composer
+        value={draft}
+        onChange={setDraft}
+        onSend={send}
+        onAttach={attach}
+        onUnsupported={unsupported}
+      />
+      <ListSheet choices={openList} onPick={tap} onClose={() => setOpenList(undefined)} />
+      <ContactInfo
+        open={infoOpen}
+        name={name}
+        live={live}
+        settings={settings}
+        onChange={changeSettings}
+        onClose={() => setInfoOpen(false)}
+        onClearChat={clearChat}
+      />
     </div>
   );
 }
