@@ -96,11 +96,11 @@ export function SlotPicker({ resource, venue, date: asked, onDateChange, onBook 
         <ul
           role="status"
           aria-label={m.loading}
-          className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6"
+          className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-6"
         >
           {Array.from({ length: SKELETON_SLOTS }, (_, i) => (
             <li key={i}>
-              <Skeleton className="h-16 rounded-xl" />
+              <Skeleton className="h-[4.75rem] rounded-[1.125rem]" />
             </li>
           ))}
         </ul>
@@ -125,7 +125,7 @@ export function SlotPicker({ resource, venue, date: asked, onDateChange, onBook 
       return <DayNotice tone="off" icon={Clock} title={m.noneLeft.title} body={m.noneLeft.body} />;
     }
     return (
-      <div className="grid gap-4">
+      <div className="grid gap-5">
         <p className="text-sm text-muted">{m.pickHint}</p>
         <SlotGrid
           slots={upcoming}
@@ -138,6 +138,7 @@ export function SlotPicker({ resource, venue, date: asked, onDateChange, onBook 
               <ChosenBlock
                 choice={choice}
                 endsAt={endOf(choice, slotMs)}
+                day={m.shortDate(date)}
                 timeZone={timeZone}
                 slotMinutes={resource.slotMinutes}
                 longestMinutes={longest * resource.slotMinutes}
@@ -156,26 +157,31 @@ export function SlotPicker({ resource, venue, date: asked, onDateChange, onBook 
   };
 
   return (
-    <div className="grid grid-cols-1 gap-6 pb-28">
+    <div className="grid grid-cols-1 gap-8 pt-3 pb-28">
       <section
         aria-label={m.dayTitle}
         className="grid min-w-0 animate-tt-rise grid-cols-1 gap-3 [animation-delay:140ms]"
       >
-        <h2 className="text-lg font-semibold tracking-tight">{m.dayTitle}</h2>
+        <h2 className="tt-display text-[2.25rem] text-cobalt sm:text-5xl">{m.dayTitle}</h2>
         <DateStrip dates={dates} value={date} stateOf={stateOf} onChange={changeDate} />
       </section>
 
       <section
         aria-label={m.timeTitle}
-        className="grid min-w-0 animate-tt-rise grid-cols-1 gap-3 [animation-delay:200ms]"
+        className="grid min-w-0 animate-tt-rise grid-cols-1 gap-4 [animation-delay:200ms]"
       >
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <h2 className="text-lg font-semibold tracking-tight">
-            {m.timeTitle}{" "}
-            <span className="ml-2 text-sm font-normal text-muted">{m.fullDate(date)}</span>
+        <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
+          <h2 className="grid gap-1.5">
+            <span className="tt-display text-[2.25rem] text-cobalt sm:text-5xl">{m.timeTitle}</span>{" "}
+            <span key={date} className="animate-tt-fade text-sm font-semibold text-muted">
+              {m.fullDate(date)}
+            </span>
           </h2>
           {upcoming && upcoming.length > 0 && !closed.data?.has(date) && (
-            <span className={`${TONE_CLASS[freeCount ? "good" : "watch"]} tt-pill animate-tt-fade`}>
+            <span
+              key={`${date}-${freeCount > 0}`}
+              className={`${TONE_CLASS[freeCount ? "good" : "watch"]} tt-pill animate-tt-fade`}
+            >
               <span className="tt-dot" aria-hidden />
               {freeCount ? m.freeCount(freeCount) : m.fullyBooked}
             </span>
