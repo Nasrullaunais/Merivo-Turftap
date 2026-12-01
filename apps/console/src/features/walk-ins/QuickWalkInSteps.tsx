@@ -139,7 +139,7 @@ export function TimeStep(props: TimeProps) {
             type="button"
             aria-expanded={isLaterOpen}
             onClick={() => setLaterOpen(!isLaterOpen)}
-            className={`${PRESS} group mt-2 inline-flex h-10 items-center gap-1.5 justify-self-start rounded-lg px-2 text-sm font-medium text-accent hover:bg-accent-soft`}
+            className={`${PRESS} group mt-2 inline-flex h-10 items-center gap-1.5 justify-self-start rounded-lg px-2 text-sm font-medium text-accent hover:bg-accent-soft hover:text-accent-soft-foreground`}
           >
             {m.laterTimes}
             <ChevronDown
