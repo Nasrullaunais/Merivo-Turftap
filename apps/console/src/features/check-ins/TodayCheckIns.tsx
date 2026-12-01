@@ -27,7 +27,6 @@ type Props = {
 
 /** MEM-05: who came in today, newest on top. A mistake can be undone for a few minutes. */
 export function TodayCheckIns({ checkIns, timeZone, canUndo, onOpen }: Props) {
-  const shown = usePresence(checkIns ?? [], (checkIn) => checkIn.id);
   const count = checkIns?.length;
   const headingId = useId();
   return (
@@ -54,47 +53,54 @@ export function TodayCheckIns({ checkIns, timeZone, canUndo, onOpen }: Props) {
         <div className="p-3">
           <SkeletonRows label={m.loadingToday} rows={4} />
         </div>
-      ) : checkIns.length === 0 && shown.length === 0 ? (
-        <EmptyLine>{m.noneToday}</EmptyLine>
       ) : (
-        <Rows label={m.today}>
-          {shown.map((present, index) => {
-            const checkIn = present.item;
-            return (
-              <Row
-                key={present.key}
-                index={index}
-                landed={present.isNew}
-                leaving={present.isLeaving}
-                lead={<Avatar name={checkIn.customerName} size={36} />}
-                title={
-                  <button
-                    type="button"
-                    data-row-link
-                    className={`cursor-pointer text-start ${ROW_LINK}`}
-                    onClick={() => onOpen?.(checkIn)}
-                  >
-                    {checkIn.customerName}
-                  </button>
-                }
-                detail={<span className="truncate">{checkIn.planName}</span>}
-                end={
-                  <>
-                    <time
-                      dateTime={checkIn.checkedInAt}
-                      className="tt-tile tt-hue-membership h-8 rounded-lg px-2 text-sm font-semibold tabular-nums"
-                    >
-                      {m.clock(checkIn.checkedInAt, timeZone)}
-                    </time>
-                    {canUndo && <UndoButton checkIn={checkIn} />}
-                  </>
-                }
-              />
-            );
-          })}
-        </Rows>
+        <WhoCameIn checkIns={checkIns} timeZone={timeZone} canUndo={canUndo} onOpen={onOpen} />
       )}
     </section>
+  );
+}
+
+// Mounted once the list has loaded, so only check-ins made after that land as new.
+function WhoCameIn({ checkIns, timeZone, canUndo, onOpen }: Props & { checkIns: CheckIn[] }) {
+  const shown = usePresence(checkIns, (checkIn) => checkIn.id);
+  if (checkIns.length === 0 && shown.length === 0) return <EmptyLine>{m.noneToday}</EmptyLine>;
+  return (
+    <Rows label={m.today}>
+      {shown.map((present, index) => {
+        const checkIn = present.item;
+        return (
+          <Row
+            key={present.key}
+            index={index}
+            landed={present.isNew}
+            leaving={present.isLeaving}
+            lead={<Avatar name={checkIn.customerName} size={36} />}
+            title={
+              <button
+                type="button"
+                data-row-link
+                className={`cursor-pointer text-start ${ROW_LINK}`}
+                onClick={() => onOpen?.(checkIn)}
+              >
+                {checkIn.customerName}
+              </button>
+            }
+            detail={<span className="truncate">{checkIn.planName}</span>}
+            end={
+              <>
+                <time
+                  dateTime={checkIn.checkedInAt}
+                  className="tt-tile tt-hue-membership h-8 rounded-lg px-2 text-sm font-semibold tabular-nums"
+                >
+                  {m.clock(checkIn.checkedInAt, timeZone)}
+                </time>
+                {canUndo && <UndoButton checkIn={checkIn} />}
+              </>
+            }
+          />
+        );
+      })}
+    </Rows>
   );
 }
 

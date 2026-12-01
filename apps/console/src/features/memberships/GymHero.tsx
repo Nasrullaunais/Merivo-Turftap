@@ -17,6 +17,7 @@ import { CountUp } from "../../components/CountUp";
 import { sweepIndex, TONE_CLASS, type Tone } from "../../components/look";
 import { SkeletonLine } from "../../components/SkeletonRows";
 import m from "../../i18n/en/gym";
+import { rememberDeskVenue } from "../../lib/gym/deskVenue";
 import type { Show } from "./gymModel";
 
 /** How many faces show before "+N". */
@@ -34,6 +35,8 @@ type Props = {
   onShow: (show: Show) => void;
   pills?: ReactNode;
   canCheckIn: boolean;
+  /** The gym picked on the page; the desk opens there. */
+  deskVenueId?: number;
   onSell?: () => void;
   /** Keeps the sell action's place while the plans on sale load. */
   isSellLoading: boolean;
@@ -84,10 +87,11 @@ function InToday({
         {checkedIn.length === 0 ? (
           m.noneIn
         ) : (
-          <span>
+          <span className="shrink-0">
             <CountUp value={checkedIn.length} className="text-[var(--tt-hue)]" /> {m.inToday}
           </span>
         )}
+        <Heartbeat inline />
       </h2>
       {faces.length > 0 && (
         <ul aria-label={m.whoIsIn} className="flex items-center ps-1.5">
@@ -123,7 +127,7 @@ function NeedPills({ needs, onShow }: { needs: Needs | undefined; onShow: (show:
   if (!needs) return <SkeletonLine label={m.loading} className="mt-3 h-9 w-72" />;
   const all: Need[] = [
     {
-      show: "waiting",
+      show: "toCheck",
       tone: "busy",
       icon: ScanSearch,
       label: m.need.toCheck(needs.toCheck),
@@ -137,7 +141,7 @@ function NeedPills({ needs, onShow }: { needs: Needs | undefined; onShow: (show:
     },
   ];
   const counts: Record<string, number> = {
-    waiting: needs.toCheck,
+    toCheck: needs.toCheck,
     owing: needs.owing,
     endingSoon: needs.endingSoon,
   };
@@ -172,20 +176,27 @@ function NeedPills({ needs, onShow }: { needs: Needs | undefined; onShow: (show:
   );
 }
 
-// On a phone the two jobs are tiles side by side, each over its label; from `sm` up they lie flat.
+// Each job is a tile over its label until the tile is wide enough to lie flat, so a long
+// label never squeezes its arrow (the tile is its own container).
 const ACTION =
-  "group relative flex h-full w-full cursor-pointer flex-col items-center justify-center gap-2.5 overflow-hidden rounded-2xl border border-[var(--tt-line)] bg-[var(--tt-panel)]/85 p-3 text-center text-sm font-semibold shadow-[var(--tt-shadow-card)] outline-none backdrop-blur-sm transition-[translate,box-shadow,border-color,background-color] duration-(--tt-dur-2) ease-(--tt-ease) hover:-translate-y-0.5 hover:border-[color-mix(in_oklab,var(--tt-hue)_35%,transparent)] hover:bg-[var(--tt-panel)] hover:shadow-[var(--tt-shadow-raised)] focus-visible:ring-2 focus-visible:ring-focus active:translate-y-0 active:scale-[0.985] sm:flex-row sm:justify-start sm:gap-3.5 sm:p-3.5 sm:text-start sm:text-base";
+  "group @container relative block h-full w-full cursor-pointer overflow-hidden rounded-2xl border border-[var(--tt-line)] bg-[var(--tt-panel)]/85 text-sm font-semibold shadow-[var(--tt-shadow-card)] outline-none backdrop-blur-sm transition-[translate,box-shadow,border-color,background-color] duration-(--tt-dur-2) ease-(--tt-ease) hover:-translate-y-0.5 hover:border-[color-mix(in_oklab,var(--tt-hue)_35%,transparent)] hover:bg-[var(--tt-panel)] hover:shadow-[var(--tt-shadow-raised)] focus-visible:ring-2 focus-visible:ring-focus active:translate-y-0 active:scale-[0.985]";
+const INSIDE =
+  "flex h-full flex-col items-center justify-start gap-2.5 p-3 pt-4 text-center @min-[17rem]:flex-row @min-[17rem]:items-center @min-[17rem]:gap-3.5 @min-[17rem]:p-3.5 @min-[17rem]:text-start @min-[17rem]:text-base";
 
-type ActionsProps = Pick<Props, "canCheckIn" | "onSell" | "isSellLoading">;
+type ActionsProps = Pick<Props, "canCheckIn" | "deskVenueId" | "onSell" | "isSellLoading">;
 
-function Actions({ canCheckIn, onSell, isSellLoading }: ActionsProps) {
+function Actions({ canCheckIn, deskVenueId, onSell, isSellLoading }: ActionsProps) {
   const canSell = onSell !== undefined || isSellLoading;
   if (!canCheckIn && !canSell) return null;
   const columns = canCheckIn && canSell ? "grid-cols-2" : "grid-cols-1";
   return (
     <div className={`grid gap-3 ${columns} lg:w-[22rem] lg:grid-cols-1`}>
       {canCheckIn && (
-        <Link to="/check-ins" className={ACTION}>
+        <Link
+          to="/check-ins"
+          onClick={() => deskVenueId && rememberDeskVenue(deskVenueId)}
+          className={ACTION}
+        >
           <Inside icon={DoorOpen} label={m.checkIn} />
         </Link>
       )}
@@ -195,7 +206,7 @@ function Actions({ canCheckIn, onSell, isSellLoading }: ActionsProps) {
         </button>
       ) : (
         isSellLoading && (
-          <SkeletonLine label={m.loading} className="h-[74px] w-full rounded-2xl max-sm:h-28" />
+          <SkeletonLine label={m.loading} className="h-full min-h-[74px] w-full rounded-2xl" />
         )
       )}
     </div>
@@ -204,47 +215,57 @@ function Actions({ canCheckIn, onSell, isSellLoading }: ActionsProps) {
 
 function Inside({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
   return (
-    <>
+    <span className={INSIDE}>
       <span
         aria-hidden
-        className="tt-tile-solid size-11 transition-transform duration-(--tt-dur-2) ease-(--tt-ease-pop) group-hover:scale-110 group-hover:-rotate-6"
+        className="tt-tile-solid size-11 shrink-0 transition-transform duration-(--tt-dur-2) ease-(--tt-ease-pop) group-hover:scale-110 group-hover:-rotate-6"
       >
         <Icon size={22} />
       </span>
-      <span className="sm:flex-1">{label}</span>
+      <span className="@min-[17rem]:flex-1">{label}</span>
       <span
         aria-hidden
-        className="hidden size-8 place-items-center rounded-full bg-[var(--tt-field)] text-muted transition-[background-color,color] duration-(--tt-dur-2) group-hover:bg-[var(--tt-hue)] group-hover:text-white sm:grid"
+        className="hidden size-8 shrink-0 place-items-center rounded-full bg-[var(--tt-field)] text-muted transition-[background-color,color] duration-(--tt-dur-2) group-hover:bg-[var(--tt-hue)] group-hover:text-white @min-[17rem]:grid"
       >
         <ArrowRight
           size={16}
           className="transition-transform duration-(--tt-dur-2) group-hover:translate-x-0.5"
         />
       </span>
-    </>
+    </span>
   );
 }
 
-/** A heartbeat traced once across the card as the page opens: the Gym's own mark, as Today has its court. */
-function Heartbeat() {
+const BEAT =
+  "M0 110 H300 L314 110 L326 94 L340 110 L354 110 L368 28 L386 150 L402 78 L416 110 H470 L482 98 L494 110 H600";
+const INLINE_BEAT = "M0 40 H70 L78 40 L84 32 L90 40 L98 40 L106 6 L116 74 L124 26 L130 40 H200";
+
+/**
+ * A heartbeat traced once as the page opens: the Gym's own mark, as Today has its court. Wide,
+ * it runs between the counts and the actions; narrower, it follows the headline.
+ */
+function Heartbeat({ inline = false }: { inline?: boolean }) {
   return (
     <svg
       aria-hidden
-      viewBox="0 0 600 160"
+      viewBox={inline ? "0 0 200 80" : "0 0 600 160"}
       preserveAspectRatio="none"
-      className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-28 w-full sm:h-2/3 text-[var(--tt-hue)] opacity-25 [mask-image:linear-gradient(to_right,transparent_30%,black_50%,black_85%,transparent)]"
+      className={
+        inline
+          ? "h-10 min-w-10 flex-1 text-[var(--tt-hue)] opacity-35 lg:hidden [mask-image:linear-gradient(to_right,transparent,black_30%,black_80%,transparent)]"
+          : "pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-2/3 w-full text-[var(--tt-hue)] opacity-25 max-lg:hidden [mask-image:linear-gradient(to_right,transparent_30%,black_50%,black_85%,transparent)]"
+      }
       fill="none"
       stroke="currentColor"
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
-      vectorEffect="non-scaling-stroke"
     >
       <path
         pathLength={1}
         strokeDasharray={1}
         className="animate-tt-draw"
-        d="M0 110 H300 L314 110 L326 94 L340 110 L354 110 L368 28 L386 150 L402 78 L416 110 H470 L482 98 L494 110 H600"
+        d={inline ? INLINE_BEAT : BEAT}
       />
     </svg>
   );

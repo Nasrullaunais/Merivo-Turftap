@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type CheckInRefusal, checkInRefusal, MAX_PAGE_SIZE } from "@turftap/contract";
-import type { CheckIn } from "@turftap/contract/client";
+import type { CheckIn, Membership } from "@turftap/contract/client";
 import {
   createCheckInMutation,
   deleteCheckInMutation,
@@ -42,8 +42,14 @@ export function useTodaysCheckIns(venueId: number, today: string) {
 const CHECK_INS_LOOKED_AT = 80;
 const FACES_SHOWN = 12;
 
-/** `owes` when a Balance must be taken before they can come in. */
-export type DeskCustomer = { id: number; name: string; phone: string; owes: boolean };
+/** `membership` is the one they come in on; `owes` when its Balance must be taken first. */
+export type DeskCustomer = {
+  id: number;
+  name: string;
+  phone: string;
+  membership: Membership;
+  owes: boolean;
+};
 
 const COMES_IN: (CheckInRefusal | undefined)[] = [undefined, "BALANCE_OWED"];
 
@@ -67,17 +73,22 @@ export function useFacesAtDesk(venueId: number, today: string, inToday: CheckIn[
   });
   if (!recent.data || !members.data || !inToday) return undefined;
   const already = new Set(inToday.map((checkIn) => checkIn.customerId));
-  // A customer owes only when none of their memberships here lets them straight in.
-  const owes = new Map<number, boolean>();
-  for (const membership of members.data)
-    owes.set(
-      membership.customerId,
-      (owes.get(membership.customerId) ?? true) && membership.balance.amount > 0,
-    );
+  // The membership the desk would use: one that lets them straight in, the soonest to end.
+  const comesInOn = new Map<number, Membership>();
+  for (const membership of members.data) {
+    const held = comesInOn.get(membership.customerId);
+    const isBetter =
+      !held ||
+      (held.balance.amount > 0 && membership.balance.amount === 0) ||
+      (held.balance.amount > 0 === membership.balance.amount > 0 &&
+        membership.endsOn < held.endsOn);
+    if (isBetter) comesInOn.set(membership.customerId, membership);
+  }
   const faces = new Map<number, DeskCustomer>();
   const add = (id: number, name: string, phone: string) => {
-    if (owes.has(id) && !already.has(id) && !faces.has(id))
-      faces.set(id, { id, name, phone, owes: owes.get(id)! });
+    const membership = comesInOn.get(id);
+    if (membership && !already.has(id) && !faces.has(id))
+      faces.set(id, { id, name, phone, membership, owes: membership.balance.amount > 0 });
   };
   for (const checkIn of recent.data)
     add(checkIn.customerId, checkIn.customerName, checkIn.customerPhone);

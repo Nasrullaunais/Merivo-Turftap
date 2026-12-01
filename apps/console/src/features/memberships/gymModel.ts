@@ -5,7 +5,7 @@ import { daysFrom } from "@turftap/ui";
 export const ENDING_SOON_DAYS = 7;
 
 /** The Gym's quick filters, from the hero's counts and the chips over the list. */
-export type Show = "all" | "active" | "endingSoon" | "owing" | "waiting" | "finished";
+export type Show = "all" | "active" | "endingSoon" | "owing" | "toCheck" | "unpaid" | "finished";
 
 const STILL_GOING: Membership["status"][] = ["ACTIVE", "AWAITING_PAYMENT", "AWAITING_CHECK"];
 const FINISHED: Membership["status"][] = ["ENDED", "EXPIRED", "CANCELLED"];
@@ -45,8 +45,8 @@ export function gymModel(all: Membership[], todayAt: (venueId: number) => string
     active: (membership) => membership.status === "ACTIVE",
     endingSoon,
     owing,
-    waiting: (membership) =>
-      membership.status === "AWAITING_PAYMENT" || membership.status === "AWAITING_CHECK",
+    toCheck: (membership) => membership.status === "AWAITING_CHECK",
+    unpaid: (membership) => membership.status === "AWAITING_PAYMENT",
     finished: (membership) => FINISHED.includes(membership.status),
   };
   return {
@@ -54,7 +54,6 @@ export function gymModel(all: Membership[], todayAt: (venueId: number) => string
     endingSoon,
     owing,
     countOf: (show: Show) => all.filter(is[show]).length,
-    toCheck: all.filter((membership) => membership.status === "AWAITING_CHECK").length,
   };
 }
 

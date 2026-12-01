@@ -95,11 +95,7 @@ function GymPage() {
   const canSell = can(tenant, "memberships:create") && (sellAt?.length ?? 0) > 0;
   const shownPlans = plans
     ?.filter((plan) => isShown(plan.venueId) && venueMap.get(plan.venueId)?.hasGym)
-    .sort(
-      (a, b) =>
-        (venueMap.get(a.venueId)?.name ?? "").localeCompare(venueMap.get(b.venueId)?.name ?? "") ||
-        daysLong(a) - daysLong(b),
-    );
+    .sort((a, b) => daysLong(a) - daysLong(b));
   const activeOn = (planId: number) =>
     data && all.filter((each) => each.planId === planId && each.status === "ACTIVE").length;
   const canRenew = (membership: Membership) =>
@@ -161,7 +157,7 @@ function GymPage() {
           data && {
             endingSoon: model.countOf("endingSoon"),
             owing: model.countOf("owing"),
-            toCheck: model.toCheck,
+            toCheck: model.countOf("toCheck"),
           }
         }
         onShow={showOnly}
@@ -185,26 +181,21 @@ function GymPage() {
           )
         }
         canCheckIn={canOpen(tenant, "/check-ins")}
+        deskVenueId={picked?.id}
         onSell={canSell ? () => sell() : undefined}
         isSellLoading={can(tenant, "memberships:create") && !places}
       />
 
       {!shownPlans || !gyms ? (
-        <PlanRailSkeleton />
+        <PlanRailSkeleton isGrouped={(shownGyms?.length ?? 0) > 1} />
       ) : (
         <PlanRail
           plans={shownPlans}
-          venueNameOf={
-            gyms.length > 1 && !picked ? (venueId) => venueMap.get(venueId)?.name : undefined
-          }
+          gyms={shownGyms ?? gyms}
           activeOn={activeOn}
           onSell={canSell ? (plan) => sell({ planId: plan.id }) : undefined}
           canTurnOff={can(tenant, "membership-plans:delete")}
-          onAdd={
-            can(tenant, "membership-plans:create")
-              ? () => addPlanAt(picked?.id ?? gyms[0]!.id)
-              : undefined
-          }
+          onAdd={can(tenant, "membership-plans:create") ? addPlanAt : undefined}
         />
       )}
 

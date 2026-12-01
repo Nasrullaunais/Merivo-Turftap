@@ -30,6 +30,10 @@ export default {
   someoneElse: "Someone else",
   /** The faces under the search: members who can come in today and haven't yet. */
   notInYet: "Not in yet today",
+  loadingFaces: "Loading who can come in today",
+  /** A face card's own Check in, heard with the name. */
+  checkInWho: (name: string) => `Check in ${name}`,
+  takeCashFrom: (name: string) => `Take cash from ${name}`,
   loading: "Loading the desk",
   openVenues: "Venues",
   memberships: (name: string) => `${name}'s memberships`,

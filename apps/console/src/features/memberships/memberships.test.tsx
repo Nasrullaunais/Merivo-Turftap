@@ -348,6 +348,28 @@ describe("MEM-03 the Gym page", () => {
     );
   });
 
+  it("heroReceipts_showOnlyThoseWaitingForACheck_notThoseWaitingForPayment", async () => {
+    const unpaid = membership({
+      id: 58,
+      customerName: "Dilani Wickramasinghe",
+      status: "AWAITING_PAYMENT",
+      paid: lkr(0),
+      balance: lkr(5_000),
+    });
+    mockMembershipApi([saman, nimali, unpaid]);
+    await openGym();
+
+    fireEvent.click(within(hero()).getByRole("button", { name: "1 receipt to check" }));
+
+    await waitFor(() => expect(cardNames()).toEqual(["Nimali Silva"]));
+    expect(screen.getByRole("button", { name: /^Waiting for receipt check/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Waiting for payment/ }));
+    await waitFor(() => expect(cardNames()).toEqual(["Dilani Wickramasinghe"]));
+  });
+
   it("nothingWaiting_heroSaysAllClear", async () => {
     mockMembershipApi([membership({ id: 51, paid: lkr(5_000), balance: lkr(0) })]);
     await openGym();

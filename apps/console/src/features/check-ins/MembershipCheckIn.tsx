@@ -55,6 +55,8 @@ type Props = {
   onCheckedIn: () => void;
   /** MEM-04: sell the same plan again once this one has ended. */
   onRenew?: () => void;
+  /** Opened from a face card's Take cash: the cash form starts unfolded. */
+  isTakingCashFirst?: boolean;
 };
 
 /** MEM-05: one membership at the desk, with a big "Check in", or why it can't be used today. */
@@ -68,11 +70,12 @@ export function MembershipCheckIn({
   index,
   onCheckedIn,
   onRenew,
+  isTakingCashFirst = false,
 }: Props) {
   const refusal = checkInRefusal(membership, today);
   const checkIn = useCheckIn();
   const [justIn, setJustIn] = useState<CheckIn>();
-  const [isTakingCash, setTakingCash] = useState(false);
+  const [isTakingCash, setTakingCash] = useState(isTakingCashFirst);
   const refused = checkIn.error instanceof ApiError ? checkIn.error : undefined;
   const timeOf = (checkedIn: CheckIn) => m.clock(checkedIn.checkedInAt, venue.timeZone);
   const usedToday = !venue.repeatCheckIns && lastIn !== undefined;
@@ -245,7 +248,7 @@ function RefusalDetail({
 }
 
 /** A green tick that lands with a ripple behind it: the customer is in. */
-function InMark({ label }: { label: string }) {
+export function InMark({ label }: { label: string }) {
   return (
     <span
       role="status"

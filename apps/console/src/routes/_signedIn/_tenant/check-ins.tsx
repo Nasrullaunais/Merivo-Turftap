@@ -16,6 +16,7 @@ import { usePlansOnSale } from "../../../features/memberships/useMemberships";
 import m from "../../../i18n/en/checkIns";
 import gym from "../../../i18n/en/gym";
 import { PageLayout, TwoColumns } from "../../../layout/PageLayout";
+import { rememberDeskVenue, rememberedDeskVenue } from "../../../lib/gym/deskVenue";
 import { can } from "../../../lib/tenant/activeTenant";
 import { useVenueToday } from "../../../lib/time/useVenueToday";
 
@@ -26,17 +27,14 @@ export const Route = createFileRoute("/_signedIn/_tenant/check-ins")({
   component: CheckInsPage,
 });
 
-/** A desk usually stands at one venue, so the venue picked last time opens first. */
-const DESK_VENUE_KEY = "tt.checkInVenue";
-
 function CheckInsPage() {
   const { tenant } = Route.useRouteContext();
   const { data: deskVenues } = useDeskVenues();
-  const [venueId, setVenueId] = useState(() => Number(localStorage.getItem(DESK_VENUE_KEY)));
+  const [venueId, setVenueId] = useState(rememberedDeskVenue);
   const venue = deskVenues?.find((each) => each.id === venueId) ?? deskVenues?.[0];
   const pickVenue = (id: number) => {
     setVenueId(id);
-    localStorage.setItem(DESK_VENUE_KEY, String(id));
+    rememberDeskVenue(id);
   };
 
   return (
@@ -136,6 +134,7 @@ function Desk({ venues: all, venue, onVenue }: DeskProps) {
         side={
           <div className="animate-tt-card-in [animation-delay:90ms]">
             <TodayCheckIns
+              key={venue.id}
               checkIns={todaysCheckIns}
               timeZone={venue.timeZone}
               canUndo={can(tenant, "check-ins:delete")}

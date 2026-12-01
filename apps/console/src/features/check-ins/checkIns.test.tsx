@@ -325,6 +325,34 @@ describe("MEM-05 check-ins at the desk", () => {
     expect(await searchBox()).toHaveValue("077 000 1111");
   });
 
+  it("faces_checkInFromTheCard_inOnePress_movesThemToToday", async () => {
+    const sent = mockDeskApi({ memberships: [paidUp] });
+    renderApp("/check-ins");
+
+    const faces = within(await screen.findByRole("list", { name: "Not in yet today" }));
+    fireEvent.click(faces.getByRole("button", { name: "Check in Saman Perera" }));
+
+    expect(await faces.findByText("In at 08:30")).toBeInTheDocument();
+    await waitFor(() => expect(sent.checkIns).toEqual([{ membershipId: paidUp.id }]));
+    expect(await today().findByText("Saman Perera")).toBeInTheDocument();
+  });
+
+  it("faces_owingABalance_takeCashOpensThemWithTheCashFormReady", async () => {
+    mockDeskApi({ memberships: [membership({ id: 78, paid: lkr(0), balance: lkr(5_000) })] });
+    renderApp("/check-ins");
+
+    const faces = within(await screen.findByRole("list", { name: "Not in yet today" }));
+    expect(faces.queryByRole("button", { name: "Check in Saman Perera" })).toBeNull();
+    fireEvent.click(faces.getByRole("button", { name: "Take cash from Saman Perera" }));
+
+    const card = within(await screen.findByRole("list", { name: "Saman Perera's memberships" }));
+    expect(card.getByRole("button", { name: "Take cash" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect(card.getByLabelText(/^Amount/)).toHaveValue(5000);
+  });
+
   it("ended_renewOpensTheSaleWithTheCustomerAndPlanAnswered", async () => {
     mockDeskApi({
       memberships: [
@@ -341,6 +369,34 @@ describe("MEM-05 check-ins at the desk", () => {
     expect(answers.getByText("Gym monthly")).toBeInTheDocument();
     expect(answers.getByText("Saman Perera")).toBeInTheDocument();
     expect(await sale.findByRole("heading", { name: "Payment" })).toBeInTheDocument();
+  });
+
+  it("arrival_checkInsAlreadyMadeDoNotFlashAsNew_butANewOneDoes", async () => {
+    const nimalis = membership({
+      id: 79,
+      customerId: nimali.id,
+      customerName: nimali.name,
+      customerPhone: nimali.phone,
+    });
+    mockDeskApi({
+      memberships: [paidUp, nimalis],
+      checkIns: [
+        checkInOf({
+          id: 85,
+          membershipId: nimalis.id,
+          customerId: nimali.id,
+          customerName: nimali.name,
+        }),
+      ],
+    });
+    renderApp("/check-ins");
+
+    const earlier = (await screen.findByText("Nimali Silva")).closest("li")!;
+    expect(earlier.querySelector(".tt-landed")).toBeNull();
+    const faces = within(await screen.findByRole("list", { name: "Not in yet today" }));
+    fireEvent.click(faces.getByRole("button", { name: "Check in Saman Perera" }));
+    const made = (await today().findByText("Saman Perera")).closest("li")!;
+    expect(made.querySelector(".tt-landed")).not.toBeNull();
   });
 
   it("undo_removesARecentCheckInFromToday", async () => {

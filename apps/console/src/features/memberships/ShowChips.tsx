@@ -7,7 +7,8 @@ const CHIPS: { show: Show; tone?: Tone }[] = [
   { show: "active", tone: "good" },
   { show: "endingSoon", tone: "watch" },
   { show: "owing", tone: "watch" },
-  { show: "waiting", tone: "busy" },
+  { show: "toCheck", tone: "busy" },
+  { show: "unpaid", tone: "watch" },
   { show: "finished", tone: "off" },
 ];
 

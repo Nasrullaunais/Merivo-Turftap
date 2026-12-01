@@ -9,12 +9,10 @@ import {
   MapPin,
   SearchX,
   UserRoundSearch,
-  UsersRound,
 } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import { Avatar } from "../../components/Avatar";
-import { Collapse } from "../../components/Collapse";
 import { sweepIndex } from "../../components/look";
 import { TrackPills } from "../../components/Pills";
 import { SkeletonRows } from "../../components/SkeletonRows";
@@ -23,9 +21,11 @@ import { TopicTile } from "../../components/TopicTile";
 import m from "../../i18n/en/checkIns";
 import { useCustomerSearch } from "../../lib/customers/useCustomerSearch";
 import { MembershipCheckIn } from "./MembershipCheckIn";
-import { type DeskCustomer, useCustomerMemberships, useFacesAtDesk } from "./useCheckIns";
+import { NotInYet, NotInYetSkeleton } from "./NotInYet";
+import { useCustomerMemberships, useFacesAtDesk } from "./useCheckIns";
 
-export type Picked = Pick<Customer, "id" | "name" | "phone">;
+/** `cashFor`: a membership whose cash form opens ready, from a face card's Take cash. */
+export type Picked = Pick<Customer, "id" | "name" | "phone"> & { cashFor?: number };
 
 type Props = {
   venues: Venue[];
@@ -48,7 +48,7 @@ type Props = {
 export function CheckInDesk(props: Props) {
   const { venues, venue, onVenue, typed, onType, picked, onPick, onOpen } = props;
   const search = useRef<HTMLInputElement>(null);
-  const recent = useFacesAtDesk(venue.id, props.today, props.todaysCheckIns);
+  const faces = useFacesAtDesk(venue.id, props.today, props.todaysCheckIns);
   const isLooking = picked === undefined && typed.trim() !== "";
 
   const startOver = () => {
@@ -58,10 +58,10 @@ export function CheckInDesk(props: Props) {
   };
 
   return (
-    <div className="grid gap-4">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
       <section
         aria-label={m.title}
-        className="relative isolate grid animate-tt-card-in gap-4 overflow-hidden tt-surface tt-glow tt-hue-membership p-4 sm:p-6"
+        className="relative isolate grid animate-tt-card-in grid-cols-[minmax(0,1fr)] gap-4 overflow-hidden tt-surface tt-glow tt-hue-membership p-4 sm:p-6"
       >
         {venues.length > 1 && (
           <TrackPills
@@ -98,11 +98,9 @@ export function CheckInDesk(props: Props) {
             </SearchField.Group>
           </SearchField>
         </div>
-        <Collapse isOpen={!picked && !isLooking && (recent?.length ?? 0) > 0}>
-          <RecentFaces customers={recent ?? []} onOpen={onOpen} />
-        </Collapse>
       </section>
-      <SmoothHeight>
+      {/* Padded out and pulled back, so a lifted card's shadow isn't cut by the clip. */}
+      <SmoothHeight className="-mx-4 -mb-12 box-content px-4 pb-12">
         {picked ? (
           <CustomerAtDesk
             key={`${picked.id}-${venue.id}`}
@@ -117,52 +115,27 @@ export function CheckInDesk(props: Props) {
             onPick={onPick}
             onSell={props.onSell && (() => props.onSell?.())}
           />
-        ) : null}
+        ) : !faces ? (
+          <NotInYetSkeleton />
+        ) : (
+          <NotInYet
+            key={venue.id}
+            faces={faces}
+            today={props.today}
+            timeZone={venue.timeZone}
+            canCheckIn={props.can.checkIn}
+            canTakeCash={props.can.takeCash}
+            onOpen={(face, cash) =>
+              onOpen({
+                id: face.id,
+                name: face.name,
+                phone: face.phone,
+                cashFor: cash ? face.membership.id : undefined,
+              })
+            }
+          />
+        )}
       </SmoothHeight>
-    </div>
-  );
-}
-
-const FACE =
-  "group inline-flex h-11 max-w-56 shrink-0 cursor-pointer items-center gap-2 rounded-full border border-[var(--tt-line)] bg-[var(--tt-panel)] ps-1.5 pe-3.5 text-sm font-medium outline-none select-none transition-[translate,box-shadow,border-color] duration-(--tt-dur-2) ease-(--tt-ease) hover:-translate-y-0.5 hover:border-[color-mix(in_oklab,var(--tt-hue-membership)_40%,transparent)] hover:shadow-[var(--tt-shadow-card)] focus-visible:ring-2 focus-visible:ring-focus active:translate-y-0 active:scale-[0.97]";
-
-/** One press opens someone who can come in today; a regular never needs typing. */
-function RecentFaces({
-  customers,
-  onOpen,
-}: {
-  customers: DeskCustomer[];
-  onOpen: (customer: Picked) => void;
-}) {
-  return (
-    <div className="grid gap-2">
-      <p className="inline-flex items-center gap-1.5 text-xs font-medium text-muted">
-        <UsersRound aria-hidden size={13} />
-        {m.notInYet}
-      </p>
-      <ul aria-label={m.notInYet} className="flex flex-wrap gap-2 tt-sweep">
-        {customers.map((customer, index) => (
-          <li key={customer.id} style={sweepIndex(index)} className="max-w-full">
-            <button type="button" onClick={() => onOpen(customer)} className={FACE}>
-              <span className="relative shrink-0">
-                <Avatar
-                  name={customer.name}
-                  size={32}
-                  className="transition-transform duration-(--tt-dur-2) ease-(--tt-ease-pop) group-hover:scale-110"
-                />
-                {customer.owes && (
-                  <span
-                    aria-hidden
-                    className="absolute -end-0.5 -top-0.5 tt-dot tt-tone-watch shadow-[0_0_0_2px_var(--tt-panel)]"
-                  />
-                )}
-              </span>
-              <span className="truncate">{customer.name}</span>
-              {customer.owes && <span className="sr-only">{m.refusals.BALANCE_OWED}</span>}
-            </button>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }
@@ -322,6 +295,7 @@ function CustomerAtDesk({
                 canTakeCash={can.takeCash}
                 index={index}
                 onCheckedIn={onCheckedIn}
+                isTakingCashFirst={picked.cashFor === membership.id}
                 onRenew={onSell && (() => onSell(picked, membership.planId))}
               />
             </li>

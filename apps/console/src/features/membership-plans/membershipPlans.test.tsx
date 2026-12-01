@@ -103,7 +103,7 @@ function mockGymApi(role: StaffRole, routes: Record<string, unknown>) {
   });
 }
 
-const plansRow = () => within(screen.getByRole("list", { name: "Plans" }));
+const plansRow = () => within(screen.getByRole("region", { name: /^Plans/ }));
 const planNames = () =>
   plansRow()
     .getAllByRole("article")
@@ -130,21 +130,36 @@ describe("MEM-01 Membership Plans on the Gym page", () => {
     expect(await card.findByText("1 active")).toBeInTheDocument();
   });
 
-  it("twoGyms_eachPlanSaysItsGym_andPickingAGymShowsOnlyItsPlans", async () => {
+  it("twoGyms_eachGymsPlansSitUnderItsName_andPickingAGymShowsOnlyItsPlans", async () => {
     mockGymApi("MANAGER", {
       "GET /v1/venues": page([arena, gym]),
       "GET /v1/membership-plans": page([monthly, tenDays]),
     });
     renderApp("/gym");
 
-    const pass = within(await screen.findByRole("article", { name: "10-day pass" }));
-    expect(pass.getByText("Kandy Fitness")).toBeInTheDocument();
+    const kandy = within(await screen.findByRole("list", { name: "Kandy Fitness" }));
+    expect(kandy.getByRole("article", { name: "10-day pass" })).toBeInTheDocument();
+    expect(kandy.queryByRole("article", { name: "Gym monthly" })).toBeNull();
     fireEvent.click(
       within(screen.getByRole("radiogroup", { name: "Venue" })).getByText("Kandy Fitness"),
     );
 
     await waitFor(() => expect(planNames()).toEqual(["10-day pass"]));
-    expect(within(plansRow().getByRole("article")).queryByText("Kandy Fitness")).toBeNull();
+    expect(screen.queryByRole("list", { name: "City Arena" })).toBeNull();
+  });
+
+  it("twoGyms_addingUnderAGymStartsAtThatGym", async () => {
+    mockGymApi("OWNER", {
+      "GET /v1/venues": page([arena, gym]),
+      "GET /v1/membership-plans": page([monthly, tenDays]),
+    });
+    renderApp("/gym");
+
+    const kandy = within(await screen.findByRole("list", { name: "Kandy Fitness" }));
+    fireEvent.click(kandy.getByRole("button", { name: "Add a plan" }));
+
+    const dialog = within(await screen.findByRole("dialog", { name: "Add a plan" }));
+    expect(dialog.getByRole("radio", { name: "Kandy Fitness" })).toBeChecked();
   });
 
   it("venuesWithoutAGym_areLeftOut", async () => {

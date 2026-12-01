@@ -47,7 +47,8 @@ export default {
     active: "Active",
     endingSoon: "Ending soon",
     owing: "Balance owed",
-    waiting: "Waiting for payment",
+    toCheck: "Waiting for receipt check",
+    unpaid: "Waiting for payment",
     finished: "Ended or cancelled",
   },
 
