@@ -18,6 +18,16 @@ const onDate = (options: Intl.DateTimeFormatOptions) => (date: string) =>
   );
 const weekday = onDate({ weekday: "short" });
 
+const MORNING_FROM = 4 * MINUTES_PER_HOUR;
+const AFTERNOON_FROM = 12 * MINUTES_PER_HOUR;
+const EVENING_FROM = 17 * MINUTES_PER_HOUR;
+const partOfDay = (minute: number) =>
+  minute >= MORNING_FROM && minute < AFTERNOON_FROM
+    ? "morning"
+    : minute >= AFTERNOON_FROM && minute < EVENING_FROM
+      ? "afternoon"
+      : "evening";
+
 /** "4 min", "2 h", "3 days". */
 const span = (minutes: number) => {
   if (minutes < MINUTES_PER_HOUR) return `${minutes} min`;
@@ -32,6 +42,13 @@ const minutesSince = (since: string, now: Date) =>
 export default {
   title: "Today",
   venueLabel: "Venue",
+  /** "Good evening, Saman"; "Hello, Saman" until the venue's clock is known. */
+  greeting: (minute: number | undefined, name: string) =>
+    minute === undefined ? `Hello, ${name}` : `Good ${partOfDay(minute)}, ${name}`,
+  longDate: onDate({ weekday: "long", day: "numeric", month: "long" }),
+  venueTime: "Venue time",
+  thingsNeedYou: (count: number) =>
+    count === 1 ? "1 thing needs you" : `${count} things need you`,
   allVenues: "All venues",
 
   needsYou: "Needs you",
@@ -67,6 +84,12 @@ export default {
   /** A booking on the next open day: "Tue 07:00". */
   onDay: (date: string, time: string) => `${weekday(date)} ${time}`,
   nothingNext: "Nothing else today",
+  dayBooked: (count: number) =>
+    count === 0
+      ? "Nothing booked that day"
+      : count === 1
+        ? "1 booking that day"
+        : `${count} bookings that day`,
   nothingBooked: "Nothing booked",
   balance: (amount: string) => `Balance ${amount}`,
 

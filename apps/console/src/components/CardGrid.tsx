@@ -61,7 +61,7 @@ export function AddCard({ label, onPress }: { label: string; onPress: () => void
       <button
         type="button"
         onClick={onPress}
-        className="group flex min-h-36 w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[var(--tt-line-strong)] font-medium text-accent outline-none transition-[background-color,border-color,translate] duration-(--tt-dur-2) ease-(--tt-ease) hover:-translate-y-0.5 hover:border-accent hover:bg-accent-soft focus-visible:ring-2 focus-visible:ring-focus active:scale-[0.985]"
+        className="group flex min-h-36 w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[var(--tt-line-strong)] font-medium text-accent outline-none transition-[background-color,border-color,color,translate] duration-(--tt-dur-2) ease-(--tt-ease) hover:-translate-y-0.5 hover:border-accent hover:bg-accent-soft hover:text-accent-soft-foreground focus-visible:ring-2 focus-visible:ring-focus active:scale-[0.985]"
       >
         <span
           aria-hidden

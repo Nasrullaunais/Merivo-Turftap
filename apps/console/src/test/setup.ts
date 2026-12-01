@@ -1,5 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 
+import { toast } from "@heroui/react";
 import { cleanup, configure } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 
@@ -28,6 +29,8 @@ globalThis.Request = class extends NodeRequest {
 };
 
 afterEach(() => {
+  // The toast queue outlives a test's page, so one test's toasts would show in the next.
+  toast.clear();
   cleanup();
   sessionStorage.clear();
   localStorage.clear();

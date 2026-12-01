@@ -1,14 +1,21 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
 import type { Booking, Membership, Payment, Resource } from "@turftap/contract/client";
 import { formatMoney } from "@turftap/ui";
-import { BadgeCheck, CalendarDays, Check, type LucideIcon, ReceiptText } from "lucide-react";
+import {
+  BadgeCheck,
+  CalendarDays,
+  Check,
+  ChevronRight,
+  type LucideIcon,
+  ReceiptText,
+} from "lucide-react";
 import { type ReactNode, useId } from "react";
 
+import { Avatar } from "../../components/Avatar";
 import { HUE_CLASS, type Hue, TONE_CLASS } from "../../components/look";
 import { Row, ROW_LINK, Rows } from "../../components/Rows";
 import { SkeletonLine, SkeletonRows } from "../../components/SkeletonRows";
 import { SmoothHeight } from "../../components/SmoothHeight";
-import { TopicTile } from "../../components/TopicTile";
 import { usePresence } from "../../components/usePresence";
 import m from "../../i18n/en/today";
 import { useReceiptFor } from "./useToday";
@@ -82,19 +89,22 @@ function Groups({ groups }: { groups: Group[] }) {
       >
         {shown.map(({ item: group, isLeaving }) => {
           const look = GROUP_LOOK[group.key];
+          const Icon = look.icon;
           return (
             <section
               key={group.key}
               aria-label={look.title}
               inert={isLeaving}
-              className={`overflow-hidden tt-panel ${isLeaving ? "tt-leaving" : "animate-tt-rise"}`}
+              className={`overflow-hidden tt-surface ${HUE_CLASS[look.hue]} ${isLeaving ? "tt-leaving" : "animate-tt-rise"}`}
             >
-              <header className="flex min-h-12 items-center gap-2.5 border-b border-[var(--tt-line)] px-4 py-2">
-                <TopicTile hue={look.hue} icon={look.icon} size={28} />
+              <header className="flex min-h-15 items-center gap-3 border-b border-[var(--tt-line)] px-4 py-3 tt-glow">
+                <span aria-hidden className="tt-tile-solid size-9 rounded-xl">
+                  <Icon size={18} />
+                </span>
                 <h3 className="min-w-0 flex-1 leading-snug font-semibold">{look.title}</h3>
                 <span
                   key={group.count}
-                  className={`grid h-6 min-w-6 animate-tt-pop place-items-center rounded-full bg-[var(--tt-hue)] px-1.5 text-xs font-semibold text-white tabular-nums ${HUE_CLASS[look.hue]}`}
+                  className="grid h-7 min-w-7 animate-tt-pop place-items-center rounded-full bg-[var(--tt-hue)] px-2 text-sm font-semibold text-white tabular-nums shadow-[0_4px_10px_-4px_var(--tt-hue)]"
                 >
                   {group.count}
                 </span>
@@ -103,9 +113,14 @@ function Groups({ groups }: { groups: Group[] }) {
               {group.count > ROWS_SHOWN && (
                 <Link
                   to={look.more}
-                  className="flex min-h-11 items-center border-t border-[var(--tt-line)] px-4 text-sm font-medium text-accent outline-none tt-t1 hover:bg-[var(--tt-hover)] focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset"
+                  className="group/more flex min-h-11 items-center gap-1 border-t border-[var(--tt-line)] px-4 text-sm font-semibold text-[color-mix(in_oklab,var(--tt-hue)_80%,black)] outline-none tt-t1 hover:bg-[color-mix(in_oklab,var(--tt-hue)_7%,transparent)] focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset"
                 >
                   {m.more(group.count - ROWS_SHOWN)}
+                  <ChevronRight
+                    aria-hidden
+                    size={16}
+                    className="transition-transform duration-(--tt-dur-2) group-hover/more:translate-x-0.5"
+                  />
                 </Link>
               )}
             </section>
@@ -120,10 +135,13 @@ function Groups({ groups }: { groups: Group[] }) {
 function AllClear() {
   return (
     <p
-      className={`flex animate-tt-rise items-center gap-3 tt-panel px-4 py-3 font-medium ${TONE_CLASS.good}`}
+      className={`flex animate-tt-rise items-center gap-3 tt-surface px-5 py-4 text-lg font-semibold tt-glow [--tt-hue:var(--tt-tone)] ${TONE_CLASS.good}`}
     >
-      <span className="grid size-7 animate-tt-pop place-items-center rounded-full bg-[var(--tt-tone)] text-white">
-        <Check aria-hidden size={16} strokeWidth={3} />
+      <span className="relative grid size-9 place-items-center">
+        <span aria-hidden className="absolute inset-0 rounded-full bg-[var(--tt-tone)] tt-ripple" />
+        <span className="relative grid size-9 animate-tt-pop place-items-center rounded-full bg-[var(--tt-tone)] text-white">
+          <Check aria-hidden size={20} strokeWidth={3} />
+        </span>
       </span>
       <span className="tt-tone-text">{m.allClear}</span>
     </p>
@@ -131,11 +149,26 @@ function AllClear() {
 }
 
 const ROW_BUTTON = `${ROW_LINK} block w-full cursor-pointer truncate text-start`;
-const owed = (amount: Booking["balance"]) => (
-  <span className={`font-semibold tabular-nums tt-tone-text ${TONE_CLASS.watch}`}>
-    {formatMoney(amount)}
-  </span>
+
+/** The amount, then an arrow that slides in while the row is under the pointer. */
+const amountEnd = (amount: ReactNode) => (
+  <>
+    {amount}
+    <ChevronRight
+      aria-hidden
+      size={18}
+      className="-me-1 text-muted opacity-40 transition-[opacity,translate] duration-(--tt-dur-2) in-[li:has([data-row-link]:hover)]:translate-x-0.5 in-[li:has([data-row-link]:hover)]:opacity-100"
+    />
+  </>
 );
+const owed = (amount: Booking["balance"]) =>
+  amountEnd(
+    <span className={`font-semibold tabular-nums tt-tone-text ${TONE_CLASS.watch}`}>
+      {formatMoney(amount)}
+    </span>,
+  );
+const face = (name: string | undefined) =>
+  name ? <Avatar name={name} size={38} /> : <span className="size-[38px] shrink-0" />;
 
 function ReceiptRows({ receipts, ...props }: Props) {
   const shown = usePresence((receipts ?? []).slice(0, ROWS_SHOWN), (payment) => payment.id);
@@ -179,6 +212,7 @@ function ReceiptRow({
       index={index}
       landed={landed}
       leaving={leaving}
+      lead={face(customer)}
       title={
         <Link
           to="/receipt-checks"
@@ -200,7 +234,9 @@ function ReceiptRow({
           <span>{m.waited(payment.createdAt, now)}</span>
         </>
       }
-      end={<span className="font-semibold tabular-nums">{formatMoney(payment.amount)}</span>}
+      end={amountEnd(
+        <span className="font-semibold tabular-nums">{formatMoney(payment.amount)}</span>,
+      )}
     />
   );
 }
@@ -217,6 +253,7 @@ function BalanceRows({ balances, resources, timeZoneOf, onBalance }: Props) {
             index={index}
             landed={isNew}
             leaving={isLeaving}
+            lead={face(booking.customerName)}
             title={
               <button
                 type="button"
@@ -251,6 +288,7 @@ function MembershipRows({ memberships, onMembership }: Props) {
           index={index}
           landed={isNew}
           leaving={isLeaving}
+          lead={face(membership.customerName)}
           title={
             <button
               type="button"

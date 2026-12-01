@@ -53,6 +53,8 @@ function venuePageAs(role: StaffRole, start: Partial<typeof gym> = {}) {
     "GET /v1/venues/3": () => ok(current),
     "GET /v1/resources": page([]),
     "GET /v1/closed-dates": page([]),
+    "GET /v1/photos": page([]),
+    "GET /v1/payments": page([]),
     "PATCH /v1/venues/3": async (request: Request) => {
       const body = await request.json();
       patches.push(body);

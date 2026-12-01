@@ -45,3 +45,89 @@
     }
   }
 }
+
+/* Today's lively look (console-design.md §9 "Today"): soft big cards, hue glows, solid tiles. */
+@utility tt-surface {
+  background: var(--tt-panel);
+  border: 1px solid var(--tt-line);
+  border-radius: 20px;
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.04),
+    0 10px 30px -14px rgb(0 0 0 / 0.12);
+}
+
+/* A soft wash of the hue from one corner; set --tt-hue with a hue class. */
+@utility tt-glow {
+  background-image:
+    radial-gradient(
+      120% 90% at 100% 0%,
+      color-mix(in oklab, var(--tt-hue) 16%, transparent),
+      transparent 55%
+    ),
+    radial-gradient(
+      90% 70% at 0% 100%,
+      color-mix(in oklab, var(--tt-hue) 7%, transparent),
+      transparent 60%
+    );
+}
+
+/* A solid tile in the hue with a lighter top, for things you press. */
+@utility tt-tile-solid {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: white;
+  border-radius: 14px;
+  background: linear-gradient(
+    160deg,
+    color-mix(in oklab, var(--tt-hue) 78%, white),
+    var(--tt-hue) 55%,
+    color-mix(in oklab, var(--tt-hue) 85%, black)
+  );
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    0 6px 14px -6px color-mix(in oklab, var(--tt-hue) 70%, transparent);
+}
+
+@theme {
+  --animate-tt-draw: tt-draw 1400ms var(--tt-ease) both;
+  --animate-tt-breathe: tt-breathe 2400ms ease-in-out infinite;
+
+  /* Lines that draw themselves once; the path needs pathLength="1". */
+  @keyframes tt-draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  /* A soft ring that grows and fades around a live dot: "this is happening now". */
+  @keyframes tt-breathe {
+    0% {
+      opacity: 0.6;
+      transform: scale(1);
+    }
+    70%,
+    100% {
+      opacity: 0;
+      transform: scale(2.6);
+    }
+  }
+}
+
+/* A person's initials on their own colour; --tt-person is a hue angle (Avatar). */
+@utility tt-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  font-weight: 600;
+  color: oklch(0.42 0.12 var(--tt-person));
+  background: linear-gradient(
+    150deg,
+    oklch(0.95 0.05 var(--tt-person)),
+    oklch(0.87 0.08 var(--tt-person))
+  );
+  box-shadow: 0 0 0 2px var(--tt-panel);
+}

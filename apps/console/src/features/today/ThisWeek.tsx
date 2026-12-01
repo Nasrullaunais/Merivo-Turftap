@@ -16,7 +16,6 @@ import { CHANNEL_LOOK } from "../../components/channelLook";
 import { CountUp } from "../../components/CountUp";
 import { HUE_CLASS, type Hue, TONE_CLASS, type Tone } from "../../components/look";
 import { SkeletonCards } from "../../components/SkeletonRows";
-import { TopicTile } from "../../components/TopicTile";
 import m from "../../i18n/en/today";
 import type { Change, ChannelCount, DayBar, Week, WeekNumber } from "./todayModel";
 
@@ -96,18 +95,20 @@ function WeekTile({ tile, index }: { tile: Tile; index: number }) {
     <article
       aria-label={tile.label}
       style={{ animationDelay: `${index * BAR_STAGGER_MS}ms` }}
-      className="grid animate-tt-card-in gap-3 tt-panel p-4"
+      className={`grid animate-tt-card-in gap-3 tt-surface p-4 tt-glow ${HUE_CLASS[tile.hue]}`}
     >
       <div className="flex items-center gap-2.5">
-        <TopicTile hue={tile.hue} icon={tile.icon} size={28} />
-        <h3 className="text-sm font-medium">{tile.label}</h3>
+        <span aria-hidden className="tt-tile-solid size-8 rounded-[10px]">
+          <tile.icon size={16} />
+        </span>
+        <h3 className="text-sm font-semibold">{tile.label}</h3>
       </div>
       <div className="flex items-end justify-between gap-4">
         <div className="grid min-w-0 gap-1">
           <CountUp
             value={number.value}
             format={tile.format}
-            className="truncate text-2xl font-semibold tracking-tight"
+            className="truncate text-3xl font-semibold tracking-tight"
           />
           <ChangeLine change={number.change} />
         </div>
@@ -155,12 +156,12 @@ function DayBars({ days, hue, isShare, delay }: BarsProps) {
         const shade = day.isToday ? 100 : day.isAhead ? 30 : 55;
         return (
           <div key={day.date} className="grid justify-items-center gap-1">
-            <span className="flex h-10 w-2.5 items-end overflow-hidden rounded-[3px] bg-[var(--tt-field)]">
+            <span className="flex h-12 w-3 items-end overflow-hidden rounded-full bg-[color-mix(in_oklab,var(--tt-hue)_9%,var(--tt-panel))]">
               <span
-                className="block w-full origin-bottom animate-tt-bar-up rounded-[3px]"
+                className="block w-full origin-bottom animate-tt-bar-up rounded-full"
                 style={{
                   height: `${height}%`,
-                  background: `color-mix(in oklab, var(--tt-hue) ${shade}%, var(--tt-panel))`,
+                  background: `linear-gradient(to top, color-mix(in oklab, var(--tt-hue) ${shade}%, var(--tt-panel)), color-mix(in oklab, var(--tt-hue) ${shade * 0.7}%, var(--tt-panel)))`,
                   animationDelay: `${BAR_DELAY_MS + (delay * days.length + index) * 20}ms`,
                 }}
               />
@@ -183,11 +184,13 @@ function ChannelsTile({ channels, index }: { channels: ChannelCount[]; index: nu
     <article
       aria-label={m.whereFrom}
       style={{ animationDelay: `${index * BAR_STAGGER_MS}ms` }}
-      className="grid animate-tt-card-in gap-3 tt-panel p-4"
+      className={`grid animate-tt-card-in gap-3 tt-surface p-4 tt-glow ${HUE_CLASS.booking}`}
     >
       <div className="flex items-center gap-2.5">
-        <TopicTile hue="booking" icon={Waypoints} size={28} />
-        <h3 className="text-sm font-medium">{m.whereFrom}</h3>
+        <span aria-hidden className="tt-tile-solid size-8 rounded-[10px]">
+          <Waypoints size={16} />
+        </span>
+        <h3 className="text-sm font-semibold">{m.whereFrom}</h3>
       </div>
       <ul className={`grid gap-2.5 text-sm ${HUE_CLASS.booking}`}>
         {channels.map(({ channel, count, percent }, row) => (
@@ -203,10 +206,10 @@ function ChannelsTile({ channels, index }: { channels: ChannelCount[]; index: nu
               aria-valuemax={PERCENT}
               aria-valuenow={percent}
               aria-valuetext={m.share(percent)}
-              className="col-span-2 mt-1 h-1.5 overflow-hidden rounded-full bg-[var(--tt-field)]"
+              className="col-span-2 mt-1 h-2 overflow-hidden rounded-full bg-[color-mix(in_oklab,var(--tt-hue)_10%,var(--tt-panel))]"
             >
               <span
-                className="block h-full origin-left animate-tt-grow rounded-full bg-[var(--tt-hue)]"
+                className="block h-full origin-left animate-tt-grow rounded-full bg-gradient-to-r from-[color-mix(in_oklab,var(--tt-hue)_55%,white)] to-[var(--tt-hue)]"
                 style={{
                   width: `${percent}%`,
                   animationDelay: `${BAR_DELAY_MS + (index + row) * BAR_STAGGER_MS}ms`,

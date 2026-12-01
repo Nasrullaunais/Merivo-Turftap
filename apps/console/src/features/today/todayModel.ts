@@ -148,6 +148,53 @@ export function resourceNow(
   return { resource, now: { kind: "free", until: ends[0] }, next };
 }
 
+/** A stretch of the shown day on a resource's timeline, as shares of its opening hours (0 to 1). */
+export type DayPart =
+  | { kind: "booking"; booking: Booking; from: number; to: number }
+  | { kind: "blocked"; key: number; from: number; to: number };
+
+/** TOD-03: where the shown day's bookings and Blocked Times fall between opening and closing. */
+export function dayParts(
+  resource: Resource,
+  day: VenueDay,
+  bookings: Booking[],
+  blocks: BlockedTime[],
+): DayPart[] {
+  const { shown } = day;
+  if (!shown) return [];
+  const opens = shown.opensAt.getTime();
+  const length = shown.closesAt.getTime() - opens;
+  const share = (instant: string) => Math.min(1, Math.max(0, (at(instant) - opens) / length));
+  const within = (item: { startsAt: string; endsAt: string }) =>
+    share(item.endsAt) > 0 && share(item.startsAt) < 1;
+  return [
+    ...bookings
+      .filter((booking) => booking.resourceId === resource.id && holds(booking) && within(booking))
+      .map((booking) => ({
+        kind: "booking" as const,
+        booking,
+        from: share(booking.startsAt),
+        to: share(booking.endsAt),
+      })),
+    ...blocks
+      .filter((block) => block.resourceId === resource.id && within(block))
+      .map((block) => ({
+        kind: "blocked" as const,
+        key: block.id,
+        from: share(block.startsAt),
+        to: share(block.endsAt),
+      })),
+  ];
+}
+
+/** How far through the shown day's opening hours `now` is, or nothing when that day isn't today. */
+export function dayProgress(day: VenueDay, now: Date) {
+  const { shown } = day;
+  if (!shown || shown.date !== day.today) return undefined;
+  const opens = shown.opensAt.getTime();
+  return Math.min(1, Math.max(0, (now.getTime() - opens) / (shown.closesAt.getTime() - opens)));
+}
+
 export const minutesBetween = (from: Date | string, to: Date | string) =>
   Math.max(0, Math.round((new Date(to).getTime() - new Date(from).getTime()) / MINUTE_MS));
 
