@@ -21,7 +21,6 @@ export const Route = createFileRoute("/resources/$resourceId")({
     const date = LocalDate.safeParse(search.date);
     return date.success ? { date: date.data } : {};
   },
-  staticData: { fullBleed: true },
   component: ResourcePage,
 });
 

@@ -19,7 +19,6 @@ export const Route = createFileRoute("/bookings/$bookingId")({
   beforeLoad: ({ location }) => {
     if (!isSignedIn()) throw redirect({ to: "/sign-in", search: { back: location.href } });
   },
-  staticData: { fullBleed: true },
   component: BookingPage,
 });
 

@@ -17,7 +17,6 @@ export const Route = createFileRoute("/venues/$venueId_/sports/$sport")({
     parse: ({ venueId, sport }) => ({ venueId: Id.parse(Number(venueId)), sport }),
     stringify: ({ venueId, sport }) => ({ venueId: String(venueId), sport }),
   },
-  staticData: { fullBleed: true },
   component: SportPage,
 });
 

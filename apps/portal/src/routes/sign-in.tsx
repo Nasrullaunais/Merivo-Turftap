@@ -16,7 +16,6 @@ export const Route = createFileRoute("/sign-in")({
   validateSearch: (search): SignInSearch => ({
     back: typeof search.back === "string" && OWN_PAGE.test(search.back) ? search.back : undefined,
   }),
-  staticData: { fullBleed: true },
   component: SignInPage,
 });
 

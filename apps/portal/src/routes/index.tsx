@@ -20,7 +20,6 @@ export const Route = createFileRoute("/")({
     const offer = offerOfSlug(search.offer);
     return offer ? { offer: offerSlug(offer) } : {};
   },
-  staticData: { fullBleed: true },
   component: HomePage,
 });
 

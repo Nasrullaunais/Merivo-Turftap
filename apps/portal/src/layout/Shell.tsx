@@ -1,5 +1,4 @@
 import { Skeleton } from "@heroui/react";
-import { useMatches } from "@tanstack/react-router";
 import { type ReactNode, useEffect } from "react";
 
 import { CardSkeletons } from "../components/CardSkeletons";
@@ -28,9 +27,6 @@ function PageSkeleton() {
 export function Shell({ children }: { children: ReactNode }) {
   const tenant = useTenant();
   const name = tenant.data?.name;
-  const fullBleed = useMatches({
-    select: (matches) => matches.some((one) => one.staticData.fullBleed),
-  });
 
   useEffect(() => {
     if (name) document.title = name;
@@ -49,18 +45,7 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="relative isolate flex min-h-dvh flex-col">
       <TopBar name={name} />
-      <main className="-mt-16 flex-1 pb-16">
-        {!name ? (
-          <PageSkeleton />
-        ) : fullBleed ? (
-          children
-        ) : (
-          <>
-            <div className="tt-band h-40 pt-16" />
-            <div className="tt-sheet mx-auto max-w-5xl px-4 pt-6">{children}</div>
-          </>
-        )}
-      </main>
+      <main className="-mt-16 flex-1 pb-16">{name ? children : <PageSkeleton />}</main>
       {name && <Footer name={name} />}
       {name && <BottomNav />}
     </div>

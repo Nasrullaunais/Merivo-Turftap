@@ -2,6 +2,8 @@ import { Toast } from "@heroui/react";
 import type { QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, Outlet, retainSearchParams } from "@tanstack/react-router";
 
+import { NotFoundPage } from "../components/NotFoundPanel";
+import m from "../i18n/en/shell";
 import { Shell } from "../layout/Shell";
 
 export type RouterContext = { queryClient: QueryClient };
@@ -21,4 +23,5 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       <Toast.Provider placement="bottom" />
     </>
   ),
+  notFoundComponent: () => <NotFoundPage {...m.pageNotFound} />,
 });

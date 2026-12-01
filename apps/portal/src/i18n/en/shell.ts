@@ -7,6 +7,11 @@ export default {
     title: "We couldn't find this venue",
     body: "Check the address and try again.",
   },
+  pageNotFound: {
+    title: "Nothing here",
+    body: "This link doesn't go anywhere. Start again from the front page.",
+    home: "See all venues",
+  },
   notAvailable: {
     title: "Not available right now",
     body: "This venue isn't taking bookings at the moment. Please check back later.",
