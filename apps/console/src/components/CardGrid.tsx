@@ -33,14 +33,18 @@ export function CardGrid({
 export function CardCell({
   present,
   index,
+  glide,
   children,
 }: {
   present: Pick<Present<unknown>, "isNew" | "isLeaving">;
   index: number;
+  /** The card's key for `useGlide`, so it slides to a new place instead of jumping. */
+  glide?: string | number;
   children: ReactNode;
 }) {
   return (
     <li
+      data-glide={glide}
       style={sweepIndex(index)}
       inert={present.isLeaving}
       aria-hidden={present.isLeaving || undefined}

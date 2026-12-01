@@ -33,7 +33,6 @@ export default {
     answers: "Venue so far",
     change: "Change",
     steps: { name: "What is it called?", where: "Where is it?", hours: "When is it open?" },
-    next: "Next",
     nameTaken: "Another venue already has this name",
     nameMissing: "Give the venue a name",
     addressMissing: "Add the address",

@@ -1,34 +1,102 @@
+import type { StaffRole } from "@turftap/contract";
+
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
 export default {
   title: "Staff",
   loading: "Loading staff",
   none: "No staff yet.",
   noMatches: "No one matches.",
+  showEveryone: "Show everyone",
   byRole: "Staff by role",
-  everyone: "Everyone",
   rolePlural: { OWNER: "Owners", MANAGER: "Managers", FRONT_DESK: "Front Desk" },
   search: "Search",
   /** "3 of 5 people" while a filter or search is on, "5 people" otherwise. */
   count: (shown: number, all: number) =>
-    shown === all ? `${all} ${all === 1 ? "person" : "people"}` : `${shown} of ${all} people`,
+    shown === all ? plural(all, "person", "people") : `${shown} of ${all} people`,
+  hero: {
+    /** "5 people", with the number drawn apart. */
+    people: (count: number) => (count === 1 ? "person" : "people"),
+    team: "The team",
+    /** A face in the header, which brings that person's card into view. */
+    showCard: (who: string) => `Show ${who}`,
+    more: (count: number) => `+${count}`,
+    venueLabel: "Who works at",
+    everyVenue: "All venues",
+    /** Under the headline: where the shown people work. */
+    atVenues: (count: number) => `across ${plural(count, "venue", "venues")}`,
+    atVenue: (venue: string) => `at ${venue}`,
+  },
   addTitle: "Add staff",
+  /** The dashed card beside a lone Owner, named as Today's Get set up step. */
+  inviteFirst: "Invite staff",
   phoneLabel: "Phone number",
   phoneInvalid: "Enter a phone number like 077 123 4567",
-  roleLabel: "Role",
-  submit: "Add",
+  alreadyStaff: (who: string, role: string) => `${who} is already staff here, as ${role}`,
+  flow: {
+    answers: "New staff so far",
+    change: "Change",
+    steps: {
+      phone: "What's their phone number?",
+      role: "What will they do?",
+      venues: "Where do they work?",
+      check: "Add them?",
+    },
+    someVenues: (count: number) => plural(count, "venue", "venues"),
+    everyVenueNow: (count: number) =>
+      `${plural(count, "venue", "venues")} now, and any you add later`,
+    orSome: "Or only some",
+    thenTell: "Next, you send them the sign-in link.",
+  },
+  submit: "Add staff",
+  /** What each role is for, under its name (GLOSSARY.md). */
+  roleFor: {
+    OWNER: "Runs everything, staff included",
+    MANAGER: "Runs the venues day to day",
+    FRONT_DESK: "Serves customers at the counter",
+  } satisfies Record<StaffRole, string>,
+  areas: {
+    bookings: "Bookings",
+    receipts: "Receipt checks",
+    memberships: "Memberships",
+    resources: "Resources and prices",
+    venues: "Venue settings",
+    staff: "Staff",
+  },
+  reach: { change: "Can change", look: "Can only look", none: "Can't open" },
+  reachLabel: (rolePlural: string) => `What ${rolePlural} can open`,
   added: (phone: string, role: string) => `${phone} is added as ${role}.`,
-  tellThem: "Let them know where to sign in, from your own WhatsApp:",
+  tellThem: "Tell them where to sign in, from your own WhatsApp.",
+  whatsAppTo: (phone: string) => `WhatsApp to ${phone}`,
+  /** Under the chat's name when the name is already their number. */
+  whatsApp: "WhatsApp",
   signInMessage: (tenant: string, role: string, consoleUrl: string) =>
     `Hi! I've added you to ${tenant} on TurfTap as ${role}. Sign in at ${consoleUrl} with this phone number.`,
   sendOnWhatsApp: "Send on WhatsApp",
   copyMessage: "Copy message",
   copied: "Copied",
+  copyByHand: "The message is selected: copy it with your keyboard or a long press.",
   addAnother: "Add someone else",
-  noName: "Hasn't signed in yet",
-  roleFor: (who: string) => `Role for ${who}`,
+  done: "Done",
+  tell: "Tell them",
+  tellTitle: "Tell them where to sign in",
+  tellFor: (who: string) => `Tell ${who} where to sign in`,
+  noName: "No name yet",
+  you: "You",
+  changeRoleFor: (who: string) => `Role for ${who}`,
+  lastOwner: "A tenant needs at least one Owner. Make someone else an Owner first.",
+  becomeTitle: (role: string) => `Make yourself ${role}?`,
+  becomeHint: "You won't be able to add, change or remove staff after this.",
+  stayOwner: "Stay Owner",
+  become: (role: string) => `Make me ${role}`,
   remove: "Remove",
   removeFor: (who: string) => `Remove ${who}`,
   removeTitle: (who: string) => `Remove ${who}?`,
+  removeYourself: "Remove yourself?",
   removeHint: "They lose access to this tenant within a few minutes.",
+  removeYourselfHint: (tenant: string) => `You lose access to ${tenant} straight away.`,
+  onlyOwnerTitle: (who: string) => `${who} is the only Owner`,
+  gotIt: "Got it",
   cancel: "Cancel",
   keep: "Keep them",
   save: "Save",
@@ -38,4 +106,5 @@ export default {
   unknownVenue: (id: number) => `Venue ${id}`,
   changeVenues: "Change venues",
   changeVenuesFor: (who: string) => `Change venues for ${who}`,
+  whereWorks: (who: string) => `Where does ${who} work?`,
 };
