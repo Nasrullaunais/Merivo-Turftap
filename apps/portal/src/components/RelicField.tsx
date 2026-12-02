@@ -5,6 +5,9 @@ import type { Offer } from "./sportLook";
 const ENTRY_START_MS = 250;
 const ENTRY_STEP_MS = 90;
 const FAR_BLUR_PX = 1.5;
+const FLOAT_FOR_MS = 5000;
+const SWING_MS = 2200;
+const SWING_STEP_MS = 600;
 
 type Props = {
   offers: readonly Offer[];
@@ -13,8 +16,8 @@ type Props = {
 };
 
 /**
- * Sports things that fly in once, then float. Far ones are smaller, blurred and move less as the
- * page scrolls, so the field has depth.
+ * Sports things that fly in once, float for a few seconds, then rest. Far ones are smaller,
+ * blurred and move less as the page scrolls, so the field has depth.
  */
 export function RelicField({ offers, slots, className = "" }: Props) {
   const kinds = relicsFor(offers, slots.length);
@@ -25,6 +28,8 @@ export function RelicField({ offers, slots, className = "" }: Props) {
     >
       {slots.map((slot, index) => {
         const fromRight = slot.x > 50;
+        const swingMs = SWING_MS + (index % 3) * SWING_STEP_MS;
+        const swings = Math.ceil(FLOAT_FOR_MS / swingMs);
         const style = {
           left: `${slot.x}%`,
           top: `${slot.y}%`,
@@ -36,8 +41,10 @@ export function RelicField({ offers, slots, className = "" }: Props) {
           "--tt-relic-delay": `${ENTRY_START_MS + index * ENTRY_STEP_MS}ms`,
           "--tt-relic-from-x": `${fromRight ? 140 : -140}px`,
           "--tt-relic-spin": `${fromRight ? 120 : -120}deg`,
-          "--tt-float-for": `${6 + (index % 3) * 1.6}s`,
-          "--tt-float-delay": `${-index * 1.3}s`,
+          "--tt-float-for": `${swingMs}ms`,
+          "--tt-float-swings": swings,
+          // Starts part-way into the swings, so every item comes to rest at FLOAT_FOR_MS.
+          "--tt-float-delay": `${FLOAT_FOR_MS - swings * swingMs}ms`,
           "--tt-float-by": `${-8 - slot.depth * 10}px`,
         } as React.CSSProperties;
         return (

@@ -223,9 +223,9 @@
   }
 }
 
-/* A paper receipt that sways a little, then rises as the zone is hovered. */
+/* A paper receipt that sways for a moment, then rises as the zone is hovered. */
 @utility tt-receipt-sway {
-  animation: tt-sway 4s ease-in-out infinite alternate;
+  animation: tt-sway 2.5s ease-in-out 2 alternate both;
 }
 @keyframes tt-sway {
   from {

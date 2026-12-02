@@ -48,7 +48,7 @@ export function Empty({
       />
       <Relic
         kind={relics[1]}
-        className="tt-relic-float absolute right-28 bottom-8 w-10 opacity-80 blur-[1px] [--tt-float-delay:-2s] max-sm:hidden sm:right-56 sm:w-14"
+        className="tt-relic-float absolute right-28 bottom-8 w-10 opacity-80 blur-[1px] [--tt-float-for:1.7s] [--tt-float-swings:3] max-sm:hidden sm:right-56 sm:w-14"
       />
       <div className="relative z-10 grid max-w-md justify-items-start gap-4 px-6 pt-28 pb-8 sm:px-10 sm:py-14">
         <h2 className="tt-display text-5xl text-balance uppercase sm:text-6xl">{text.title}</h2>
