@@ -119,6 +119,7 @@ const transfer: Payment = {
   createdBy: null,
   decidedAt: times.updatedAt,
   decidedBy: 5,
+  decidedByName: "Kamal",
   ...times,
 };
 

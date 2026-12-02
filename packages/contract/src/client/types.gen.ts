@@ -533,6 +533,7 @@ export type Payment = {
     createdBy: number | null;
     decidedAt: string | null;
     decidedBy: number | null;
+    decidedByName: string | null;
     createdAt: string;
     updatedAt: string;
 };

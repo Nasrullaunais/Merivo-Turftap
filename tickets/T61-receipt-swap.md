@@ -1,6 +1,6 @@
 # T61 The open receipt never swaps by itself
 
-Status: todo · Stories: `PAY-04`, `PAY-07` · Depends on: none · Decisions: **D-96**, **D-97**
+Status: doing · Stories: `PAY-04`, `PAY-07` · Depends on: none · Decisions: **D-96**, **D-97**
 
 ## Goal
 Staff can only accept or reject the receipt they are looking at. Today, when someone else decides the open receipt, a wide screen falls back to the next one (`ReceiptQueue.tsx`, `current = opened ?? shown[0]`), and Accept then approves a receipt nobody looked at.

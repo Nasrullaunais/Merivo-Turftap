@@ -64,6 +64,11 @@ export default {
     checksPass: "Checks pass",
   },
   decided: { ACCEPTED: "Accepted", REJECTED: "Rejected" },
+  /** Someone else decided the receipt this person has open; the name may not be known. */
+  decidedElsewhere: {
+    ACCEPTED: (by: string | null) => (by ? `Already accepted by ${by}` : "Already accepted"),
+    REJECTED: (by: string | null) => (by ? `Already rejected by ${by}` : "Already rejected"),
+  },
   rejectReason: "Reason for rejecting",
   loading: "Loading receipts",
   empty: "No receipts waiting.",

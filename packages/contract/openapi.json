@@ -2275,6 +2275,12 @@
               }
             ]
           },
+          "decidedByName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -2301,6 +2307,7 @@
           "createdBy",
           "decidedAt",
           "decidedBy",
+          "decidedByName",
           "createdAt",
           "updatedAt"
         ]

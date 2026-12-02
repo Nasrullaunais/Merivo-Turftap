@@ -38,6 +38,8 @@ As **Staff**, I want to be warned when a receipt was already used, so that one t
 ## PAY-07 Receipt check queue
 As **Staff**, I want one list of receipts waiting for a check, oldest first, so that nobody waits long.
 - The list shows the waiting count in the sidebar and updates without refreshing.
+- The open receipt only changes when I choose. Given someone else accepts or rejects the receipt I have open, then it stays on screen marked "Already accepted by …" or "Already rejected by …" (their name, or their phone number while they have none), and **Next receipt** replaces Accept and Reject.
+- Given I accept or reject, when the next receipt slides in, then its Accept and Reject only work after about a second, so a second press meant for the last one can't decide it.
 
 ## PAY-08 Pay the rest at the venue
 As **Front Desk**, I want to mark the remaining balance as paid in cash, so that the booking shows fully paid.

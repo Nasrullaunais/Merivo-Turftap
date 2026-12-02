@@ -14,6 +14,7 @@ import type { Payment, ReceiptReading } from "@turftap/contract/client";
 import { formatMoney } from "@turftap/ui";
 import {
   ArrowLeft,
+  ArrowRight,
   BadgeCheck,
   ChevronLeft,
   ChevronRight,
@@ -32,7 +33,7 @@ import {
   TriangleAlert,
   ZoomIn,
 } from "lucide-react";
-import { type FormEvent, type PointerEvent, type ReactNode, useState } from "react";
+import { type FormEvent, type PointerEvent, type ReactNode, useEffect, useState } from "react";
 
 import { Avatar } from "../../components/Avatar";
 import { BOOKING_ICONS, BOOKING_TONES } from "../../components/bookingLook";
@@ -57,7 +58,12 @@ import {
   VERDICT_LOOK,
   verdictOf,
 } from "./receiptVerdict";
-import { usePaidMembership, useReceiptBooking, useVenueTimeZones } from "./useReceiptChecks";
+import {
+  usePaidMembership,
+  useReceipt,
+  useReceiptBooking,
+  useVenueTimeZones,
+} from "./useReceiptChecks";
 import { useReceiptKeys } from "./useReceiptKeys";
 
 type Decision = "ACCEPTED" | "REJECTED";
@@ -78,10 +84,22 @@ type Props = {
   onOpenBooking?: (bookingId: number) => void;
   /** In the queue: steps through it, and the keys work. */
   place?: Place;
+  /** Came in right after a decision, so its buttons wait before they work (D-97). */
+  pauseFirst?: boolean;
+  /** Someone else decided it while it was open: Next receipt replaces the decision (D-96). */
+  decidedElsewhere?: { onNext: () => void };
 };
 
 /** PAY-03 to PAY-06: one receipt, what the AI made of it in one line, and the decision. */
-export function ReceiptCheck({ payment, onDecide, deciding, onOpenBooking, place }: Props) {
+export function ReceiptCheck({
+  payment,
+  onDecide,
+  deciding,
+  onOpenBooking,
+  place,
+  pauseFirst = false,
+  decidedElsewhere,
+}: Props) {
   const reading = payment.receiptReading;
   const verdict = verdictOf(reading);
   const timeZone = useVenueTimeZones([payment.venueId]).get(payment.venueId);
@@ -102,14 +120,25 @@ export function ReceiptCheck({ payment, onDecide, deciding, onOpenBooking, place
           <div className="grid content-start gap-4 @max-2xl:contents">
             <Amounts payment={payment} reading={reading} />
             <Reading reading={reading} />
-            {onDecide && (
-              <Decide
-                onDecide={onDecide}
-                deciding={deciding}
-                verdict={verdict}
-                customerName={customer?.name}
-                withKeys={place !== undefined}
-              />
+            {(onDecide || decidedElsewhere) && (
+              <div className="tt-surface p-4 @max-2xl:sticky @max-2xl:bottom-3 @max-2xl:z-10 @max-2xl:order-2 @max-2xl:shadow-[var(--tt-shadow-raised)]">
+                <SmoothHeight>
+                  {decidedElsewhere ? (
+                    <DecidedElsewhere paymentId={payment.id} onNext={decidedElsewhere.onNext} />
+                  ) : (
+                    onDecide && (
+                      <Decide
+                        onDecide={onDecide}
+                        deciding={deciding}
+                        verdict={verdict}
+                        customerName={customer?.name}
+                        withKeys={place !== undefined}
+                        pauseFirst={pauseFirst}
+                      />
+                    )
+                  )}
+                </SmoothHeight>
+              </div>
             )}
           </div>
         </div>
@@ -553,62 +582,126 @@ type DecideProps = Required<Pick<Props, "onDecide">> &
     verdict: Verdict;
     customerName: string | undefined;
     withKeys: boolean;
+    pauseFirst: boolean;
   };
 
 /** PAY-04, PAY-05: Accept at once; Reject swaps in the reason, as the customer is sent it. */
-function Decide({ onDecide, deciding, verdict, customerName, withKeys }: DecideProps) {
+function Decide({ onDecide, deciding, verdict, customerName, withKeys, pauseFirst }: DecideProps) {
   const [rejecting, setRejecting] = useState(false);
+  const paused = usePause(pauseFirst);
   const busy = deciding !== undefined;
+  const idle = !busy && !paused;
   const accept = () => onDecide("ACCEPTED");
   useReceiptKeys(
     rejecting
       ? { Escape: busy ? undefined : () => setRejecting(false) }
-      : { a: busy ? undefined : accept, r: busy ? undefined : () => setRejecting(true) },
+      : { a: idle ? accept : undefined, r: idle ? () => setRejecting(true) : undefined },
     withKeys,
   );
   // When every check passes, Accept is the likely press, so it takes the room.
   const leaning = verdict === "checksPass";
 
+  if (rejecting)
+    return (
+      <RejectStep
+        suggested={SUGGESTED_REASON[verdict]}
+        customerName={customerName}
+        onReject={(reason) => onDecide("REJECTED", reason)}
+        onBack={() => setRejecting(false)}
+        isPending={deciding === "REJECTED"}
+      />
+    );
   return (
-    <div className="tt-surface p-4 @max-2xl:sticky @max-2xl:bottom-3 @max-2xl:z-10 @max-2xl:order-2 @max-2xl:shadow-[var(--tt-shadow-raised)]">
-      <SmoothHeight>
-        {rejecting ? (
-          <RejectStep
-            suggested={SUGGESTED_REASON[verdict]}
-            customerName={customerName}
-            onReject={(reason) => onDecide("REJECTED", reason)}
-            onBack={() => setRejecting(false)}
-            isPending={deciding === "REJECTED"}
-          />
+    // While paused the buttons stay dim instead of greyed out, so they can fade in when ready.
+    <div
+      className={`transition-opacity duration-(--tt-dur-3) ease-(--tt-ease) ${paused ? "opacity-40 [--disabled-opacity:1]" : ""}`}
+    >
+      <div role="group" aria-label={m.decisions} className="flex animate-tt-rise gap-2">
+        <KeyHint shortcut={m.keys.accept} isOn={withKeys}>
+          <LoadingButton
+            size="lg"
+            icon={CircleCheck}
+            className={`tt-accept min-w-0 rounded-full shadow-[0_10px_22px_-12px_var(--tt-tone-good)] ${leaning ? "flex-[2]" : "flex-1"}`}
+            isPending={deciding === "ACCEPTED"}
+            isDisabled={paused || (busy && deciding !== "ACCEPTED")}
+            onPress={accept}
+          >
+            {m.accept}
+          </LoadingButton>
+        </KeyHint>
+        <KeyHint shortcut={m.keys.reject} isOn={withKeys}>
+          <Button
+            size="lg"
+            variant="danger-soft"
+            className="min-w-0 flex-1 rounded-full"
+            isDisabled={!idle}
+            onPress={() => setRejecting(true)}
+          >
+            <CircleX aria-hidden size={16} />
+            {m.reject}
+          </Button>
+        </KeyHint>
+      </div>
+    </div>
+  );
+}
+
+/** D-97: long enough that a second press meant for the last receipt can't decide this one. */
+const PAUSE_AFTER_DECISION_MS = 1_000;
+
+function usePause(isOn: boolean) {
+  const [paused, setPaused] = useState(isOn);
+  useEffect(() => {
+    if (!isOn) return;
+    const timer = setTimeout(() => setPaused(false), PAUSE_AFTER_DECISION_MS);
+    return () => clearTimeout(timer);
+  }, [isOn]);
+  return paused;
+}
+
+/** D-96: who decided it instead, and the only way on, which the person picks when ready. */
+function DecidedElsewhere({ paymentId, onNext }: { paymentId: number; onNext: () => void }) {
+  const { data: payment } = useReceipt(paymentId);
+  useReceiptKeys({ ArrowRight: onNext });
+  const status = payment?.status === "PENDING_CHECK" ? undefined : payment?.status;
+  const accepted = status === "ACCEPTED";
+  const Icon = accepted ? CircleCheck : CircleX;
+  return (
+    <div className="grid animate-tt-rise gap-4">
+      <div
+        role="status"
+        className={`flex items-center gap-3 ${TONE_CLASS[accepted ? "good" : "bad"]}`}
+      >
+        {status ? (
+          <>
+            <span
+              aria-hidden
+              className="grid size-10 shrink-0 animate-tt-pop place-items-center rounded-full bg-[var(--tt-tone)] text-white shadow-[0_6px_14px_-6px_var(--tt-tone)]"
+            >
+              <Icon size={20} strokeWidth={2.25} />
+            </span>
+            <div className="grid min-w-0 gap-0.5">
+              <p className="font-semibold tt-tone-text">
+                {m.decidedElsewhere[status](payment?.decidedByName ?? null)}
+              </p>
+              {payment?.rejectReason && (
+                <p className="text-sm text-muted">{payment.rejectReason}</p>
+              )}
+            </div>
+          </>
         ) : (
-          <div role="group" aria-label={m.decisions} className="flex animate-tt-rise gap-2">
-            <KeyHint shortcut={m.keys.accept} isOn={withKeys}>
-              <LoadingButton
-                size="lg"
-                icon={CircleCheck}
-                className={`tt-accept min-w-0 rounded-full shadow-[0_10px_22px_-12px_var(--tt-tone-good)] ${leaning ? "flex-[2]" : "flex-1"}`}
-                isPending={deciding === "ACCEPTED"}
-                isDisabled={busy && deciding !== "ACCEPTED"}
-                onPress={accept}
-              >
-                {m.accept}
-              </LoadingButton>
-            </KeyHint>
-            <KeyHint shortcut={m.keys.reject} isOn={withKeys}>
-              <Button
-                size="lg"
-                variant="danger-soft"
-                className="min-w-0 flex-1 rounded-full"
-                isDisabled={busy}
-                onPress={() => setRejecting(true)}
-              >
-                <CircleX aria-hidden size={16} />
-                {m.reject}
-              </Button>
-            </KeyHint>
-          </div>
+          <>
+            <Skeleton className="size-10 shrink-0 rounded-full" />
+            <Skeleton className="h-4 w-48 rounded-lg" />
+          </>
         )}
-      </SmoothHeight>
+      </div>
+      <KeyHint shortcut={m.keys.next} isOn>
+        <Button size="lg" className="rounded-full" onPress={onNext}>
+          {m.next}
+          <ArrowRight aria-hidden size={16} />
+        </Button>
+      </KeyHint>
     </div>
   );
 }

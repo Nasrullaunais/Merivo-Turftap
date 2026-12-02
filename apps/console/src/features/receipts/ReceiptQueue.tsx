@@ -58,11 +58,25 @@ export function ReceiptQueue({
   const [decisions, setDecisions] = useState<Decided[]>([]);
   const [lane, setLane] = useState<Lane>();
   const [hasOpened, setHasOpened] = useState(false);
+  const [onScreen, setOnScreen] = useState<Payment>();
+  const [pausedId, setPausedId] = useState<number>();
+  // Opening another receipt, or going back to the list, lets go of the one on screen.
+  const [openIdBefore, setOpenIdBefore] = useState(openId);
+  if (openId !== openIdBefore) {
+    setOpenIdBefore(openId);
+    setOnScreen(undefined);
+  }
   const decidedIds = new Set(decisions.map(({ payment }) => payment.id));
   const waiting = (data ?? []).filter((payment) => !decidedIds.has(payment.id));
   const shown = lane ? waiting.filter((payment) => laneOfPayment(payment) === lane) : waiting;
   const opened = waiting.find((payment) => payment.id === openId);
-  const current = opened ?? (sideBySide ? shown[0] : undefined);
+  // D-96: the open receipt left the list without a decision here, so someone else made one.
+  const decidedElsewhere =
+    onScreen && data && !data.some(({ id }) => id === onScreen.id) && !decidedIds.has(onScreen.id)
+      ? onScreen
+      : undefined;
+  const current = decidedElsewhere ?? opened ?? (sideBySide ? shown[0] : undefined);
+  if (!decidedElsewhere && current !== onScreen) setOnScreen(current);
   const showingOne = !sideBySide && current !== undefined;
   const { rootRef, rememberListScroll } = useListScroll(showingOne);
   const isEarlier = useIsEarlier(waiting, now);
@@ -73,6 +87,7 @@ export function ReceiptQueue({
     check.reset();
     rememberListScroll();
     setHasOpened(true);
+    setPausedId(undefined);
     onOpen(id);
   };
   const decide = (payment: Payment, status: Decision, rejectReason?: string) => {
@@ -86,10 +101,21 @@ export function ReceiptQueue({
           setDecisions((done) => [...done, { payment, status }]);
           if (!sideBySide || !next || at === -1) return;
           closedFor.current = payment.id;
+          setPausedId(next.id);
           onOpen(next.id);
         },
       },
     );
+  };
+  /** Leaves a receipt someone else decided for the one after it, or the end of the queue. */
+  const moveOn = (gone: Payment) => {
+    const next = shown.find(({ createdAt }) => createdAt >= gone.createdAt) ?? shown.at(-1);
+    check.reset();
+    closedFor.current = gone.id;
+    setOnScreen(undefined);
+    setPausedId(undefined);
+    if (next) onOpen(next.id);
+    else onClose();
   };
   const changeLane = (next: Lane | undefined) => {
     setLane(next);
@@ -99,14 +125,16 @@ export function ReceiptQueue({
 
   // A receipt decided here or by someone else, or one that never waited, leaves the address too.
   useEffect(() => {
-    if (!data || openId === undefined || opened || closedFor.current === openId) return;
+    if (!data || openId === undefined || opened || decidedElsewhere) return;
+    if (closedFor.current === openId) return;
     closedFor.current = openId;
     onClose();
   });
 
   if (isPending) return <QueueSkeleton />;
 
-  const alert = check.error instanceof ApiError && (
+  // Refused because someone else decided it first: the receipt itself now says so.
+  const alert = !decidedElsewhere && check.error instanceof ApiError && (
     <Alert status="danger" role="alert" className="animate-tt-rise lg:col-span-2">
       <Alert.Indicator />
       <Alert.Content>
@@ -123,7 +151,7 @@ export function ReceiptQueue({
     />
   );
 
-  if (waiting.length === 0)
+  if (waiting.length === 0 && !decidedElsewhere)
     return (
       <div className="grid gap-4">
         {alert}
@@ -176,7 +204,11 @@ export function ReceiptQueue({
       >
         <SmoothHeight>
           {shown.length === 0 ? (
-            <NoneInLane onShowAll={() => changeLane(undefined)} />
+            lane ? (
+              <NoneInLane onShowAll={() => changeLane(undefined)} />
+            ) : (
+              <p className="animate-tt-rise px-4 py-5 text-muted">{m.empty}</p>
+            )
           ) : (
             <WaitingGroups
               waiting={shown}
@@ -202,6 +234,8 @@ export function ReceiptQueue({
                 ? (status, rejectReason) => decide(current, status, rejectReason)
                 : undefined
             }
+            pauseFirst={current.id === pausedId}
+            decidedElsewhere={decidedElsewhere && { onNext: () => moveOn(decidedElsewhere) }}
           />
         </div>
       )}
