@@ -17,7 +17,7 @@ import bookings from "../../i18n/en/bookings";
 import m from "../../i18n/en/receipts";
 import { can } from "../../lib/tenant/activeTenant";
 import { QueueHeader } from "./QueueHeader";
-import { type Place, ReceiptCheck } from "./ReceiptCheck";
+import { type DecisionDetails, type Place, ReceiptCheck } from "./ReceiptCheck";
 import { type Lane, laneOf, VERDICT_LOOK, verdictOf } from "./receiptVerdict";
 import {
   useCheckReceipt,
@@ -90,12 +90,12 @@ export function ReceiptQueue({
     setPausedId(undefined);
     onOpen(id);
   };
-  const decide = (payment: Payment, status: Decision, rejectReason?: string) => {
+  const decide = (payment: Payment, status: Decision, details?: DecisionDetails) => {
     // Carry on down the list from here, rather than jumping back to the oldest.
     const at = shown.indexOf(payment);
     const next = shown[at + 1] ?? shown[at - 1];
     check.mutate(
-      { path: { id: payment.id }, body: { status, rejectReason } },
+      { path: { id: payment.id }, body: { status, ...details } },
       {
         onSuccess: () => {
           setDecisions((done) => [...done, { payment, status }]);
@@ -231,7 +231,7 @@ export function ReceiptQueue({
             deciding={check.isPending ? decidingOf(check.variables.body.status) : undefined}
             onDecide={
               can(tenant, "payments:update")
-                ? (status, rejectReason) => decide(current, status, rejectReason)
+                ? (status, details) => decide(current, status, details)
                 : undefined
             }
             pauseFirst={current.id === pausedId}

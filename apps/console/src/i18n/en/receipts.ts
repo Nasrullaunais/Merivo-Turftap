@@ -92,6 +92,7 @@ export default {
   short: (money: string) => `${money} short`,
   over: (money: string) => `${money} over`,
   amountDue: "Amount due",
+  amountAccepted: "Amount accepted",
   amountRead: "Amount read",
   paidOn: "Paid on",
   bank: "Bank",
@@ -127,4 +128,14 @@ export default {
   /** Over the preview of what the customer is sent. */
   whatsAppTo: (name: string) => `WhatsApp to ${name.split(/\s+/)[0]}`,
   decisions: "Decision",
+  howMuchReceived: "How much was received?",
+  /** After an amount on its choice: "LKR 2,000 as read". */
+  asRead: "as read",
+  due: "due",
+  fullPrice: "full price",
+  otherAmount: "Other amount",
+  amountReceived: "Amount received (LKR)",
+  atMost: (money: string) => `At most ${money}, what's left of the price`,
+  leftToPay: (money: string) => `${money} left to pay at the venue`,
+  fullyPaid: "Fully paid",
 };

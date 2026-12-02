@@ -2424,6 +2424,26 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200
+          },
+          "amount": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "currency": {
+                "type": "string",
+                "enum": [
+                  "LKR"
+                ]
+              }
+            },
+            "required": [
+              "amount",
+              "currency"
+            ]
           }
         },
         "required": [

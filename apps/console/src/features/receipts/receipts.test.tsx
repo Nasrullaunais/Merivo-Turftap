@@ -859,3 +859,87 @@ describe("PAY-03 to PAY-07 receipt checks", () => {
     expect(screen.getByText("1 accepted")).toBeInTheDocument();
   });
 });
+
+describe("PAY-04 accept the amount really received (D-98 to D-100)", () => {
+  const short: ReceiptReading = { ...readWell, amount: lkr(2_000), amountMatches: false };
+  const unreadable: ReceiptReading = {
+    ...readWell,
+    unreadable: true,
+    amount: null,
+    paidOn: null,
+    bank: null,
+    reference: null,
+    amountMatches: null,
+    dateRecent: null,
+    referenceNew: null,
+  };
+
+  it("acceptShort_startsWithWhatTheAiRead_andSendsIt", async () => {
+    const fake = mockReceiptApi([transfer(31, 21, OLDEST, short)]);
+    const check = await openQueue();
+    const asked = within(await check.findByRole("radiogroup", { name: "How much was received?" }));
+
+    expect(asked.getByRole("radio", { name: /^LKR.2,000 as read$/ })).toBeChecked();
+    expect(check.getByText("LKR 2,500 left to pay at the venue")).toBeInTheDocument();
+    fireEvent.click(check.getByRole("button", { name: "Accept" }));
+
+    await waitFor(() =>
+      expect(fake.patches).toEqual([{ id: 31, body: { status: "ACCEPTED", amount: lkr(2_000) } }]),
+    );
+  });
+
+  it("acceptShort_pickTheAmountDue_sendsThat", async () => {
+    const fake = mockReceiptApi([transfer(31, 21, OLDEST, short)]);
+    const check = await openQueue();
+    const asked = within(await check.findByRole("radiogroup", { name: "How much was received?" }));
+
+    fireEvent.click(asked.getByRole("radio", { name: /^LKR.2,250 due$/ }));
+    fireEvent.click(check.getByRole("button", { name: "Accept" }));
+
+    await waitFor(() =>
+      expect(fake.patches).toEqual([{ id: 31, body: { status: "ACCEPTED", amount: lkr(2_250) } }]),
+    );
+  });
+
+  it("acceptUnreadable_startsWithTheAmountDue", async () => {
+    mockReceiptApi([transfer(31, 21, OLDEST, unreadable)]);
+    const check = await openQueue();
+    const asked = within(await check.findByRole("radiogroup", { name: "How much was received?" }));
+
+    expect(asked.getByRole("radio", { name: /^LKR.2,250 due$/ })).toBeChecked();
+    expect(asked.queryByRole("radio", { name: /as read/ })).toBeNull();
+  });
+
+  it("acceptMatching_asksNothing", async () => {
+    const fake = mockReceiptApi([transfer(31, 21, OLDEST)]);
+    const check = await openQueue();
+    await check.findByRole("heading", { name: "Nimal Perera" });
+
+    expect(check.queryByRole("radiogroup", { name: "How much was received?" })).toBeNull();
+    fireEvent.click(check.getByRole("button", { name: "Accept" }));
+
+    await waitFor(() => expect(fake.patches).toEqual([{ id: 31, body: { status: "ACCEPTED" } }]));
+  });
+
+  it("acceptOtherAmount_overThePrice_cantBeAccepted_untilItFits", async () => {
+    const fake = mockReceiptApi([transfer(31, 21, OLDEST, short)]);
+    const check = await openQueue();
+    const asked = within(await check.findByRole("radiogroup", { name: "How much was received?" }));
+
+    fireEvent.click(asked.getByRole("radio", { name: "Other amount" }));
+    const typed = check.getByRole("textbox", { name: "Amount received (LKR)" });
+    fireEvent.change(typed, { target: { value: "4600" } });
+
+    expect(await check.findAllByText("At most LKR 4,500, what's left of the price")).not.toEqual(
+      [],
+    );
+    expect(check.getByRole("button", { name: "Accept" })).toBeDisabled();
+    fireEvent.change(typed, { target: { value: "4500" } });
+    expect(await check.findByText("Fully paid")).toBeInTheDocument();
+    fireEvent.click(check.getByRole("button", { name: "Accept" }));
+
+    await waitFor(() =>
+      expect(fake.patches).toEqual([{ id: 31, body: { status: "ACCEPTED", amount: lkr(4_500) } }]),
+    );
+  });
+});

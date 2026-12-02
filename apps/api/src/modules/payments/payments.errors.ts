@@ -37,6 +37,8 @@ export const paymentErrors = {
     new BadRequest("tt_pay_012", "Please give a reason for rejecting the receipt", [
       { field: "rejectReason", message: "Required when rejecting a receipt" },
     ]),
+  moreThanPrice: (what: PaidThing) =>
+    new Conflict("tt_pay_013", `That is more than what is left to pay on this ${what}'s price`),
 };
 
 constraintErrors({ payments_file_unique: paymentErrors.receiptAlreadySent });

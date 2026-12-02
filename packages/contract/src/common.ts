@@ -59,6 +59,17 @@ export const PhoneInput = z.string().transform((text, ctx) => {
 export const phoneShown = (phone: string) =>
   parsePhoneNumberFromString(phone, DEFAULT_PHONE_COUNTRY)?.formatNational() ?? phone;
 
+const CENTS_PER_UNIT = 100;
+
+/** "LKR 2,500". Prices are whole rupees, so no decimals are shown (VEN-05). */
+export const formatMoney = ({ amount, currency }: Money) =>
+  new Intl.NumberFormat("en-LK", {
+    style: "currency",
+    currency,
+    currencyDisplay: "code",
+    maximumFractionDigits: 0,
+  }).format(amount / CENTS_PER_UNIT);
+
 /** A yes/no list filter. Query strings only carry text, so it travels as "true" or "false". */
 export const QueryBoolean = z.enum(["true", "false"]).transform((text) => text === "true");
 

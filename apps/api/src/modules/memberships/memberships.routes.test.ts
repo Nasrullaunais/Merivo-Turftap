@@ -168,6 +168,48 @@ describe("memberships routes", () => {
       ]);
     });
 
+    it("acceptLess_makesTheMembershipActive_theRestIsTheBalance_andTheMessageSaysSo", async () => {
+      const { customer, membership } = await bought();
+      const payment = await sendReceipt(asCustomer(tenant, customer.phone), membership.id);
+
+      await call("PATCH", `/v1/payments/${payment.body.data.id}`, asFrontDesk(), {
+        status: "ACCEPTED",
+        amount: rupees(4_000),
+      });
+
+      expect(await membershipOf(membership.id)).toMatchObject({
+        status: "ACTIVE",
+        paid: rupees(4_000),
+        balance: rupees(1_000),
+      });
+      expect(await queuedMessagesFor(customer.id)).toEqual([
+        expect.objectContaining({
+          template: WHATSAPP_TEMPLATES.membershipActivePartPaid,
+          values: [
+            expect.any(String),
+            expect.any(String),
+            expect.any(String),
+            expect.any(String),
+            "LKR\u00a04,000",
+            "LKR\u00a01,000",
+          ],
+        }),
+      ]);
+    });
+
+    it("acceptMoreThanThePrice_isRefused", async () => {
+      const { customer, membership } = await bought();
+      const payment = await sendReceipt(asCustomer(tenant, customer.phone), membership.id);
+
+      const reply = await call("PATCH", `/v1/payments/${payment.body.data.id}`, asFrontDesk(), {
+        status: "ACCEPTED",
+        amount: rupees(5_001),
+      });
+
+      expect(reply).toMatchObject({ status: 409, body: { code: "tt_pay_013" } });
+      expect((await membershipOf(membership.id)).status).toBe("AWAITING_CHECK");
+    });
+
     it("reject_reopensTheMembership_andTellsTheReason", async () => {
       const { customer, membership } = await bought();
       const payment = await sendReceipt(asCustomer(tenant, customer.phone), membership.id);

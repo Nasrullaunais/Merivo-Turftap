@@ -76,7 +76,7 @@ export async function setStatus(
   id: number,
   from: PaymentStatus,
   to: PaymentStatus,
-  changes: Pick<NewPayment, "rejectReason" | "decidedAt" | "decidedBy"> = {},
+  changes: Partial<Pick<NewPayment, "rejectReason" | "decidedAt" | "decidedBy" | "amount">> = {},
 ) {
   const [payment] = await db()
     .update(payments)

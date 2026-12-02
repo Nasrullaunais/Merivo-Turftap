@@ -3,8 +3,10 @@ import {
   type Booking,
   type BookingFilters,
   type CreateBooking,
+  formatMoney,
   type HistoryAction,
   HOLDING_STATUSES,
+  type Money,
   type UpdateBooking,
   type WalkIn,
 } from "@turftap/contract";
@@ -253,7 +255,11 @@ export async function receiptSent(auth: AuthContext, id: number) {
  * PAY-04: an accepted receipt confirms the booking; one cancelled meanwhile stays cancelled.
  * Called by payments inside the transaction that saves the Receipt Check.
  */
-export async function receiptAccepted(auth: AuthContext, id: number) {
+export async function receiptAccepted(
+  auth: AuthContext,
+  id: number,
+  short?: { received: Money; leftToPay: Money },
+) {
   const before = await lockedOf(auth, id);
   if (before?.status !== "AWAITING_CHECK") return;
   const confirmed = (await bookingsRepository.setStatus(
@@ -264,7 +270,11 @@ export async function receiptAccepted(auth: AuthContext, id: number) {
   ))!;
   await recordChange(auth, "booking.confirmed", before, confirmed);
   await queueReminder(auth, confirmed);
-  await tellCustomer(auth, confirmed, WHATSAPP_TEMPLATES.bookingConfirmed);
+  if (!short) return tellCustomer(auth, confirmed, WHATSAPP_TEMPLATES.bookingConfirmed);
+  await tellCustomer(auth, confirmed, WHATSAPP_TEMPLATES.bookingConfirmedPartPaid, [
+    formatMoney(short.received),
+    formatMoney(short.leftToPay),
+  ]);
 }
 
 /** BKG-10: call when a booking becomes confirmed. No reminder if its time has already passed. */

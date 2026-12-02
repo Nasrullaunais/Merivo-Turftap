@@ -10,8 +10,8 @@ import {
   Tooltip,
 } from "@heroui/react";
 import { MAX_REJECT_REASON_LENGTH, phoneShown } from "@turftap/contract";
-import type { Payment, ReceiptReading } from "@turftap/contract/client";
-import { formatMoney } from "@turftap/ui";
+import type { Money, Payment, ReceiptReading } from "@turftap/contract/client";
+import { formatMoney, lkr } from "@turftap/ui";
 import {
   ArrowLeft,
   ArrowRight,
@@ -29,6 +29,7 @@ import {
   MessageCircle,
   Phone,
   ReceiptText,
+  Scale,
   Sparkles,
   TriangleAlert,
   ZoomIn,
@@ -43,12 +44,14 @@ import { HUE_CLASS, type Hue, TONE_CLASS, type Tone } from "../../components/loo
 import { LoadingButton } from "../../components/LoadingButton";
 import { MEMBERSHIP_ICONS, MEMBERSHIP_TONES } from "../../components/membershipLook";
 import { ChoicePills } from "../../components/Pills";
+import { PresetPills } from "../../components/PresetPills";
 import { RecordHistory } from "../../components/RecordHistory";
 import { TYPE_ICONS } from "../../components/resourceLook";
 import { SmoothHeight } from "../../components/SmoothHeight";
 import { StatePill } from "../../components/StatePill";
 import bookings from "../../i18n/en/bookings";
 import memberships from "../../i18n/en/memberships";
+import prices from "../../i18n/en/prices";
 import m from "../../i18n/en/receipts";
 import {
   differenceOf,
@@ -67,6 +70,8 @@ import {
 import { useReceiptKeys } from "./useReceiptKeys";
 
 type Decision = "ACCEPTED" | "REJECTED";
+/** A rejection's reason, or the money that really arrived when accepting (D-98). */
+export type DecisionDetails = { rejectReason?: string; amount?: Money };
 
 /** Where the open receipt sits in the queue, with steps to its neighbours. */
 export type Place = {
@@ -79,7 +84,7 @@ export type Place = {
 type Props = {
   payment: Payment;
   /** Missing for staff who may only look. */
-  onDecide?: (decision: Decision, rejectReason?: string) => void;
+  onDecide?: (decision: Decision, details?: DecisionDetails) => void;
   deciding?: Decision;
   onOpenBooking?: (bookingId: number) => void;
   /** In the queue: steps through it, and the keys work. */
@@ -103,7 +108,14 @@ export function ReceiptCheck({
   const reading = payment.receiptReading;
   const verdict = verdictOf(reading);
   const timeZone = useVenueTimeZones([payment.venueId]).get(payment.venueId);
-  const customer = useCustomerOf(payment);
+  const paidFor = usePaidFor(payment);
+  // D-99: asked only when the AI's amount isn't exactly the amount due, or it hasn't one.
+  const received = paidFor &&
+    reading?.amountMatches !== true && {
+      due: payment.amount,
+      read: reading?.amount ?? null,
+      most: { ...paidFor.price, amount: paidFor.price.amount - paidFor.paid.amount },
+    };
   useReceiptKeys({ ArrowLeft: place?.onPrevious, ArrowRight: place?.onNext }, place !== undefined);
   return (
     <div className="@container">
@@ -131,7 +143,8 @@ export function ReceiptCheck({
                         onDecide={onDecide}
                         deciding={deciding}
                         verdict={verdict}
-                        customerName={customer?.name}
+                        customerName={paidFor?.customerName}
+                        received={received || undefined}
                         withKeys={place !== undefined}
                         pauseFirst={pauseFirst}
                       />
@@ -152,11 +165,11 @@ export function ReceiptCheck({
   );
 }
 
-function useCustomerOf(payment: Payment) {
+/** The booking or membership the receipt pays for. */
+function usePaidFor(payment: Payment) {
   const { booking } = useReceiptBooking(payment.bookingId);
   const { data: membership } = usePaidMembership(payment.membershipId);
-  const paidFor = booking ?? membership;
-  return paidFor && { name: paidFor.customerName, phone: paidFor.customerPhone };
+  return booking ?? membership;
 }
 
 const SummarySkeleton = () => (
@@ -494,7 +507,9 @@ function Amounts({ payment, reading }: { payment: Payment; reading: ReceiptReadi
       className={`grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 tt-surface p-4 ${TONE_CLASS[tone]}`}
     >
       <div className="grid gap-0.5">
-        <dt className="text-xs text-muted">{m.amountDue}</dt>
+        <dt className="text-xs text-muted">
+          {payment.status === "ACCEPTED" ? m.amountAccepted : m.amountDue}
+        </dt>
         <dd className="text-xl font-semibold tabular-nums">{formatMoney(payment.amount)}</dd>
       </div>
       <span
@@ -577,25 +592,52 @@ function Reading({ reading }: { reading: ReceiptReading | null }) {
   );
 }
 
+/** What staff may accept: the amount due, what the AI read, and at most what's left of the price. */
+type Received = { due: Money; read: Money | null; most: Money };
+
+const WHOLE_RUPEES = /^[1-9]\d*$/;
+const wholeRupees = (money: Money) => Math.floor(money.amount / lkr(1).amount);
+
+/** What the AI read, or the amount due when it read nothing, never above what may be accepted. */
+function startingRupees({ due, read, most }: Received) {
+  const readRupees = read && read.currency === due.currency ? wholeRupees(read) : 0;
+  return String(Math.min(readRupees > 0 ? readRupees : wholeRupees(due), wholeRupees(most)));
+}
+
 type DecideProps = Required<Pick<Props, "onDecide">> &
   Pick<Props, "deciding"> & {
     verdict: Verdict;
     customerName: string | undefined;
+    /** Set when staff are asked how much was received. */
+    received: Received | undefined;
     withKeys: boolean;
     pauseFirst: boolean;
   };
 
 /** PAY-04, PAY-05: Accept at once; Reject swaps in the reason, as the customer is sent it. */
-function Decide({ onDecide, deciding, verdict, customerName, withKeys, pauseFirst }: DecideProps) {
+function Decide({
+  onDecide,
+  deciding,
+  verdict,
+  customerName,
+  received,
+  withKeys,
+  pauseFirst,
+}: DecideProps) {
   const [rejecting, setRejecting] = useState(false);
+  const [typedRupees, setRupees] = useState<string>();
   const paused = usePause(pauseFirst);
   const busy = deciding !== undefined;
+  const rupees = typedRupees ?? (received ? startingRupees(received) : "");
+  const amount = received && { ...lkr(Number(rupees)), currency: received.most.currency };
+  const amountProblem = received && amountProblemOf(rupees, received.most);
   const idle = !busy && !paused;
-  const accept = () => onDecide("ACCEPTED");
+  const canAccept = idle && !amountProblem;
+  const accept = () => onDecide("ACCEPTED", amount ? { amount } : undefined);
   useReceiptKeys(
     rejecting
       ? { Escape: busy ? undefined : () => setRejecting(false) }
-      : { a: idle ? accept : undefined, r: idle ? () => setRejecting(true) : undefined },
+      : { a: canAccept ? accept : undefined, r: idle ? () => setRejecting(true) : undefined },
     withKeys,
   );
   // When every check passes, Accept is the likely press, so it takes the room.
@@ -606,7 +648,7 @@ function Decide({ onDecide, deciding, verdict, customerName, withKeys, pauseFirs
       <RejectStep
         suggested={SUGGESTED_REASON[verdict]}
         customerName={customerName}
-        onReject={(reason) => onDecide("REJECTED", reason)}
+        onReject={(rejectReason) => onDecide("REJECTED", { rejectReason })}
         onBack={() => setRejecting(false)}
         isPending={deciding === "REJECTED"}
       />
@@ -614,8 +656,17 @@ function Decide({ onDecide, deciding, verdict, customerName, withKeys, pauseFirs
   return (
     // While paused the buttons stay dim instead of greyed out, so they can fade in when ready.
     <div
-      className={`transition-opacity duration-(--tt-dur-3) ease-(--tt-ease) ${paused ? "opacity-40 [--disabled-opacity:1]" : ""}`}
+      className={`grid gap-4 transition-opacity duration-(--tt-dur-3) ease-(--tt-ease) ${paused ? "opacity-40 [--disabled-opacity:1]" : ""}`}
     >
+      {received && amount && (
+        <AmountReceived
+          received={received}
+          rupees={rupees}
+          onChange={setRupees}
+          amount={amount}
+          problem={amountProblem}
+        />
+      )}
       <div role="group" aria-label={m.decisions} className="flex animate-tt-rise gap-2">
         <KeyHint shortcut={m.keys.accept} isOn={withKeys}>
           <LoadingButton
@@ -623,7 +674,7 @@ function Decide({ onDecide, deciding, verdict, customerName, withKeys, pauseFirs
             icon={CircleCheck}
             className={`tt-accept min-w-0 rounded-full shadow-[0_10px_22px_-12px_var(--tt-tone-good)] ${leaning ? "flex-[2]" : "flex-1"}`}
             isPending={deciding === "ACCEPTED"}
-            isDisabled={paused || (busy && deciding !== "ACCEPTED")}
+            isDisabled={paused || !!amountProblem || (busy && deciding !== "ACCEPTED")}
             onPress={accept}
           >
             {m.accept}
@@ -642,6 +693,67 @@ function Decide({ onDecide, deciding, verdict, customerName, withKeys, pauseFirs
           </Button>
         </KeyHint>
       </div>
+    </div>
+  );
+}
+
+function amountProblemOf(rupees: string, most: Money) {
+  if (!WHOLE_RUPEES.test(rupees)) return prices.priceInvalid;
+  if (lkr(Number(rupees)).amount > most.amount) return m.atMost(formatMoney(most));
+  return undefined;
+}
+
+type AmountReceivedProps = {
+  received: Received;
+  rupees: string;
+  onChange: (rupees: string) => void;
+  amount: Money;
+  problem: string | undefined;
+};
+
+/** D-98 to D-100: the money that really arrived, one press away, and what that leaves to pay. */
+function AmountReceived({ received, rupees, onChange, amount, problem }: AmountReceivedProps) {
+  const { due, read, most } = received;
+  const choices = [
+    read && read.currency === due.currency && { money: read, label: m.asRead },
+    { money: due, label: m.due },
+    { money: most, label: m.fullPrice },
+  ].flatMap((choice) => {
+    if (!choice || wholeRupees(choice.money) < 1 || choice.money.amount > most.amount) return [];
+    const value = String(wholeRupees(choice.money));
+    return [{ value, label: `${formatMoney(lkr(Number(value)))} ${choice.label}` }];
+  });
+  const presets = choices.filter(
+    (choice, index) => choices.findIndex(({ value }) => value === choice.value) === index,
+  );
+  const left = { ...most, amount: most.amount - amount.amount };
+  const short = amount.amount < due.amount;
+  return (
+    <div className="grid animate-tt-rise gap-2">
+      <PresetPills
+        name="received"
+        label={m.howMuchReceived}
+        presets={presets}
+        value={rupees}
+        onChange={onChange}
+        otherLabel={m.otherAmount}
+        fieldLabel={m.amountReceived}
+        validate={() => problem ?? null}
+        error={problem}
+      />
+      {!problem && (
+        <p
+          key={left.amount === 0 ? "paid" : "left"}
+          className={`flex animate-tt-fade items-center gap-1.5 text-sm tabular-nums ${TONE_CLASS[left.amount === 0 ? "good" : short ? "watch" : "off"]} ${left.amount === 0 || short ? "tt-tone-text" : "text-muted"}`}
+        >
+          {left.amount === 0 ? (
+            <CircleCheck aria-hidden size={15} />
+          ) : (
+            <Scale aria-hidden size={15} />
+          )}
+          {left.amount === 0 ? m.fullyPaid : m.leftToPay(formatMoney(left))}
+        </p>
+      )}
     </div>
   );
 }
