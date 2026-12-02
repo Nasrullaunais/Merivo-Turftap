@@ -60,6 +60,8 @@ export const Payment = z
     decidedAt: Timestamp.nullable(),
     /** The staff member who checked the receipt or recorded the cash or refund. */
     decidedBy: Id.nullable(),
+    /** That staff member's name, or their phone number while they have no name. */
+    decidedByName: z.string().nullable(),
     createdAt: Timestamp,
     updatedAt: Timestamp,
   })

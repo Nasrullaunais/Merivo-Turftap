@@ -9,7 +9,7 @@ import type {
   SendTransferReceipt,
   UpdatePayment,
 } from "@turftap/contract";
-import { REFUND_ROLES } from "@turftap/contract";
+import { phoneShown, REFUND_ROLES } from "@turftap/contract";
 
 import type { AuthContext } from "../../lib/auth/context";
 import { transaction } from "../../lib/db";
@@ -20,6 +20,7 @@ import * as bookingsService from "../bookings/bookings.service";
 import * as filesService from "../files/files.service";
 import * as membershipsService from "../memberships/memberships.service";
 import * as historyService from "../history/history.service";
+import * as usersService from "../platform/users.service";
 import * as venuesService from "../venues/venues.service";
 import { paymentErrors } from "./payments.errors";
 import { readReceiptJob } from "./payments.jobs";
@@ -81,20 +82,30 @@ const isInUse = ({ status }: Payable) =>
 const isCustomerSide = (auth: AuthContext) =>
   auth.actor === "customer" || auth.actor === "assistant";
 
-/** Whoever may see a payment sees its Receipt Reading and opens its receipt through a fresh link. */
+/**
+ * Whoever may see a payment sees its Receipt Reading, opens its receipt through a fresh link, and
+ * sees who decided it: their name, or their phone until staff have names (T65).
+ */
 async function withReceipts(auth: AuthContext, payments: StoredPayment[]) {
   const fileIds = payments.flatMap(({ fileId }) => (fileId === null ? [] : [fileId]));
-  const [urls, readings] = await Promise.all([
+  const deciderIds = payments.flatMap(({ decidedBy }) => (decidedBy === null ? [] : [decidedBy]));
+  const [urls, readings, deciders] = await Promise.all([
     filesService.receiptUrls(auth, fileIds),
     paymentsRepository.readingsOf(
       auth.tenantId,
       payments.map(({ id }) => id),
     ),
+    usersService.usersByIds([...new Set(deciderIds)]),
   ]);
+  const deciderNames = new Map(
+    deciders.map((user) => [user.id, user.name ?? phoneShown(user.phone)]),
+  );
   return payments.map(({ fileId, ...payment }) => ({
     ...payment,
     receiptUrl: fileId === null ? null : (urls.get(fileId) ?? null),
     receiptReading: readings.get(payment.id) ?? null,
+    decidedByName:
+      payment.decidedBy === null ? null : (deciderNames.get(payment.decidedBy) ?? null),
   }));
 }
 

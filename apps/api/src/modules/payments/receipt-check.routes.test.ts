@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "bun:test";
 
-import { sql } from "drizzle-orm";
+import { phoneShown } from "@turftap/contract";
+import { eq, sql } from "drizzle-orm";
 
 import { db, pool } from "../../lib/db";
 import { addDays, instantAt, todayIn } from "../../lib/time";
@@ -20,6 +21,7 @@ import {
   venueInput,
 } from "../../test/fixtures";
 import * as bookingExpiryService from "../bookings/booking-expiry.service";
+import { users } from "../platform/platform.tables";
 import * as paymentsService from "./payments.service";
 
 const TIME_ZONE = "Asia/Colombo";
@@ -176,6 +178,36 @@ describe("PAY-04, PAY-05 accept or reject a receipt", () => {
         values: [expect.any(String), expect.any(String), expect.any(String)],
       },
     ]);
+  });
+
+  it("check_namesWhoDecided_toEveryoneWhoReadsThePayment", async () => {
+    const { paymentId } = await waitingForCheck();
+    await db().update(users).set({ name: "Kamal" }).where(eq(users.id, tenant.manager.userId));
+
+    await accept(asManager(), paymentId);
+
+    const read = await call("GET", `/v1/payments/${paymentId}`, asFrontDesk());
+    expect(read.body.data).toMatchObject({
+      decidedBy: tenant.manager.userId,
+      decidedByName: "Kamal",
+    });
+  });
+
+  it("check_byStaffWithNoName_namesThemByTheirPhone", async () => {
+    const { paymentId } = await waitingForCheck();
+
+    const reply = await reject(asFrontDesk(), paymentId);
+
+    expect(reply.body.data.decidedByName).toBe(phoneShown(tenant.frontDesk.phone));
+    expect(reply.body.data.decidedByName).toStartWith("070");
+  });
+
+  it("waitingReceipt_namesNobody", async () => {
+    const { paymentId } = await waitingForCheck();
+
+    const read = await call("GET", `/v1/payments/${paymentId}`, asFrontDesk());
+
+    expect(read.body.data).toMatchObject({ decidedBy: null, decidedByName: null });
   });
 
   it("accept_queuesAReminderThreeHoursBeforeStart", async () => {

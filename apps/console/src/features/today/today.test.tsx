@@ -161,6 +161,7 @@ const receipt: Payment = {
   createdBy: null,
   decidedAt: null,
   decidedBy: null,
+  decidedByName: null,
   createdAt: "2026-12-02T04:20:00.000Z",
   updatedAt: "2026-12-02T04:20:00.000Z",
 };
