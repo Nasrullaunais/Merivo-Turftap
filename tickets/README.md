@@ -90,6 +90,18 @@ Status: `todo`, `doing`, `done`, `blocked` (waiting on a decision or an outside 
 | [T57](T57-console-quick-walk-in.md) | Quick walk-in from Today | TOD-02, TOD-03 | T56, T49 | done |
 | [T58](T58-console-get-set-up.md) | Get set up | TOD-05 | T56 | done |
 | [T59](T59-channels.md) | Channels | SUM-05 | T53, T56 | done |
+| **L. Fixes from the QA review (2026-12-02)** |||||
+| [T61](T61-receipt-swap.md) | The open receipt never swaps by itself | PAY-04, PAY-07 | | todo |
+| [T62](T62-amount-received.md) | Accept the amount really received | PAY-03, PAY-04 | T61 | todo |
+| [T63](T63-longest-online-booking.md) | Longest online booking, set per resource | BKG-02, VEN-04 | | todo |
+| [T64](T64-live-updates-access.md) | Live updates stop when access is gone | SIG-04, SIG-06 | | todo |
+| [T65](T65-staff-names.md) | Staff have names | SIG-03, HIS-01 | | todo |
+| [T66](T66-double-press-guard.md) | One press, one action | BKG-02, BKG-04 | | todo |
+| [T67](T67-error-pages-and-screen-bugs.md) | Error pages and small screen bugs | POR-05, PAY-07 | T66 | todo |
+| [T68](T68-go-live-safety.md) | Go-live safety: limits, faster free slots, headers | BKG-01 | | todo |
+| [T69](T69-tenant-checked-links.md) | The database refuses links between tenants | | | todo |
+| [T70](T70-opening-hours-stretches.md) | Opening hours as open stretches, late into the night | VEN-01, BKG-01 | T68 | todo |
+| [T71](T71-move-a-booking.md) | Staff move a booking; ended bookings stay put | BKG-07, BKG-11 | T70 | todo |
 
 ## Open decisions
 
@@ -192,6 +204,29 @@ Settled in a grilling session with the user. Each answer is written here, then i
 | D-93 | How does Today arrive? | Sections rise in order of importance; numbers count up once | Yes |
 | D-94 | In what order is it built? | T53 merges, then T56, T57, T58, T59 | Yes |
 | D-95 | Where do the Assistant and the demo run, and what happens to that server at go-live? | The VPS stays the dev and demo server for good, with the Assistant and pretend Meta behind the demo link; go-live is on a second server | Yes. New code reaches it by tags only. n8n moves to the latest stable (3.4.1) on both; its editor is reached by SSH tunnel only (T60) |
+| D-96 | Someone else decides the receipt a staff member has open. What does their screen do? | Keep it, marked | Yes (2026-12-03): it stays, marked "Already accepted by …", and **Next receipt** replaces Accept and Reject (T61) |
+| D-97 | After your own decision the next receipt slides in; a second tap could accept it unseen | Slide in, buttons wait | Yes: its buttons work after about 1 second (T61) |
+| D-98 | A receipt for less than the amount due is accepted. What happens? | Confirm it; the rest is Balance | Yes. Staff enter the amount received (T62) |
+| D-99 | When do staff see the amount box? | Only when the AI's amount differs or it couldn't read | Yes, filled in with what the AI read |
+| D-100 | How much may staff enter? | Up to the full price | Yes. More than the price is refused; the venue settles extra money outside TurfTap |
+| D-101 | Does the "confirmed" message mention a short payment? | Yes | Yes: what was received and what's left to pay at the venue |
+| D-102 | How do staff get a name? | The Owner types it | Yes: required in Add staff, per business, changeable by the Owner; the new-business script asks the first Owner's. Unnamed staff show their phone (T65) |
+| D-103 | Removed staff: how fast does access end? | Clear the cache at once | 5 minutes is fine for requests. The live-updates stream re-checks on the same schedule and closes; the console then shows "You no longer have access" (T64) |
+| D-104 | Where does the online length limit come from? | Fixed per kind of resource | A setting per resource, **Longest online booking**: one slot to 6 hours, default 3 h courts, 2 h tables. Staff unlimited (T63) |
+| D-105 | How are request limits counted? | Per person, in the API | Yes: per signed-in person, per customer phone for the Assistant, per address only when signed out (T68) |
+| D-106 | Keep free-slot answers for a few seconds? | No cache | No cache (T68) |
+| D-107 | Off-site backups now, or on the go-live server? | Now, to R2 | Wait for the go-live server (T44) |
+| D-108 | Auth0 in this round? | Keep it as T42 | Yes, separate |
+| D-109 | Double taps | One shared button | Yes (T66) |
+| D-110 | Faint text | Darken just enough | Yes, shown to the user before and after (T67) |
+| D-111 | Venues open past midnight, or with a break | Ask owners | Build it: open stretches per weekday, each may end up to 04:00 next morning; painted on a weekly grid; anything else is closed (T70) |
+| D-112 | Which day does 00:30 belong to? | The night it started | The calendar date. A Closed Date closes that date only. A booking across midnight shows on both days, marked (T70) |
+| D-113 | One transfer for several bookings? | Ask with OQ-01 | Never needed: one receipt per booking, series bookings too |
+| D-114 | Linked courts (full court = two halves)? | Ask owners | Not needed |
+| D-115 | Slot lengths beyond 15, 30, 60 minutes? | Leave as is | Leave as is |
+| D-116 | Cancel a booking that already ended? | Owner only | Yes (T71) |
+| D-117 | Moving a booking | Owners' list first | Build a staff-only move now: same kind and venue, same length, confirmed or unpaid, before it starts; price worked out again; reminder moves; no message (T71) |
+| D-118 | Database-checked tenant links | Add now | Yes (T69) |
 
 ## Open questions for venue owners
 
@@ -204,3 +239,4 @@ Business rules to confirm with real venue owners. A ticket that depends on one s
 | OQ-03 | Memberships at a Pay at Venue venue: is a membership bought online active straight away and paid at the desk on the first visit, or can't it be bought online at all? | T23 (that rule only) | |
 | OQ-04 | A booking made close to its start gets the full Payment Time Limit, so its pay-by time can fall after the game starts (booked 8:47 pm Friday for 8:00 pm Saturday, with a 24-hour limit). Should the pay-by time be cut to the start time, or to some time before it, such as an hour? Or should such late bookings be Pay at Venue only? | Nothing yet (today's rule stays) | |
 | OQ-05 | The Owner can now change a venue's opening hours in the Staff Console. Bookings already made outside the new hours stay as they are, and nobody is told. Should the console list those bookings before saving (as closing a date does), refuse the change, or is keeping them fine? | Nothing yet (today's rule stays) | |
+| OQ-06 | Should a booking the customer didn't turn up for be marked "no-show", and counted per customer? | Nothing yet | |
