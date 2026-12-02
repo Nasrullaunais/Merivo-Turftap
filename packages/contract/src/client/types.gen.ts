@@ -561,6 +561,10 @@ export type CreatePayment = RecordPayment | SendTransferReceipt;
 export type UpdatePayment = {
     status: 'PENDING_CHECK' | 'ACCEPTED' | 'REJECTED';
     rejectReason?: string;
+    amount?: {
+        amount: number;
+        currency: 'LKR';
+    };
 };
 
 export type Photo = {

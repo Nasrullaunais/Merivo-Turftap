@@ -9,6 +9,8 @@ export const WHATSAPP_TEMPLATES = {
   bookingCancelled: "booking_cancelled",
   /** Values: venue name, resource name, start time in the venue's time zone (PAY-04). */
   bookingConfirmed: "booking_confirmed",
+  /** Values: as bookingConfirmed, then the amount received and what's left to pay (D-101). */
+  bookingConfirmedPartPaid: "booking_confirmed_part_paid",
   /** Values: venue name, resource name, start time, reason, new time limit to pay by (PAY-05). */
   receiptRejected: "receipt_rejected",
   /** Values: venue name, resource name, first cancelled start time, bookings cancelled, reason (BKG-09). */
@@ -17,6 +19,8 @@ export const WHATSAPP_TEMPLATES = {
   bookingReminder: "booking_reminder",
   /** Values: venue name, plan name, start date, end date (MEM-02, MEM-03). */
   membershipActive: "membership_active",
+  /** Values: as membershipActive, then the amount received and what's left to pay (D-101). */
+  membershipActivePartPaid: "membership_active_part_paid",
   /** Values: venue name, plan name, start date (MEM-02, not paid in time). */
   membershipExpired: "membership_expired",
   /** Values: venue name, plan name, start date, reason. */

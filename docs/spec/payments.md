@@ -22,6 +22,8 @@ As **Staff**, I want the AI to read each receipt and compare it with the booking
 As **Staff**, I want to accept a receipt, so that the booking or membership is confirmed.
 - Given I accept, when it's saved, then the booking or membership is confirmed and the customer gets a WhatsApp message.
 - Given two staff check the same receipt at once, when both save, then only the first counts and the other is told it changed meanwhile.
+- Given the AI read a different amount, or couldn't read one, when I accept, then I'm asked how much was received, starting with what the AI read. Anything above zero up to the full price (minus what's already paid) is accepted; more is refused, and the venue settles extra money outside TurfTap.
+- Given less than the amount due was received, when I accept, then the booking or membership is still confirmed, the rest is its Balance, and the WhatsApp message says what was received and what's left to pay at the venue.
 
 ## PAY-05 Reject a receipt
 As **Staff**, I want to reject a receipt with a reason, so that the customer can send a correct one.
