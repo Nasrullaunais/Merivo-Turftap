@@ -1,6 +1,6 @@
 # T62 Accept the amount really received
 
-Status: todo · Stories: `PAY-03`, `PAY-04` · Depends on: T61 · Decisions: **D-98**, **D-99**, **D-100**, **D-101**
+Status: done · Stories: `PAY-03`, `PAY-04` · Depends on: T61 · Decisions: **D-98**, **D-99**, **D-100**, **D-101**
 
 ## Goal
 An accepted receipt records the money that really arrived, not always the amount due (`payments.service.ts`, `amount: payable.amountDue.amount`).
