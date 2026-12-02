@@ -43,7 +43,7 @@ export function StatusPage(props: Props) {
         aria-hidden
         className="tt-relic top-[78%] left-[16%] w-12 opacity-80 blur-[1.5px] sm:left-[22%] sm:w-16 [--tt-relic-delay:650ms] [--tt-relic-from-x:-140px]"
       >
-        <span className="tt-relic-float [--tt-float-delay:-2.5s] [--tt-tilt:24deg]">
+        <span className="tt-relic-float [--tt-float-for:1.7s] [--tt-float-swings:3] [--tt-tilt:24deg]">
           <Relic kind={relics[1]} className="block w-full" />
         </span>
       </span>

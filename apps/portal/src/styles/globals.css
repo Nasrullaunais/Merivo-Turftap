@@ -132,13 +132,13 @@
   }
 }
 
-/* The step you are on breathes softly, so the eye finds it. */
+/* The step you are on breathes twice, so the eye finds it, then rests. */
 @utility tt-beacon {
   position: absolute;
   inset: 0;
   border-radius: 9999px;
   background: var(--tt-tone);
-  animation: tt-beacon 2400ms var(--tt-ease) 600ms infinite both;
+  animation: tt-beacon 2400ms var(--tt-ease) 600ms 2 both;
 }
 @keyframes tt-beacon {
   0% {
@@ -333,10 +333,11 @@ body {
   animation-delay: var(--tt-relic-delay, 0ms);
   filter: drop-shadow(0 18px 22px rgb(3 10 40 / 0.45)) blur(var(--tt-relic-blur, 0));
 }
+/* Floats for about 5 seconds, then rests at the end of a swing: endless motion keeps the GPU busy. */
 @utility tt-relic-float {
   display: block;
-  animation: tt-float var(--tt-float-for, 7s) ease-in-out var(--tt-float-delay, 0s) infinite
-    alternate;
+  animation: tt-float var(--tt-float-for, 2.5s) ease-in-out var(--tt-float-delay, 0s)
+    var(--tt-float-swings, 2) alternate both;
 }
 @utility tt-relic-drift {
   display: block;
@@ -470,6 +471,8 @@ html {
   }
   .tt-reveal,
   .tt-relic-drift,
+  .tt-relic-float,
+  .tt-beacon,
   .tt-bar {
     animation: none !important;
   }
