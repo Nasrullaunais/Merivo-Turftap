@@ -22,8 +22,8 @@ describe("HIS-01 staff changes are recorded", () => {
   });
 
   const addManager = async (phone = uniquePhone()) =>
-    (await call("POST", "/v1/staff", asStaff(tenant), { phone, role: "MANAGER" })).body.data
-      .id as number;
+    (await call("POST", "/v1/staff", asStaff(tenant), { phone, name: "Nadeesha", role: "MANAGER" }))
+      .body.data.id as number;
 
   it("createUpdateAndDelete_recordTenantWideEntriesWithoutThePhone", async () => {
     const phone = uniquePhone();
@@ -41,13 +41,28 @@ describe("HIS-01 staff changes are recorded", () => {
         venueId: null,
         actorType: "staff",
         userId: tenant.owner.userId,
-        changes: { phone: "changed", role: [null, "MANAGER"], allVenues: [null, true] },
+        changes: {
+          phone: "changed",
+          name: "changed",
+          role: [null, "MANAGER"],
+          allVenues: [null, true],
+        },
       },
       { action: "staff.updated" },
       { action: "staff.deleted", changes: { role: ["MANAGER", null] } },
     ]);
     expect(entries[1]!.changes).toEqual({ allVenues: [true, false], venueIds: [[], [venueId]] });
     expect(JSON.stringify(entries)).not.toContain(phone.slice("+94".length));
+    expect(JSON.stringify(entries)).not.toContain("Nadeesha");
+  });
+
+  it("rename_recordsThatTheNameChangedWithoutEitherName", async () => {
+    const staffId = await addManager();
+    await call("PATCH", `/v1/staff/${staffId}`, asStaff(tenant), { name: "Ruwan" });
+
+    const [, renamed] = await historyOf("staff", staffId);
+    expect(renamed).toMatchObject({ action: "staff.updated", changes: { name: "changed" } });
+    expect(JSON.stringify(renamed)).not.toContain("Ruwan");
   });
 
   it("delete_byAManagerLimitedToOneVenue_recordsEveryVenueOfTheStaffMember", async () => {

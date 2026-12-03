@@ -12,7 +12,12 @@ describe("HIS-01 Platform Admin changes are recorded", () => {
   it("tenantCreate_recordsTheTenantAndItsFirstOwnerWithTheScriptRun", async () => {
     const slug = `h-${crypto.randomUUID().slice(0, 8)}`;
     const tenant = await runWithRequestContext({ requestId: "script-1" }, () =>
-      tenantsService.create({ slug, name: "Kick Off", ownerPhone: uniquePhone() }),
+      tenantsService.create({
+        slug,
+        name: "Kick Off",
+        ownerPhone: uniquePhone(),
+        ownerName: "Saman",
+      }),
     );
 
     expect(await historyOf("tenant", tenant.id)).toMatchObject([

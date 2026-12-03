@@ -277,6 +277,7 @@ const receiptSent = (payment: Payment) => ({
   reason: null,
   actorType: "assistant",
   actorName: null,
+  actorPhone: null,
   createdAt: payment.createdAt,
 });
 

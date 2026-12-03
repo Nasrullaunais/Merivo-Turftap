@@ -60,6 +60,7 @@ const entry = (fields: Partial<HistoryEntry> & Pick<HistoryEntry, "id">): Histor
   reason: null,
   actorType: "staff",
   actorName: "Ruwan",
+  actorPhone: null,
   createdAt: "2027-01-20T02:00:00.000Z",
   ...fields,
 });
@@ -89,6 +90,7 @@ const staffAdded = entry({
   changes: { phone: "changed", role: [null, "FRONT_DESK"], userId: [null, 80] },
   actorType: "platform_admin",
   actorName: null,
+  actorPhone: null,
   createdAt: "2027-01-14T04:00:00.000Z",
 });
 
@@ -167,6 +169,15 @@ describe("HIS-03 the tenant's History", () => {
     expect(screen.getByText("3 changes")).toBeInTheDocument();
   });
 
+  it("list_showsStaffWithNoNameYetByTheirPhone", async () => {
+    const unnamed = entry({ id: 4, actorName: null, actorPhone: "+94770001111" });
+    mockHistoryApi({ history: () => ok(page([unnamed])) });
+    renderApp("/history");
+
+    const list = await timeline();
+    expect(await list.findByText("by 077 000 1111")).toBeInTheDocument();
+  });
+
   it("list_showsWhatChangedButNotIdsOrPersonalValues", async () => {
     mockHistoryApi();
     renderApp("/history");
@@ -224,6 +235,7 @@ describe("HIS-03 the tenant's History", () => {
       action: "booking.expired",
       actorType: "system",
       actorName: null,
+      actorPhone: null,
     });
     mockHistoryApi({
       history: (query) =>

@@ -314,6 +314,7 @@ export type HistoryEntry = {
     reason: string | null;
     actorType: 'staff' | 'customer' | 'assistant' | 'system' | 'platform_admin' | 'provider';
     actorName: string | null;
+    actorPhone: string | null;
     createdAt: string;
 };
 
@@ -412,12 +413,14 @@ export type Staff = {
 
 export type CreateStaff = {
     phone: string;
+    name: string;
     role: StaffRole;
     allVenues?: boolean;
     venueIds?: Array<number>;
 };
 
 export type UpdateStaff = {
+    name?: string;
     role?: StaffRole;
     allVenues?: boolean;
     venueIds?: Array<number>;

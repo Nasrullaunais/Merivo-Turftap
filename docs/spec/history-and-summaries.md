@@ -7,7 +7,8 @@ As an **Owner**, I want every change to my tenant's data recorded, so that I can
 - Every create, change, status change and delete is recorded: bookings, Repeat Series, payments, memberships, check-ins, customers, venues, resources, prices, Closed Dates, Blocked Times, photos, Membership Plans, staff and their roles.
 - Each entry says what happened ("booking cancelled", "receipt rejected"), the old and new value of each field that changed, the reason when there is one, who did it and when.
 - Who did it is a staff member, a customer on the portal, the Assistant acting for a customer, TurfTap itself (a booking expiring, a membership ending), or a Platform Admin. Later, an online payment provider joins this list.
-- Given a customer's name or phone number changes, then the entry says it changed but doesn't keep the old or new value.
+- A staff member is named as their tenant names them, or by their phone number while they have no name (D-102).
+- Given a customer's or staff member's name or phone number changes, then the entry says it changed but doesn't keep the old or new value.
 - Nobody can change or delete an entry, not even TurfTap's own code. Entries are kept forever.
 - Given a change fails, then nothing is recorded for it.
 

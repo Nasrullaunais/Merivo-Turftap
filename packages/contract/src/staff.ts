@@ -3,6 +3,7 @@ import { z } from "zod";
 import { Id, PhoneInput, PhoneNumber, Timestamp } from "./common";
 
 const MAX_VENUE_IDS = 100;
+const MAX_NAME_LENGTH = 80;
 
 export const STAFF_ROLES = ["OWNER", "MANAGER", "FRONT_DESK"] as const;
 export const StaffRole = z.enum(STAFF_ROLES).meta({ id: "StaffRole" });
@@ -15,6 +16,7 @@ export const Staff = z
     /** The person's id across tenants; History names who made a change by it. */
     userId: Id,
     phone: PhoneNumber,
+    /** This tenant's name for them (D-102). Null for staff added before names were asked for. */
     name: z.string().nullable(),
     role: StaffRole,
     /** Owners always have every venue. Otherwise, false means only the venues in `venueIds`. */
@@ -27,9 +29,12 @@ export const Staff = z
 
 const VenueIds = z.array(Id).max(MAX_VENUE_IDS);
 
+export const StaffName = z.string().trim().min(1).max(MAX_NAME_LENGTH);
+
 export const CreateStaff = z
   .object({
     phone: PhoneInput,
+    name: StaffName,
     role: StaffRole,
     allVenues: z.boolean().default(true),
     venueIds: VenueIds.default([]),
@@ -37,7 +42,7 @@ export const CreateStaff = z
   .meta({ id: "CreateStaff" });
 
 export const UpdateStaff = z
-  .object({ role: StaffRole, allVenues: z.boolean(), venueIds: VenueIds })
+  .object({ name: StaffName, role: StaffRole, allVenues: z.boolean(), venueIds: VenueIds })
   .partial()
   .meta({ id: "UpdateStaff" });
 

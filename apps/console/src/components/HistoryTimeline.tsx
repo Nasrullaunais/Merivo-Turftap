@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import m from "../i18n/en/history";
 import { Avatar } from "./Avatar";
-import { ACTOR_ICONS, actionLook, SUBJECT_LOOK } from "./historyLook";
+import { ACTOR_ICONS, actionLook, actorShown, SUBJECT_LOOK } from "./historyLook";
 import { HUE_CLASS, HUE_COLOUR, sweepIndex, TONE_COLOUR } from "./look";
 import { dayHeading, type HistoryDay, useHistoryDays } from "./useHistoryDays";
 
@@ -214,7 +214,7 @@ function EntryTile({ entry }: { entry: HistoryEntry }) {
 /** Who did it: a person by their face, the Assistant and TurfTap by their icon. */
 function Actor({ entry }: { entry: HistoryEntry }) {
   const Icon = ACTOR_ICONS[entry.actorType];
-  const who = entry.actorName ?? m.actors[entry.actorType];
+  const who = actorShown(entry);
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5">
       {entry.actorName ? (

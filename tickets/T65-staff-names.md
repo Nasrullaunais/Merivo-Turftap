@@ -1,6 +1,6 @@
 # T65 Staff have names
 
-Status: todo · Stories: `SIG-03`, `SIG-04`, `HIS-01`, `PLA-01` · Depends on: none · Decision: **D-102**
+Status: done · Stories: `SIG-03`, `SIG-04`, `HIS-01`, `PLA-01` · Depends on: none · Decision: **D-102**
 
 ## Goal
 History and the staff list say who someone is. Today staff are added by phone only, so History shows "A staff member".

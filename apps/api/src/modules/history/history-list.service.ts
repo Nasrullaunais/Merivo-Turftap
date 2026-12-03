@@ -14,6 +14,7 @@ import * as customersService from "../customers/customers.service";
 import * as membershipsService from "../memberships/memberships.service";
 import * as paymentsService from "../payments/payments.service";
 import * as usersService from "../platform/users.service";
+import * as staffService from "../staff/staff.service";
 import * as historyRepository from "./history.repository";
 import type { historyEntries } from "./history.tables";
 
@@ -50,25 +51,33 @@ async function checkAccess(auth: AuthContext, { subjectType, subjectId }: Histor
   await access.get(auth, subjectId);
 }
 
-/** Names are looked up when read, so a renamed person shows their name of today. */
+/**
+ * Names are looked up when read, so a renamed person shows their name of today. Staff are named
+ * as this tenant names them; one with no name here is shown by their phone.
+ */
 async function withActorNames(tenantId: number, rows: Row[]): Promise<HistoryEntry[]> {
   const idsOf = (actorType: Row["actorType"], id: (row: Row) => number | null) => [
     ...new Set(rows.filter((row) => row.actorType === actorType).flatMap((row) => id(row) ?? [])),
   ];
-  const [users, customers] = await Promise.all([
-    usersService.usersByIds(idsOf("staff", (row) => row.userId)),
+  const staffIds = idsOf("staff", (row) => row.userId);
+  const [users, staffNames, customers] = await Promise.all([
+    usersService.usersByIds(staffIds),
+    staffService.namesByUser(tenantId, staffIds),
     customersService.contactsOf(
       tenantId,
       idsOf("customer", (row) => row.customerId),
     ),
   ]);
-  const staffNames = new Map(users.map((user) => [user.id, user.name]));
-  const nameOf = ({ actorType, userId, customerId }: Row) => {
-    if (actorType === "staff" && userId) return staffNames.get(userId) ?? null;
-    if (actorType === "customer" && customerId) return customers.get(customerId)?.name ?? null;
-    return null;
+  const phones = new Map(users.map((user) => [user.id, user.phone]));
+  const actorOf = ({ actorType, userId, customerId }: Row) => {
+    if (actorType === "staff" && userId) {
+      const name = staffNames.get(userId) ?? null;
+      return { actorName: name, actorPhone: name ? null : (phones.get(userId) ?? null) };
+    }
+    const customerName = actorType === "customer" && customerId && customers.get(customerId)?.name;
+    return { actorName: customerName || null, actorPhone: null };
   };
-  return rows.map((row) => ({ ...row, actorName: nameOf(row) }));
+  return rows.map((row) => ({ ...row, ...actorOf(row) }));
 }
 
 /**

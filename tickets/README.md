@@ -95,7 +95,7 @@ Status: `todo`, `doing`, `done`, `blocked` (waiting on a decision or an outside 
 | [T62](T62-amount-received.md) | Accept the amount really received | PAY-03, PAY-04 | T61 | done |
 | [T63](T63-longest-online-booking.md) | Longest online booking, set per resource | BKG-02, VEN-04 | | done |
 | [T64](T64-live-updates-access.md) | Live updates stop when access is gone | SIG-04, SIG-06 | | done |
-| [T65](T65-staff-names.md) | Staff have names | SIG-03, HIS-01 | | todo |
+| [T65](T65-staff-names.md) | Staff have names | SIG-03, HIS-01 | | done |
 | [T66](T66-double-press-guard.md) | One press, one action | BKG-02, BKG-04 | | todo |
 | [T67](T67-error-pages-and-screen-bugs.md) | Error pages and small screen bugs | POR-05, PAY-07 | T66 | todo |
 | [T68](T68-go-live-safety.md) | Go-live safety: limits, faster free slots, headers | BKG-01 | | todo |

@@ -1,4 +1,4 @@
-import { PhoneInput } from "@turftap/contract";
+import { PhoneInput, StaffName } from "@turftap/contract";
 import { z } from "zod";
 
 import type { AuthContext } from "../../lib/auth/context";
@@ -47,11 +47,12 @@ const CreateTenant = z.object({
   slug: Slug,
   name: z.string().trim().min(1).max(MAX_TENANT_NAME_LENGTH),
   ownerPhone: PhoneInput,
+  ownerName: StaffName,
 });
 
 /** PLA-01: the tenant and its first Owner, who gets a WhatsApp welcome with the console link. */
 export async function create(input: z.input<typeof CreateTenant>) {
-  const { slug, name, ownerPhone } = parse(CreateTenant, input);
+  const { slug, name, ownerPhone, ownerName } = parse(CreateTenant, input);
   return transaction(async () => {
     const tenant = await platformRepository.insertTenant({ slug, name });
     const auth = platformAdminAt(tenant.id);
@@ -61,8 +62,8 @@ export async function create(input: z.input<typeof CreateTenant>) {
       venueId: null,
       changes: historyService.changesOf(null, tenant),
     });
-    await staffService.addFirstOwner(auth, ownerPhone);
-    return { ...tenant, ownerPhone };
+    await staffService.addFirstOwner(auth, ownerPhone, ownerName);
+    return { ...tenant, ownerPhone, ownerName };
   });
 }
 

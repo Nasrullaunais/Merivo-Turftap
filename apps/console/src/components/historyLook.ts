@@ -1,4 +1,10 @@
-import type { HistoryAction, HistoryActorType, HistorySubjectType } from "@turftap/contract";
+import {
+  type HistoryAction,
+  type HistoryActorType,
+  type HistorySubjectType,
+  phoneShown,
+} from "@turftap/contract";
+import type { HistoryEntry } from "@turftap/contract/client";
 import {
   Ban,
   BadgeCheck,
@@ -38,6 +44,7 @@ import {
   Wallet,
 } from "lucide-react";
 
+import m from "../i18n/en/history";
 import type { Hue, Tone } from "./look";
 
 /** Each kind of record's hue and icon, as on the rest of the console (console-design.md §3.2). */
@@ -102,3 +109,7 @@ export const ACTOR_ICONS: Record<HistoryActorType, LucideIcon> = {
   platform_admin: ShieldCheck,
   provider: Wallet,
 };
+
+/** Who made a change: their name, a staff member's phone while they have no name, or what they are. */
+export const actorShown = (entry: HistoryEntry) =>
+  entry.actorName ?? (entry.actorPhone ? phoneShown(entry.actorPhone) : m.actors[entry.actorType]);
