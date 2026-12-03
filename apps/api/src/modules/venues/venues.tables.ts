@@ -15,6 +15,7 @@ import {
   boolean,
   check,
   date,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -22,6 +23,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 
@@ -61,6 +63,7 @@ export const venues = pgTable(
   },
   (table) => [
     index("venues_tenant_idx").on(table.tenantId),
+    unique("venues_tenant_id_unique").on(table.tenantId, table.id),
     uniqueIndex("venues_tenant_name_unique")
       .on(table.tenantId, sql`lower(${table.name})`)
       .where(sql`${table.active}`),
@@ -74,15 +77,18 @@ export const closedDates = pgTable(
   {
     id: idColumn(),
     tenantId: tenantIdColumn(),
-    venueId: bigint("venue_id", { mode: "number" })
-      .notNull()
-      .references(() => venues.id),
+    venueId: bigint("venue_id", { mode: "number" }).notNull(),
     date: date("date", { mode: "string" }).notNull(),
     reason: text("reason"),
     ...timestampColumns(),
   },
   (table) => [
     index("closed_dates_tenant_idx").on(table.tenantId),
+    foreignKey({
+      name: "closed_dates_venue_fk",
+      columns: [table.tenantId, table.venueId],
+      foreignColumns: [venues.tenantId, venues.id],
+    }),
     uniqueIndex("closed_dates_venue_date_unique").on(table.venueId, table.date),
   ],
 );
@@ -94,9 +100,7 @@ export const resources = pgTable(
   {
     id: idColumn(),
     tenantId: tenantIdColumn(),
-    venueId: bigint("venue_id", { mode: "number" })
-      .notNull()
-      .references(() => venues.id),
+    venueId: bigint("venue_id", { mode: "number" }).notNull(),
     name: text("name").notNull(),
     type: resourceType("type").notNull(),
     slotMinutes: integer("slot_minutes").notNull(),
@@ -110,6 +114,13 @@ export const resources = pgTable(
   },
   (table) => [
     index("resources_tenant_idx").on(table.tenantId),
+    unique("resources_tenant_id_unique").on(table.tenantId, table.id),
+    unique("resources_tenant_venue_id_unique").on(table.tenantId, table.venueId, table.id),
+    foreignKey({
+      name: "resources_venue_fk",
+      columns: [table.tenantId, table.venueId],
+      foreignColumns: [venues.tenantId, venues.id],
+    }),
     index("resources_venue_idx").on(table.venueId),
     uniqueIndex("resources_venue_name_unique")
       .on(table.venueId, sql`lower(${table.name})`)
@@ -134,9 +145,7 @@ export const priceRules = pgTable(
   {
     id: idColumn(),
     tenantId: tenantIdColumn(),
-    resourceId: bigint("resource_id", { mode: "number" })
-      .notNull()
-      .references(() => resources.id),
+    resourceId: bigint("resource_id", { mode: "number" }).notNull(),
     weekdays: integer("weekdays").array().notNull(),
     startMinute: integer("start_minute").notNull(),
     endMinute: integer("end_minute").notNull(),
@@ -145,6 +154,11 @@ export const priceRules = pgTable(
   },
   (table) => [
     index("price_rules_tenant_idx").on(table.tenantId),
+    foreignKey({
+      name: "price_rules_resource_fk",
+      columns: [table.tenantId, table.resourceId],
+      foreignColumns: [resources.tenantId, resources.id],
+    }),
     index("price_rules_resource_idx").on(table.resourceId),
   ],
 );
@@ -157,9 +171,7 @@ export const blockedTimes = pgTable(
   {
     id: idColumn(),
     tenantId: tenantIdColumn(),
-    resourceId: bigint("resource_id", { mode: "number" })
-      .notNull()
-      .references(() => resources.id),
+    resourceId: bigint("resource_id", { mode: "number" }).notNull(),
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
     endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
     reason: text("reason"),
@@ -167,6 +179,11 @@ export const blockedTimes = pgTable(
   },
   (table) => [
     index("blocked_times_tenant_idx").on(table.tenantId),
+    foreignKey({
+      name: "blocked_times_resource_fk",
+      columns: [table.tenantId, table.resourceId],
+      foreignColumns: [resources.tenantId, resources.id],
+    }),
     index("blocked_times_resource_idx").on(table.resourceId),
   ],
 );
@@ -179,16 +196,29 @@ export const photos = pgTable(
   {
     id: idColumn(),
     tenantId: tenantIdColumn(),
-    venueId: bigint("venue_id", { mode: "number" }).references(() => venues.id),
-    resourceId: bigint("resource_id", { mode: "number" }).references(() => resources.id),
-    fileId: bigint("file_id", { mode: "number" })
-      .notNull()
-      .references(() => files.id),
+    venueId: bigint("venue_id", { mode: "number" }),
+    resourceId: bigint("resource_id", { mode: "number" }),
+    fileId: bigint("file_id", { mode: "number" }).notNull(),
     position: integer("position").notNull(),
     ...timestampColumns(),
   },
   (table) => [
     index("photos_tenant_idx").on(table.tenantId),
+    foreignKey({
+      name: "photos_venue_fk",
+      columns: [table.tenantId, table.venueId],
+      foreignColumns: [venues.tenantId, venues.id],
+    }),
+    foreignKey({
+      name: "photos_resource_fk",
+      columns: [table.tenantId, table.resourceId],
+      foreignColumns: [resources.tenantId, resources.id],
+    }),
+    foreignKey({
+      name: "photos_file_fk",
+      columns: [table.tenantId, table.fileId],
+      foreignColumns: [files.tenantId, files.id],
+    }),
     index("photos_venue_idx").on(table.venueId),
     index("photos_resource_idx").on(table.resourceId),
     uniqueIndex("photos_file_unique").on(table.fileId),

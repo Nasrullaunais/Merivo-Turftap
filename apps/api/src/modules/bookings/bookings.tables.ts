@@ -3,19 +3,21 @@ import { sql } from "drizzle-orm";
 import {
   bigint,
   date,
+  foreignKey,
   index,
   integer,
   pgEnum,
   pgTable,
   text,
   timestamp,
+  unique,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 import { idColumn, priceColumns, timestampColumns } from "../../lib/db/columns";
 import { customers } from "../customers/customers.tables";
 import { tenantIdColumn, users } from "../platform/platform.tables";
-import { resources, venues } from "../venues/venues.tables";
+import { resources } from "../venues/venues.tables";
 
 export const bookingStatus = pgEnum("booking_status", BOOKING_STATUSES);
 /** SUM-05: shared with memberships. */
@@ -27,15 +29,9 @@ export const repeatSeries = pgTable(
   {
     id: idColumn(),
     tenantId: tenantIdColumn(),
-    venueId: bigint("venue_id", { mode: "number" })
-      .notNull()
-      .references(() => venues.id),
-    resourceId: bigint("resource_id", { mode: "number" })
-      .notNull()
-      .references(() => resources.id),
-    customerId: bigint("customer_id", { mode: "number" })
-      .notNull()
-      .references(() => customers.id),
+    venueId: bigint("venue_id", { mode: "number" }).notNull(),
+    resourceId: bigint("resource_id", { mode: "number" }).notNull(),
+    customerId: bigint("customer_id", { mode: "number" }).notNull(),
     firstDate: date("first_date", { mode: "string" }).notNull(),
     startMinute: integer("start_minute").notNull(),
     slots: integer("slots").notNull(),
@@ -49,6 +45,17 @@ export const repeatSeries = pgTable(
   (table) => [
     index("repeat_series_tenant_idx").on(table.tenantId),
     index("repeat_series_venue_idx").on(table.venueId),
+    unique("repeat_series_tenant_id_unique").on(table.tenantId, table.id),
+    foreignKey({
+      name: "repeat_series_resource_fk",
+      columns: [table.tenantId, table.venueId, table.resourceId],
+      foreignColumns: [resources.tenantId, resources.venueId, resources.id],
+    }),
+    foreignKey({
+      name: "repeat_series_customer_fk",
+      columns: [table.tenantId, table.customerId],
+      foreignColumns: [customers.tenantId, customers.id],
+    }),
   ],
 );
 
@@ -62,18 +69,10 @@ export const bookings = pgTable(
     id: idColumn(),
     tenantId: tenantIdColumn(),
     /** The resource's venue, kept here so staff limited to some venues can be filtered directly. */
-    venueId: bigint("venue_id", { mode: "number" })
-      .notNull()
-      .references(() => venues.id),
-    resourceId: bigint("resource_id", { mode: "number" })
-      .notNull()
-      .references(() => resources.id),
-    customerId: bigint("customer_id", { mode: "number" })
-      .notNull()
-      .references(() => customers.id),
-    repeatSeriesId: bigint("repeat_series_id", { mode: "number" }).references(
-      () => repeatSeries.id,
-    ),
+    venueId: bigint("venue_id", { mode: "number" }).notNull(),
+    resourceId: bigint("resource_id", { mode: "number" }).notNull(),
+    customerId: bigint("customer_id", { mode: "number" }).notNull(),
+    repeatSeriesId: bigint("repeat_series_id", { mode: "number" }),
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
     endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
     status: bookingStatus("status").notNull(),
@@ -92,6 +91,22 @@ export const bookings = pgTable(
     index("bookings_venue_starts_at_idx").on(table.venueId, table.startsAt),
     index("bookings_resource_starts_at_idx").on(table.resourceId, table.startsAt),
     index("bookings_repeat_series_idx").on(table.repeatSeriesId),
+    unique("bookings_tenant_venue_id_unique").on(table.tenantId, table.venueId, table.id),
+    foreignKey({
+      name: "bookings_resource_fk",
+      columns: [table.tenantId, table.venueId, table.resourceId],
+      foreignColumns: [resources.tenantId, resources.venueId, resources.id],
+    }),
+    foreignKey({
+      name: "bookings_customer_fk",
+      columns: [table.tenantId, table.customerId],
+      foreignColumns: [customers.tenantId, customers.id],
+    }),
+    foreignKey({
+      name: "bookings_repeat_series_fk",
+      columns: [table.tenantId, table.repeatSeriesId],
+      foreignColumns: [repeatSeries.tenantId, repeatSeries.id],
+    }),
     // D-07: one booking waiting for payment per customer per tenant.
     uniqueIndex("bookings_one_awaiting_payment")
       .on(table.tenantId, table.customerId)

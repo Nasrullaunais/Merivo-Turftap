@@ -5,8 +5,8 @@ How code inside `apps/api` is written. The `venues` module is the working exampl
 ## Adding a resource, step by step
 
 1. **Contract** (`packages/contract/src/<module>.ts`): Zod schemas for the item, create, update and filters. Give each body schema an id with `.meta({ id: "Venue" })` so it gets a name in OpenAPI.
-2. **Tables** (`<module>.tables.ts`): Drizzle tables. Every tenant table starts with `tenantId: tenantIdColumn()` and has an index on it.
-3. **Migration**: `bun run db:generate`, then read the SQL file it wrote before committing ([ADR 0009](../adr/0009-drizzle-migrations.md)).
+2. **Tables** (`<module>.tables.ts`): Drizzle tables. Every tenant table starts with `tenantId: tenantIdColumn()` and has an index on it. A link to another tenant table is a `foreignKey()` on `(tenantId, <parent>Id)`, never a plain `.references()` ([tenancy.md](tenancy.md#the-rules)).
+3. **Migration**: `bun run db:generate`, then read the SQL file it wrote before committing ([ADR 0009](../adr/0009-drizzle-migrations.md)). drizzle-kit writes new foreign keys before new unique rules; when a key points at a new unique rule, move that rule above it.
 4. **Errors** (`<module>.errors.ts`): the module's error codes and English messages.
 5. **Repository** (`<module>.repository.ts`): one function per query, `tenantId` first.
 6. **Service** (`<module>.service.ts`): business rules and transactions. Every write records History ([below](#history-and-live-updates)).

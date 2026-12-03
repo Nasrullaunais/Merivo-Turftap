@@ -1,6 +1,6 @@
 # T69 The database refuses links between tenants
 
-Status: todo · Stories: none · Depends on: none · Decision: **D-118**
+Status: done · Stories: none · Depends on: none · Decision: **D-118**
 
 ## Goal
 A second lock behind the code: the database itself refuses a row that points at another tenant's row, or at another venue's.
