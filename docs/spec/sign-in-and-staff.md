@@ -23,6 +23,7 @@ As an **Owner**, I want to add staff by phone number with a role, so that they c
 ## SIG-04 Change or remove staff
 As an **Owner**, I want to change a staff member's role or remove them, so that access matches their job.
 - Given I remove someone, when they next use the console, then they lose access to my tenant within a few minutes.
+- Given someone has the console open when I remove them, change their role or change their venues, then within 5 minutes its live updates stop. Removed, they see "You no longer have access to" my tenant, with Sign out and the other tenants they work for (D-103).
 - Given I'm the last Owner, when I try to remove myself or change my role, then I'm stopped.
 
 ## SIG-05 What each role can do

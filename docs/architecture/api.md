@@ -69,7 +69,7 @@ These are still resources, with only the operations that make sense:
 - Each event's `data` is `{ "type": "booking.changed", "id": 42 }`, without the reply envelope. Types: `booking.changed`, `payment.changed`, `membership.changed`, `check-in.changed`.
 - Services never send events themselves. `historyService.record()`, which every write calls inside its transaction, sends the event after the commit, so a rolled-back change sends nothing and every event has a History entry ([backend.md](backend.md#history-and-live-updates)). The event type comes from the History subject: `booking` → `booking.changed`.
 - A comment line goes out every 8 seconds, because Bun closes a connection that sends nothing for 10.
-- Who the caller is gets checked once, when the stream opens. A staff member removed meanwhile keeps getting ids until they reconnect; any refetch they then make is refused.
+- Who the caller is gets checked when the stream opens, and again as often as the access cache forgets it (`AUTH_CACHE_SECONDS`, 5 minutes; with the cache off, at every heartbeat). This check skips the cache and refills it. Once the caller is refused, or their role or venues differ from when the stream opened, the stream closes ([tickets D-103](../../tickets/README.md#open-decisions)). The console reconnects with the new access; a reconnect refused with 401 or 403 stops it (`SIG-04`).
 - Events are not stored. After a dropped connection the console refetches everything instead of asking for what it missed.
 - **One API process only.** The event bus lives in that process's memory. A second API process would not see the first one's events; it would need Postgres `LISTEN/NOTIFY` to share them.
 

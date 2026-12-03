@@ -38,14 +38,16 @@ export function createApp() {
     }),
   );
   app.use("/v1/*", async (c, next) => {
-    const caller = await resolveCaller({
+    const headers = {
       authorization: c.req.header("Authorization"),
       tenantId: c.req.header("X-Tenant-Id"),
       tenantSlug: c.req.header("X-Tenant-Slug"),
       customerPhone: c.req.header("X-Customer-Phone"),
-    });
+    };
+    const caller = await resolveCaller(headers);
     if (c.req.method !== "GET") await refuseChangesWhenOff(caller);
     c.set("caller", caller);
+    c.set("callerNow", () => resolveCaller(headers, { fresh: true }));
     await next();
   });
 

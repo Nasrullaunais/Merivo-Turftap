@@ -3,6 +3,7 @@ import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { AppShell } from "../../layout/AppShell";
 import { useLiveUpdates } from "../../lib/live-updates/useLiveUpdates";
 import { chooseTenant, setActiveTenantId } from "../../lib/tenant/activeTenant";
+import { useAccessLost } from "../../lib/tenant/useAccessLost";
 
 export const Route = createFileRoute("/_signedIn/_tenant")({
   beforeLoad: ({ context }) => {
@@ -18,7 +19,8 @@ export const Route = createFileRoute("/_signedIn/_tenant")({
 
 function TenantLayout() {
   const { me, tenant } = Route.useRouteContext();
-  useLiveUpdates(tenant?.id);
+  const leave = useAccessLost();
+  useLiveUpdates(tenant?.id, () => void (tenant && leave(tenant)));
   return (
     <AppShell tenant={tenant} canSwitchTenant={me.tenants.length > 1}>
       <Outlet />

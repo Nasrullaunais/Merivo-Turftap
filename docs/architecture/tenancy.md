@@ -55,7 +55,7 @@ Customers and the Assistant reach only the records of that one phone: another ph
 
 The Assistant may act for any customer phone in a tenant. That's acceptable because WhatsApp has already proved the customer owns that phone. The assistant key is therefore as sensitive as a database password.
 
-The user, tenant and role lookup is cached for a few minutes per token (`AUTH_CACHE_SECONDS`), so a removed staff member loses access within minutes (`SIG-04`). For customers and the Assistant, only the sign-in and the "tenant is on" check are cached; the customer record is looked up on every request, so it is there as soon as it is created.
+The user, tenant and role lookup is cached for a few minutes per token (`AUTH_CACHE_SECONDS`), so a removed staff member loses access within minutes (`SIG-04`). An open live-updates stream checks again on the same schedule and closes ([api.md](api.md#live-updates-events)). For customers and the Assistant, only the sign-in and the "tenant is on" check are cached; the customer record is looked up on every request, so it is there as soon as it is created.
 
 ## Staff limited to some venues
 

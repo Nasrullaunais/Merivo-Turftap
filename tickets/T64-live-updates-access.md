@@ -1,6 +1,6 @@
 # T64 Live updates stop when access is gone
 
-Status: todo · Stories: `SIG-04`, `SIG-06`, `BKG-05` · Depends on: none · Decision: **D-103**
+Status: done · Stories: `SIG-04`, `SIG-06`, `BKG-05` · Depends on: none · Decision: **D-103**
 
 ## Goal
 An open console stops getting live updates once the person is removed, or their role or venues change. Today the stream checks access only when it opens (`apps/api/src/lib/resource/define-stream.ts`). Removed staff keeping other access for up to 5 minutes is accepted (D-103).
