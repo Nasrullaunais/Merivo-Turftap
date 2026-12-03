@@ -1,6 +1,6 @@
 # T67 Error pages and small screen bugs
 
-Status: todo · Stories: `POR-01`, `POR-05`, `BKG-01`, `PAY-07`, `HIS-03` · Depends on: T66 · Decision: **D-110**
+Status: done · Stories: `POR-01`, `POR-05`, `BKG-01`, `PAY-07`, `HIS-03` · Depends on: T66 · Decision: **D-110**
 
 ## Goal
 Both apps say clearly when something is missing or broken, and the small bugs from the review are gone.

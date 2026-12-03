@@ -97,7 +97,7 @@ Status: `todo`, `doing`, `done`, `blocked` (waiting on a decision or an outside 
 | [T64](T64-live-updates-access.md) | Live updates stop when access is gone | SIG-04, SIG-06 | | done |
 | [T65](T65-staff-names.md) | Staff have names | SIG-03, HIS-01 | | done |
 | [T66](T66-double-press-guard.md) | One press, one action | BKG-02, BKG-04 | | done |
-| [T67](T67-error-pages-and-screen-bugs.md) | Error pages and small screen bugs | POR-05, PAY-07 | T66 | todo |
+| [T67](T67-error-pages-and-screen-bugs.md) | Error pages and small screen bugs | POR-05, PAY-07 | T66 | done |
 | [T68](T68-go-live-safety.md) | Go-live safety: limits, faster free slots, headers | BKG-01 | | todo |
 | [T69](T69-tenant-checked-links.md) | The database refuses links between tenants | | | todo |
 | [T70](T70-opening-hours-stretches.md) | Opening hours as open stretches, late into the night | VEN-01, BKG-01 | T68 | todo |
