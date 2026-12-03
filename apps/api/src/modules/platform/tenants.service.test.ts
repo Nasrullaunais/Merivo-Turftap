@@ -172,8 +172,8 @@ describe("PLA-04 list tenants", () => {
   async function newCourt(tenant: TestTenant) {
     const openingHours = ALL_WEEKDAYS.map((weekday) => ({
       weekday,
-      opens: "00:00",
-      closes: "24:00",
+      opens: "04:00",
+      closes: "04:00",
     }));
     const venue = await venuesService.create(tenant.owner.auth, venueInput({ openingHours }));
     const court = await resourcesService.create(

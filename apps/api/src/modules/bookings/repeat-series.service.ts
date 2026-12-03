@@ -85,7 +85,7 @@ export function create(auth: AuthContext, input: CreateRepeatSeries) {
 
     // A booked, blocked or closed week is a clash; a time that never fits refuses the whole series.
     const firstDay = await availabilityService.loadDay(auth, resource.id, firstDate);
-    const unbooked = { ...firstDay, closed: false, blocked: [], booked: [] };
+    const unbooked = { ...firstDay, closed: [], blocked: [], booked: [] };
     const fits = availabilityService.quote(unbooked, minute, end, now);
     if (!fits.free || fits.startsAt.getTime() !== input.startsAt.getTime())
       throw bookingErrors.notBookable();

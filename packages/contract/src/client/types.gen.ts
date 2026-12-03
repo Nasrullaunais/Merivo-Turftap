@@ -114,9 +114,9 @@ export type UpdateResource = {
 };
 
 /**
- * A weekday that is not listed is closed.
+ * D-111: one time the venue is open. Times before 04:00 are after midnight, so 18:00 to 02:00 closes at 2 am the next day.
  */
-export type OpeningHours = {
+export type OpenStretch = {
     weekday: number;
     opens: string;
     closes: string;
@@ -143,7 +143,7 @@ export type Venue = {
     address: string;
     phone: string;
     timeZone: string;
-    openingHours: Array<OpeningHours>;
+    openingHours: Array<OpenStretch>;
     bankAccount: BankAccount | null;
     advancePercent: number;
     paymentTimeLimitMinutes: number;
@@ -162,7 +162,7 @@ export type CreateVenue = {
     description?: string | null;
     address: string;
     phone: string;
-    openingHours: Array<OpeningHours>;
+    openingHours: Array<OpenStretch>;
     bankAccount?: BankAccountInput | null;
     advancePercent?: number;
     paymentTimeLimitMinutes?: number;
@@ -178,7 +178,7 @@ export type UpdateVenue = {
     description?: string | null;
     address?: string;
     phone?: string;
-    openingHours?: Array<OpeningHours>;
+    openingHours?: Array<OpenStretch>;
     bankAccount?: BankAccountInput | null;
     advancePercent?: number;
     paymentTimeLimitMinutes?: number;

@@ -45,6 +45,7 @@ type Setup = {
   opens?: string;
   closes?: string;
   weekdays?: number[];
+  openingHours?: { weekday: number; opens: string; closes: string }[];
   slotMinutes?: 15 | 30 | 60;
   startIntervalMinutes?: 15 | 30 | 60;
   priceRupees?: number;
@@ -66,11 +67,11 @@ describe("BKG-01 free slots", () => {
     opens = "06:00",
     closes = "23:00",
     weekdays = ALL_WEEKDAYS,
+    openingHours = weekdays.map((weekday) => ({ weekday, opens, closes })),
     slotMinutes = 60,
     startIntervalMinutes = 30,
     priceRupees = 2_000,
   }: Setup = {}) {
-    const openingHours = weekdays.map((weekday) => ({ weekday, opens, closes }));
     const venue = await venuesService.create(owner(), venueInput({ openingHours }));
     const resource = await resourcesService.create(
       owner(),
@@ -147,6 +148,83 @@ describe("BKG-01 free slots", () => {
     });
   });
 
+  describe("D-111, D-112 open stretches", () => {
+    const date = inDays(2);
+    const nextDate = inDays(3);
+    const lateOn = (opens: string, closes: string) =>
+      setUp({ openingHours: [{ weekday: weekdayOf(date), opens, closes }] });
+
+    it("lateStretch_listsTheHoursAfterMidnightOnTheNextDate", async () => {
+      const { resourceId } = await lateOn("22:00", "02:00");
+      const slots = await slotsOn(resourceId, date);
+      expect(freeTimes(slots)).toEqual(["22:00", "22:30", "23:00", "23:30"]);
+      expect(slots.at(-1)!.endsAt).toEqual(at(nextDate, "00:30"));
+      expect(freeTimes(await slotsOn(resourceId, nextDate))).toEqual(["00:00", "00:30", "01:00"]);
+    });
+
+    it("break_listsNothingBetweenTheStretches", async () => {
+      const weekday = weekdayOf(date);
+      const { resourceId } = await setUp({
+        openingHours: [
+          { weekday, opens: "15:00", closes: "17:00" },
+          { weekday, opens: "08:00", closes: "10:00" },
+        ],
+      });
+      expect(freeTimes(await slotsOn(resourceId, date))).toEqual([
+        ...["08:00", "08:30", "09:00"],
+        ...["15:00", "15:30", "16:00"],
+      ]);
+    });
+
+    it("closedNextDate_leavesFreeOnlyWhatEndsByMidnight", async () => {
+      const { venueId, resourceId } = await lateOn("22:00", "02:00");
+      await closedDatesService.create(owner(), { venueId, date: nextDate, reason: null });
+      expect(freeTimes(await slotsOn(resourceId, date))).toEqual(["22:00", "22:30", "23:00"]);
+      expect(freeTimes(await slotsOn(resourceId, nextDate))).toEqual([]);
+    });
+
+    it("closedFirstDate_leavesTheHoursAfterMidnightOpen", async () => {
+      const { venueId, resourceId } = await lateOn("22:00", "02:00");
+      await closedDatesService.create(owner(), { venueId, date, reason: null });
+      expect(freeTimes(await slotsOn(resourceId, date))).toEqual([]);
+      expect(freeTimes(await slotsOn(resourceId, nextDate))).toEqual(["00:00", "00:30", "01:00"]);
+    });
+
+    it("bookingAfterMidnight_takesTheSlotsThatRunIntoIt", async () => {
+      const { resourceId } = await lateOn("22:00", "02:00");
+      await book(resourceId, at(nextDate, "00:00"), at(nextDate, "01:00"), "CONFIRMED");
+      expect(freeTimes(await slotsOn(resourceId, date))).toEqual(["22:00", "22:30", "23:00"]);
+      expect(freeTimes(await slotsOn(resourceId, nextDate))).toEqual(["01:00"]);
+    });
+
+    it("priceRuleAcrossMidnight_pricesEachPartOnBothDates", async () => {
+      const { resourceId } = await lateOn("20:00", "03:00");
+      await priceRulesService.create(
+        owner(),
+        priceRuleInput(resourceId, {
+          weekdays: [weekdayOf(date)],
+          startTime: "23:00",
+          endTime: "01:00",
+          price: rupees(3_000),
+        }),
+      );
+      const today = await slotsOn(resourceId, date);
+      expect(priceAt(today, "22:00")).toEqual(rupees(2_000));
+      expect(priceAt(today, "22:30")).toEqual(rupees(2_500));
+      expect(priceAt(today, "23:30")).toEqual(rupees(3_000));
+      const tomorrow = await slotsOn(resourceId, nextDate);
+      expect(priceAt(tomorrow, "00:30")).toEqual(rupees(2_500));
+      expect(priceAt(tomorrow, "01:00")).toEqual(rupees(2_000));
+    });
+
+    it("stretchesThatTouchAtFourInTheMorning_takeABookingAcrossThem", async () => {
+      const { resourceId } = await setUp({ opens: "04:00", closes: "04:00" });
+      const slots = await slotsOn(resourceId, date);
+      expect(startTimes(slots)).toContain("03:30");
+      expect(slots.find((slot) => clock.format(slot.startsAt) === "03:30")!.free).toBe(true);
+    });
+  });
+
   describe("not free", () => {
     it("closedDate_noSlotIsFree", async () => {
       const { venueId, resourceId } = await setUp();
@@ -191,7 +269,7 @@ describe("BKG-01 free slots", () => {
     });
 
     it("slotInThePast_isNotFree", async () => {
-      const { resourceId } = await setUp({ opens: "00:00", closes: "24:00" });
+      const { resourceId } = await setUp({ opens: "04:00", closes: "04:00" });
       const today = await slotsOn(resourceId, inDays(0));
       expect(today[0]!.free).toBe(false);
       const past = today.filter((slot) => slot.startsAt <= new Date());
@@ -316,7 +394,7 @@ describe("BKG-01 free slots", () => {
 
   describe("time zone", () => {
     it("date_isTheVenuesLocalDate_acrossUtcMidnight", async () => {
-      const { resourceId } = await setUp({ opens: "00:00", closes: "24:00" });
+      const { resourceId } = await setUp({ opens: "04:00", closes: "04:00" });
       const date = inDays(3);
       const dayBefore = inDays(2);
       await book(
@@ -327,7 +405,7 @@ describe("BKG-01 free slots", () => {
       );
       const slots = await slotsOn(resourceId, date);
       expect(slots[0]!.startsAt.toISOString()).toBe(`${dayBefore}T18:30:00.000Z`);
-      expect(slots.at(-1)!.endsAt.toISOString()).toBe(`${date}T18:30:00.000Z`);
+      expect(slots.at(-1)!.startsAt.toISOString()).toBe(`${date}T18:00:00.000Z`);
       expect(freeTimes(slots).slice(0, 2)).toEqual(["01:30", "02:00"]);
       expect((await slotsOn(resourceId, dayBefore)).at(-1)).toMatchObject({ free: true });
     });
@@ -430,7 +508,7 @@ describe("BKG-01 free slots across resources", () => {
   });
 
   it("free_dropsSlotsInThePast", async () => {
-    const { tenant } = await setUp("00:00", "24:00");
+    const { tenant } = await setUp("04:00", "04:00");
     const today = inDays(0);
     const all = await contentOf(tenant.publicAuth, { date: today }, { ...WHOLE_DAY, size: 1000 });
     const freeOnes = await contentOf(

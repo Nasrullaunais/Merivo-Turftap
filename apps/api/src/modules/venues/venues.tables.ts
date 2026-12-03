@@ -1,12 +1,13 @@
 import {
   type BankAccount,
+  DAY_STARTS_AT_MINUTE,
   DEFAULT_CANCELLATION_CUT_OFF_HOURS,
   DEFAULT_PAYMENT_TIME_LIMIT_MINUTES,
   DEFAULT_SERIES_PAYMENT_DAYS_BEFORE,
   DEFAULT_START_INTERVAL_MINUTES,
   FULL_AMOUNT_PERCENT,
   LONGEST_ONLINE_MAX_MINUTES,
-  type OpeningHours,
+  type OpenStretch,
   RESOURCE_TYPES,
 } from "@turftap/contract";
 import { sql } from "drizzle-orm";
@@ -32,6 +33,7 @@ import { files } from "../files/files.tables";
 import { tenantIdColumn } from "../platform/platform.tables";
 
 export const DEFAULT_TIME_ZONE = "Asia/Colombo";
+const DAY_ENDS_AT_MINUTE = DAY_STARTS_AT_MINUTE + 24 * 60;
 
 export const venues = pgTable(
   "venues",
@@ -43,7 +45,7 @@ export const venues = pgTable(
     address: text("address").notNull(),
     phone: text("phone").notNull(),
     timeZone: text("time_zone").notNull().default(DEFAULT_TIME_ZONE),
-    openingHours: jsonb("opening_hours").$type<OpeningHours[]>().notNull(),
+    openingHours: jsonb("opening_hours").$type<OpenStretch[]>().notNull(),
     bankAccount: jsonb("bank_account").$type<BankAccount>(),
     advancePercent: integer("advance_percent").notNull().default(FULL_AMOUNT_PERCENT),
     paymentTimeLimitMinutes: integer("payment_time_limit_minutes")
@@ -160,6 +162,11 @@ export const priceRules = pgTable(
       foreignColumns: [resources.tenantId, resources.id],
     }),
     index("price_rules_resource_idx").on(table.resourceId),
+    // ADR 0014: one weekday's day runs from 04:00 to 04:00 the next morning.
+    check(
+      "price_rules_within_day",
+      sql`${table.startMinute} >= ${sql.raw(String(DAY_STARTS_AT_MINUTE))} AND ${table.endMinute} > ${table.startMinute} AND ${table.endMinute} <= ${sql.raw(String(DAY_ENDS_AT_MINUTE))}`,
+    ),
   ],
 );
 

@@ -1,6 +1,7 @@
 import {
   type CreatePriceRule,
   minuteOfDay,
+  priceRuleEndsAfterStart,
   type PriceRuleFilters,
   type Resource,
   type UpdatePriceRule,
@@ -70,8 +71,10 @@ export function update(auth: AuthContext, id: number, input: UpdatePriceRule) {
     const rule = await priceRulesRepository.findById(auth.tenantId, id, auth.venueIds, "update");
     if (!rule) throw venueErrors.priceRuleNotFound(id);
     const changed = { ...rule, ...input };
-    if (changed.startTime >= changed.endTime)
-      throw httpErrors.invalidRequest([{ field: "endTime", message: "Must end after it starts" }]);
+    if (!priceRuleEndsAfterStart(changed))
+      throw httpErrors.invalidRequest([
+        { field: "endTime", message: "Must end after it starts, by 04:00 the next morning" },
+      ]);
     const resource = await resourcesService.get(auth, rule.resourceId, "update");
     checkFitsInterval(changed, resource.startIntervalMinutes);
     const clashing = await priceRulesRepository.findOverlap(

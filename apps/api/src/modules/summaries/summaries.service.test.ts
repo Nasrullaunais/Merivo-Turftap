@@ -232,6 +232,31 @@ describe("SUM-02 bookings and how full", () => {
     ]);
   });
 
+  it("fill_acrossMidnight_countsEachPartOnItsOwnDate", async () => {
+    const lateNight = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+      weekday,
+      opens: "18:00",
+      closes: "02:00",
+    }));
+    const { venueId, resourceId } = await newVenue(venueInput({ openingHours: lateNight }));
+    const [first, second] = [addDays(today(), 2), addDays(today(), 3)];
+    await walkIn(resourceId, at(first, 23), "PAY_LATER", 2);
+
+    const rows = await summaries({
+      measures: ["fill"],
+      groupBy: ["day"],
+      venueId,
+      from: first,
+      to: second,
+    });
+
+    const eachNight = 8 * MINUTES_PER_HOUR;
+    expect(rows).toEqual([
+      { measure: "fill", period: first, sellableMinutes: eachNight, heldMinutes: 60 },
+      { measure: "fill", period: second, sellableMinutes: eachNight, heldMinutes: 60 },
+    ]);
+  });
+
   it("fill_byWeek_addsUpTheDaysFromMonday", async () => {
     const { venueId } = await newVenue();
     const monday = "2026-11-30";

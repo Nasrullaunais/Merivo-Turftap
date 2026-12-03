@@ -37,10 +37,10 @@ export async function get(auth: AuthContext, id: number) {
   return closedDate;
 }
 
-/** Which venues, already loaded through the venues service, have a Closed Date on `date`. */
-export function venuesClosedOn(auth: AuthContext, loaded: Venue[], date: string) {
+/** The Closed Dates among `dates` of venues already loaded through the venues service. */
+export function closedOn(auth: AuthContext, loaded: Venue[], dates: string[]) {
   const venueIds = loaded.map((venue) => venue.id);
-  return closedDatesRepository.venuesClosedOn(auth.tenantId, venueIds, date);
+  return closedDatesRepository.closedOn(auth.tenantId, venueIds, dates);
 }
 
 /** The venue's Closed Dates from `from` to `to`, both included. */

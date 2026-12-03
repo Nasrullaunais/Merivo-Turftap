@@ -446,7 +446,7 @@
           }
         }
       },
-      "OpeningHours": {
+      "OpenStretch": {
         "type": "object",
         "properties": {
           "weekday": {
@@ -468,7 +468,7 @@
           "opens",
           "closes"
         ],
-        "description": "A weekday that is not listed is closed."
+        "description": "D-111: one time the venue is open. Times before 04:00 are after midnight, so 18:00 to 02:00 closes at 2 am the next day."
       },
       "BankAccount": {
         "type": "object",
@@ -562,7 +562,7 @@
           "openingHours": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/OpeningHours"
+              "$ref": "#/components/schemas/OpenStretch"
             }
           },
           "bankAccount": {
@@ -668,10 +668,10 @@
             "type": "string"
           },
           "openingHours": {
-            "maxItems": 7,
+            "maxItems": 42,
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/OpeningHours"
+              "$ref": "#/components/schemas/OpenStretch"
             }
           },
           "bankAccount": {
@@ -757,10 +757,10 @@
             "type": "string"
           },
           "openingHours": {
-            "maxItems": 7,
+            "maxItems": 42,
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/OpeningHours"
+              "$ref": "#/components/schemas/OpenStretch"
             }
           },
           "bankAccount": {

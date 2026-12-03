@@ -53,18 +53,17 @@ export function list(
 }
 
 /** Which of these venues have a Closed Date on `date`. */
-export async function venuesClosedOn(tenantId: number, venueIds: number[], date: string) {
-  const rows = await db()
-    .select({ venueId: closedDates.venueId })
+export function closedOn(tenantId: number, venueIds: number[], dates: string[]) {
+  return db()
+    .select({ venueId: closedDates.venueId, date: closedDates.date })
     .from(closedDates)
     .where(
       and(
         eq(closedDates.tenantId, tenantId),
         inArray(closedDates.venueId, venueIds),
-        eq(closedDates.date, date),
+        inArray(closedDates.date, dates),
       ),
     );
-  return new Set(rows.map((row) => row.venueId));
 }
 
 export async function datesBetween(tenantId: number, venueId: number, from: string, to: string) {
