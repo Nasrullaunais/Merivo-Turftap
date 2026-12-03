@@ -1,4 +1,5 @@
 import { AlertDialog, Button } from "@heroui/react";
+import { LoadingButton } from "@turftap/ui";
 import type { MembershipPlan } from "@turftap/contract/client";
 import { Power } from "lucide-react";
 
@@ -30,13 +31,13 @@ export function TurnOffPlan({ plan }: { plan: MembershipPlan }) {
               <Button slot="close" variant="tertiary">
                 {m.keep}
               </Button>
-              <Button
+              <LoadingButton
                 slot="close"
                 variant="danger"
-                onPress={() => turnOff.mutate({ path: { id: plan.id } })}
+                onPress={() => turnOff.mutateAsync({ path: { id: plan.id } })}
               >
                 {m.turnOff}
-              </Button>
+              </LoadingButton>
             </AlertDialog.Footer>
           </AlertDialog.Dialog>
         </AlertDialog.Container>

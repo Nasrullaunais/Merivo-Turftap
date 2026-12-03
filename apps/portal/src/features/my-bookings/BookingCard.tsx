@@ -75,7 +75,7 @@ export function BookingCard({ booking, resource, venue, now, lead = false, style
       open={confirming}
       cancelling={cancel.isPending}
       onKeep={close}
-      onCancel={() => cancel.mutate()}
+      onCancel={() => cancel.mutateAsync()}
     />
   );
   const pill = (

@@ -1,9 +1,9 @@
 import { Button, FieldError, Form, Input, Label, TextField } from "@heroui/react";
+import { LoadingButton } from "@turftap/ui";
 import { PhoneInput, phoneShown } from "@turftap/contract";
 import type { Venue } from "@turftap/contract/client";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 
-import { LoadingButton } from "../../components/LoadingButton";
 import m from "../../i18n/en/venues";
 import { useChangeVenue } from "./useChangeVenue";
 import { useVenues } from "./useVenues";
@@ -29,8 +29,7 @@ export function EditVenueForm({ venue, onDone }: Props) {
   const typedPhone = PhoneInput.safeParse(phone);
   const phoneError = typedPhone.success ? undefined : m.phoneInvalid;
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const submit = () => {
     if (nameError || addressError || phoneError) return setTries((count) => count + 1);
     const body = {
       ...(name !== venue.name && { name }),
@@ -38,11 +37,11 @@ export function EditVenueForm({ venue, onDone }: Props) {
       ...(typedPhone.data !== venue.phone && { phone }),
     };
     if (Object.keys(body).length === 0) return onDone();
-    changeVenue.mutate({ path: { id: venue.id }, body }, { onSuccess: onDone });
+    return changeVenue.mutateAsync({ path: { id: venue.id }, body }, { onSuccess: onDone });
   };
 
   return (
-    <Form validationBehavior="aria" className="grid gap-5" onSubmit={submit}>
+    <Form validationBehavior="aria" className="grid gap-5">
       <div key={tries} className={`grid gap-5 ${tries ? "animate-tt-nudge" : ""}`}>
         <TextField
           name="name"
@@ -81,7 +80,7 @@ export function EditVenueForm({ venue, onDone }: Props) {
         </TextField>
       </div>
       <div className="flex gap-2">
-        <LoadingButton type="submit" isPending={changeVenue.isPending}>
+        <LoadingButton type="submit" onPress={submit}>
           {m.edit.save}
         </LoadingButton>
         <Button variant="secondary" onPress={onDone}>

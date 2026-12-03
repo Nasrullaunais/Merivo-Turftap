@@ -1,8 +1,8 @@
-import { Skeleton, Spinner } from "@heroui/react";
+import { Skeleton } from "@heroui/react";
 import { Link } from "@tanstack/react-router";
 import { membershipLastDay } from "@turftap/contract";
 import type { Membership, MembershipPlan, Venue } from "@turftap/contract/client";
-import { addDays, formatMoney, onVenueClock } from "@turftap/ui";
+import { addDays, formatMoney, onVenueClock, PlainLoadingButton } from "@turftap/ui";
 import { ArrowRight, CalendarSync, Hourglass, Landmark, ScanSearch, Store } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -64,7 +64,7 @@ export function BuyStep({ plan, venue, customerName, asked, back, onPickDay, onB
   const limit = common.lengthOf(venue.paymentTimeLimitMinutes);
 
   const submit = () =>
-    buy.mutate(
+    buy.mutateAsync(
       { body: { planId: plan.id, startsOn } },
       { onSuccess: (reply) => onBought(reply.data.id) },
     );
@@ -169,21 +169,16 @@ export function BuyStep({ plan, venue, customerName, asked, back, onPickDay, onB
                 </Link>
               </Notice>
             ) : (
-              <button
-                type="button"
-                onClick={() => !buy.isPending && submit()}
-                disabled={!mine.data}
-                aria-busy={buy.isPending}
+              <PlainLoadingButton
+                onPress={submit}
+                isDisabled={!mine.data}
+                icon={ArrowRight}
+                iconAt="end"
                 className="tt-volt-button tt-volt-arrive w-full text-lg"
                 style={{ "--tt-arrive-delay": `${BUTTON_ARRIVES_MS}ms` } as React.CSSProperties}
               >
                 {renewing ? m.buy.renewSubmit : m.buy.submit}
-                {buy.isPending ? (
-                  <Spinner color="current" size="sm" />
-                ) : (
-                  <ArrowRight size={20} aria-hidden />
-                )}
-              </button>
+              </PlainLoadingButton>
             )}
           </section>
         </div>

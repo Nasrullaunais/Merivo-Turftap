@@ -2,7 +2,7 @@ import { Button, Form } from "@heroui/react";
 import { Link } from "@tanstack/react-router";
 import { type CheckInRefusal, checkInRefusal } from "@turftap/contract";
 import type { CheckIn, Membership, Venue } from "@turftap/contract/client";
-import { ApiError, formatMoney, lkr, rupeesOf } from "@turftap/ui";
+import { ApiError, formatMoney, LoadingButton, lkr, rupeesOf } from "@turftap/ui";
 import {
   Banknote,
   CalendarClock,
@@ -17,11 +17,10 @@ import {
   type LucideIcon,
   RefreshCw,
 } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 
 import { Collapse } from "../../components/Collapse";
 import { DaysRing } from "../../components/DaysRing";
-import { LoadingButton } from "../../components/LoadingButton";
 import { TONE_CLASS, type Tone } from "../../components/look";
 import { PriceField } from "../../components/PriceField";
 import { StatePill } from "../../components/StatePill";
@@ -81,7 +80,7 @@ export function MembershipCheckIn({
   const usedToday = !venue.repeatCheckIns && lastIn !== undefined;
 
   const press = () =>
-    checkIn.mutate(
+    checkIn.mutateAsync(
       { body: { membershipId: membership.id } },
       {
         onSuccess: (reply) => {
@@ -111,7 +110,7 @@ export function MembershipCheckIn({
         <div className="flex flex-wrap items-center justify-end gap-3">
           <InMark label={m.inAt(timeOf(justIn))} />
           {venue.repeatCheckIns && canCheckIn && (
-            <LoadingButton variant="ghost" size="sm" isPending={checkIn.isPending} onPress={press}>
+            <LoadingButton variant="ghost" size="sm" onPress={press}>
               {m.checkInAgain}
             </LoadingButton>
           )}
@@ -125,7 +124,6 @@ export function MembershipCheckIn({
         <LoadingButton
           size="lg"
           icon={LogIn}
-          isPending={checkIn.isPending}
           onPress={press}
           className="tt-accept h-12 min-w-44 animate-tt-pop rounded-xl text-base"
         >
@@ -271,21 +269,15 @@ function CashForm({ membership, onDone }: { membership: Membership; onDone: () =
   const [rupees, setRupees] = useState(String(rupeesOf(membership.balance)));
   const refused = cash.error instanceof ApiError ? cash.error : undefined;
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    cash.take({ ...lkr(Number(rupees)), currency: membership.balance.currency });
-  };
+  const submit = () => cash.take({ ...lkr(Number(rupees)), currency: membership.balance.currency });
 
   return (
-    <Form
-      className="flex flex-wrap items-end gap-3 border-t border-[var(--tt-line)] pt-4"
-      onSubmit={submit}
-    >
+    <Form className="flex flex-wrap items-end gap-3 border-t border-[var(--tt-line)] pt-4">
       <TopicTile hue="money" icon={Banknote} size={36} className="mb-0.5" />
       <div className="w-44">
         <PriceField label={m.amountLabel} value={rupees} onChange={setRupees} />
       </div>
-      <LoadingButton type="submit" icon={Banknote} isPending={cash.isPending}>
+      <LoadingButton type="submit" icon={Banknote} onPress={submit}>
         {m.recordCash}
       </LoadingButton>
       {refused && (

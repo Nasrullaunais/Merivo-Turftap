@@ -1,4 +1,5 @@
-import { Button, Spinner, Tooltip } from "@heroui/react";
+import { Tooltip } from "@heroui/react";
+import { LoadingButton } from "@turftap/ui";
 import { CHECK_IN_UNDO_MINUTES } from "@turftap/contract";
 import type { CheckIn } from "@turftap/contract/client";
 import { DoorOpen, Undo2 } from "lucide-react";
@@ -126,13 +127,13 @@ function UndoButton({ checkIn }: { checkIn: CheckIn }) {
   const label = m.undo(checkIn.customerName);
   return (
     <Tooltip>
-      <Button
+      <LoadingButton
         isIconOnly
         size="sm"
         variant="ghost"
         aria-label={label}
-        isPending={undo.isPending}
-        onPress={() => undo.mutate({ path: { id: checkIn.id } })}
+        icon={Undo2}
+        onPress={() => undo.mutateAsync({ path: { id: checkIn.id } })}
         className="relative size-9 animate-tt-pop text-muted hover:bg-danger-soft hover:text-danger"
       >
         <svg
@@ -152,8 +153,7 @@ function UndoButton({ checkIn }: { checkIn: CheckIn }) {
             style={ring}
           />
         </svg>
-        {undo.isPending ? <Spinner color="current" size="sm" /> : <Undo2 aria-hidden size={16} />}
-      </Button>
+      </LoadingButton>
       <Tooltip.Content placement="top">{m.undoShort}</Tooltip.Content>
     </Tooltip>
   );

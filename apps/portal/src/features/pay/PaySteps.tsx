@@ -41,7 +41,7 @@ export function PaySteps({ payable, paysFor, venuePhone }: Props) {
       <Step number={2} title={m.pay.receiptStep} focus={focus === 2} delayMs={280}>
         <ReceiptPicker
           sending={send.isPending}
-          onSend={(file) => send.mutate(file)}
+          onSend={(file) => send.mutateAsync(file)}
           onPicked={() => setFocus(2)}
         />
       </Step>

@@ -1,6 +1,6 @@
 import type { Money, PriceRule } from "@turftap/contract/client";
 import { minuteOfDay } from "@turftap/contract";
-import { formatMoney } from "@turftap/ui";
+import { formatMoney, LoadingButton } from "@turftap/ui";
 import { AlertDialog, Button } from "@heroui/react";
 import { Tag, Trash2 } from "lucide-react";
 
@@ -87,7 +87,7 @@ export function PriceRuleCards({ rules, defaultPrice, amounts, canDelete, ...pro
                         isPending={
                           deleteRule.isPending && deleteRule.variables?.path.id === rule.id
                         }
-                        onDelete={() => deleteRule.mutate({ path: { id: rule.id } })}
+                        onDelete={() => deleteRule.mutateAsync({ path: { id: rule.id } })}
                       />
                     </span>
                   )}
@@ -131,7 +131,7 @@ export function WeekLetters({ days }: { days: number[] }) {
   );
 }
 
-type DeleteProps = { rule: PriceRule; isPending: boolean; onDelete: () => void };
+type DeleteProps = { rule: PriceRule; isPending: boolean; onDelete: () => Promise<unknown> };
 
 /** A deleted rule changes what customers pay at once and can't be brought back, so it asks first. */
 function DeleteRule({ rule, isPending, onDelete }: DeleteProps) {
@@ -157,9 +157,9 @@ function DeleteRule({ rule, isPending, onDelete }: DeleteProps) {
               <Button slot="close" variant="tertiary">
                 {m.keep}
               </Button>
-              <Button slot="close" variant="danger" onPress={onDelete}>
+              <LoadingButton slot="close" variant="danger" onPress={onDelete}>
                 {m.deleteRule}
-              </Button>
+              </LoadingButton>
             </AlertDialog.Footer>
           </AlertDialog.Dialog>
         </AlertDialog.Container>

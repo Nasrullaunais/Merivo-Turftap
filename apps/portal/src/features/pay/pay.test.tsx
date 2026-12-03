@@ -186,6 +186,22 @@ describe("PAY-02 send a Transfer Receipt", () => {
     expect(await sent!.json()).toEqual({ kind: "TRANSFER", bookingId: 41, fileId: 90 });
   });
 
+  it("sendReceipt_tappedTwiceQuickly_sendsItOnce", async () => {
+    const fetch = api({
+      "GET /v1/bookings/41": inTurn(booking, { ...booking, status: "AWAITING_CHECK" }),
+    });
+    renderPortal(PAY_PAGE);
+
+    await pickReceipt(fileOf("transfer.png", "image/png", 2048));
+    const send = await screen.findByRole("button", { name: "Send receipt" });
+    fireEvent.click(send);
+    fireEvent.click(send);
+
+    expect(await screen.findByRole("heading", { name: "Receipt sent" })).toBeInTheDocument();
+    expect(requestsTo(fetch, "POST", "/v1/files")).toHaveLength(1);
+    expect(requestsTo(fetch, "POST", "/v1/payments")).toHaveLength(1);
+  });
+
   it("receiptAfterTheTimeLimit_showsTheBookingExpired", async () => {
     api({
       "GET /v1/bookings/41": inTurn(booking, { ...booking, status: "EXPIRED", expiresAt: null }),

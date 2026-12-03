@@ -1,11 +1,10 @@
 import { Alert, Description, FieldError, Input, Label, TextField } from "@heroui/react";
 import { PhoneInput, phoneShown, StaffName, type StaffRole } from "@turftap/contract";
 import type { Staff, Venue } from "@turftap/contract/client";
-import { ApiError } from "@turftap/ui";
+import { ApiError, LoadingButton } from "@turftap/ui";
 import { Layers, MapPin, Phone, UserPlus, UserRound } from "lucide-react";
 import { useState } from "react";
 
-import { LoadingButton } from "../../components/LoadingButton";
 import { NextForm } from "../../components/NextForm";
 import { SmoothHeight } from "../../components/SmoothHeight";
 import { type FlowStep, StepFlow } from "../../components/StepFlow";
@@ -87,7 +86,7 @@ export function AddStaffFlow({ tenantName, staff, venues, onAdded, onDone }: Pro
   };
 
   const submit = () =>
-    addStaff.mutate(
+    addStaff.mutateAsync(
       { body: { phone, name, role: role!, ...sentAccess } },
       {
         onSuccess: (reply) => {
@@ -230,7 +229,7 @@ export function AddStaffFlow({ tenantName, staff, venues, onAdded, onDone }: Pro
               </Alert>
             )}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <LoadingButton icon={UserPlus} isPending={addStaff.isPending} onPress={submit}>
+              <LoadingButton icon={UserPlus} onPress={submit}>
                 {m.submit}
               </LoadingButton>
               <span className="text-sm text-muted">{m.flow.thenTell}</span>

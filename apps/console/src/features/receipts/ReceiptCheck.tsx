@@ -11,7 +11,7 @@ import {
 } from "@heroui/react";
 import { MAX_REJECT_REASON_LENGTH, phoneShown } from "@turftap/contract";
 import type { Money, Payment, ReceiptReading } from "@turftap/contract/client";
-import { formatMoney, lkr } from "@turftap/ui";
+import { formatMoney, LoadingButton, lkr } from "@turftap/ui";
 import {
   ArrowLeft,
   ArrowRight,
@@ -34,14 +34,13 @@ import {
   TriangleAlert,
   ZoomIn,
 } from "lucide-react";
-import { type FormEvent, type PointerEvent, type ReactNode, useEffect, useState } from "react";
+import { type PointerEvent, type ReactNode, useEffect, useState } from "react";
 
 import { Avatar } from "../../components/Avatar";
 import { BOOKING_ICONS, BOOKING_TONES } from "../../components/bookingLook";
 import { Collapse } from "../../components/Collapse";
 import { IconAction } from "../../components/IconAction";
 import { HUE_CLASS, type Hue, TONE_CLASS, type Tone } from "../../components/look";
-import { LoadingButton } from "../../components/LoadingButton";
 import { MEMBERSHIP_ICONS, MEMBERSHIP_TONES } from "../../components/membershipLook";
 import { ChoicePills } from "../../components/Pills";
 import { PresetPills } from "../../components/PresetPills";
@@ -84,7 +83,7 @@ export type Place = {
 type Props = {
   payment: Payment;
   /** Missing for staff who may only look. */
-  onDecide?: (decision: Decision, details?: DecisionDetails) => void;
+  onDecide?: (decision: Decision, details?: DecisionDetails) => Promise<unknown>;
   deciding?: Decision;
   onOpenBooking?: (bookingId: number) => void;
   /** In the queue: steps through it, and the keys work. */
@@ -637,7 +636,11 @@ function Decide({
   useReceiptKeys(
     rejecting
       ? { Escape: busy ? undefined : () => setRejecting(false) }
-      : { a: canAccept ? accept : undefined, r: idle ? () => setRejecting(true) : undefined },
+      : {
+          // A refusal shows on the page, so the key needs nothing from the reply.
+          a: canAccept ? () => void accept().catch(() => undefined) : undefined,
+          r: idle ? () => setRejecting(true) : undefined,
+        },
     withKeys,
   );
   // When every check passes, Accept is the likely press, so it takes the room.
@@ -844,7 +847,7 @@ function KeyHint({
 type RejectStepProps = {
   suggested: RejectReason | undefined;
   customerName: string | undefined;
-  onReject: (reason: string) => void;
+  onReject: (reason: string) => Promise<unknown>;
   onBack: () => void;
   isPending: boolean;
 };
@@ -856,13 +859,10 @@ function RejectStep({ suggested, customerName, onReject, onBack, isPending }: Re
   const reason = picked === "other" ? ownReason.trim() : picked && m.rejectReasons[picked];
   const previewing = !!reason && !!customerName;
 
-  const reject = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (reason) onReject(reason);
-  };
+  const reject = () => (reason ? onReject(reason) : undefined);
 
   return (
-    <Form className="grid animate-tt-rise gap-4" onSubmit={reject}>
+    <Form className="grid animate-tt-rise gap-4">
       <ChoicePills
         name="reason"
         label={m.whyReject}
@@ -898,6 +898,7 @@ function RejectStep({ suggested, customerName, onReject, onBack, isPending }: Re
           variant="danger"
           icon={CircleX}
           isPending={isPending}
+          onPress={reject}
           className="rounded-full"
         >
           {m.rejectReceipt}

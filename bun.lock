@@ -122,6 +122,7 @@
         "@heroui/react": "^3.2.7",
         "@heroui/styles": "^3.2.7",
         "@turftap/contract": "workspace:*",
+        "lucide-react": "^1.79.0",
       },
       "devDependencies": {
         "@tanstack/react-query": "^5.108.2",

@@ -1,10 +1,10 @@
 import { Button, Form, Popover } from "@heroui/react";
+import { LoadingButton } from "@turftap/ui";
 import type { Staff, Venue } from "@turftap/contract/client";
 import { Pencil } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 
 import { IconAction } from "../../components/IconAction";
-import { LoadingButton } from "../../components/LoadingButton";
 import m from "../../i18n/en/staff";
 import { whoIs } from "./staffModel";
 import { useChangeStaff } from "./useManageStaff";
@@ -73,22 +73,21 @@ function ChangeVenuesForm({ who, person, venues, onDone }: FormProps) {
   const [tried, setTried] = useState(false);
   const isValid = access.allVenues || access.venueIds.length > 0;
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const submit = () => {
     setTried(true);
     if (!isValid) return;
-    changeStaff.mutate(
+    return changeStaff.mutateAsync(
       { path: { id: person.id }, body: access },
       { onSuccess: () => onDone(true) },
     );
   };
 
   return (
-    <Form className="grid gap-4" onSubmit={submit}>
+    <Form className="grid gap-4">
       <p className="text-base font-semibold tracking-tight">{m.whereWorks(who)}</p>
       <VenueAccessFields value={access} onChange={setAccess} venues={venues} isInvalid={tried} />
       <div className="flex gap-2">
-        <LoadingButton type="submit" size="sm" isPending={changeStaff.isPending}>
+        <LoadingButton type="submit" size="sm" onPress={submit}>
           {m.save}
         </LoadingButton>
         <Button size="sm" variant="tertiary" onPress={() => onDone(false)}>

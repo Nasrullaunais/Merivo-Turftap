@@ -1,13 +1,12 @@
 import { Button } from "@heroui/react";
 import { minuteOfDay } from "@turftap/contract";
 import type { Venue } from "@turftap/contract/client";
-import { weekdayOf } from "@turftap/ui";
+import { LoadingButton, weekdayOf } from "@turftap/ui";
 import { Clock, Pencil } from "lucide-react";
 import { useState } from "react";
 
 import { Collapse } from "../../components/Collapse";
 import { IconAction } from "../../components/IconAction";
-import { LoadingButton } from "../../components/LoadingButton";
 import { sweepIndex } from "../../components/look";
 import { Section } from "../../components/Section";
 import { SkeletonRows } from "../../components/SkeletonRows";
@@ -143,7 +142,7 @@ function EditHours({ venue, onDone }: { venue: Venue; onDone: (saved: boolean) =
     .map(({ name, openingHours }) => ({ name, openingHours }));
 
   const save = () =>
-    changeVenue.mutate(
+    changeVenue.mutateAsync(
       { path: { id: venue.id }, body: { openingHours: hours.openingHours } },
       { onSuccess: () => onDone(true) },
     );
@@ -152,11 +151,7 @@ function EditHours({ venue, onDone }: { venue: Venue; onDone: (saved: boolean) =
     <div className="grid gap-5 p-4">
       <HoursEditor hours={hours} copies={copies} />
       <div className="flex flex-wrap items-center gap-2 border-t border-[var(--tt-line)] pt-4">
-        <LoadingButton
-          isPending={changeVenue.isPending}
-          isDisabled={hours.openingHours.length === 0}
-          onPress={save}
-        >
+        <LoadingButton isDisabled={hours.openingHours.length === 0} onPress={save}>
           {m.edit.save}
         </LoadingButton>
         <Button variant="secondary" onPress={() => onDone(false)}>

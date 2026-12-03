@@ -183,7 +183,7 @@ export function MembershipCard(props: Props) {
           open={confirming}
           cancelling={cancel.isPending}
           onKeep={close}
-          onCancel={() => cancel.mutate()}
+          onCancel={() => cancel.mutateAsync()}
         />
       )}
     </article>

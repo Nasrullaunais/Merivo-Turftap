@@ -1,7 +1,8 @@
-import { FieldError, Form, Input, Label, Spinner, TextField } from "@heroui/react";
+import { FieldError, Form, Input, Label, TextField } from "@heroui/react";
 import { CustomerName, phoneShown } from "@turftap/contract";
+import { PlainLoadingButton } from "@turftap/ui";
 import { ArrowRight, Smartphone, UserRound } from "lucide-react";
-import type { FormEvent } from "react";
+import { useRef } from "react";
 
 import m from "../../i18n/en/signIn";
 import { signOut } from "../../lib/auth/session";
@@ -19,11 +20,11 @@ type Props = {
 /** POR-03: asked once per tenant, the first time this phone signs in here. */
 export function NameStep({ phone, knownName }: Props) {
   const save = useSaveMyName();
+  const form = useRef<HTMLFormElement>(null);
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const name = CustomerName.safeParse(new FormData(event.currentTarget).get(NAME_FIELD));
-    if (name.success) save.mutate({ body: { phone, name: name.data } });
+  const submit = () => {
+    const name = CustomerName.safeParse(new FormData(form.current!).get(NAME_FIELD));
+    if (name.success) return save.mutateAsync({ body: { phone, name: name.data } });
   };
 
   return (
@@ -41,7 +42,7 @@ export function NameStep({ phone, knownName }: Props) {
           {m.name.otherNumber}
         </button>
       </div>
-      <Form className="grid gap-5" onSubmit={submit}>
+      <Form ref={form} className="grid gap-5">
         <TextField
           name={NAME_FIELD}
           isRequired
@@ -53,19 +54,15 @@ export function NameStep({ phone, knownName }: Props) {
           <Input autoFocus autoComplete="name" className="tt-big-field" />
           <FieldError className="animate-tt-nudge text-sm font-semibold text-[#ffb4a8]" />
         </TextField>
-        <button
+        <PlainLoadingButton
           type="submit"
-          disabled={save.isPending}
-          aria-busy={save.isPending}
+          onPress={submit}
+          icon={ArrowRight}
+          iconAt="end"
           className="tt-volt-button w-full text-lg"
         >
           {m.name.submit}
-          {save.isPending ? (
-            <Spinner color="current" size="sm" />
-          ) : (
-            <ArrowRight size={20} aria-hidden />
-          )}
-        </button>
+        </PlainLoadingButton>
       </Form>
     </StepCard>
   );

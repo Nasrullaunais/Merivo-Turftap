@@ -7,11 +7,10 @@ import {
   type ResourceType,
 } from "@turftap/contract";
 import type { Resource } from "@turftap/contract/client";
-import { formatMoney, lkr } from "@turftap/ui";
+import { formatMoney, LoadingButton, lkr } from "@turftap/ui";
 import { CopyPlus } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 
-import { LoadingButton } from "../../components/LoadingButton";
 import { sweepIndex } from "../../components/look";
 import { ChoicePills } from "../../components/Pills";
 import { PriceField } from "../../components/PriceField";
@@ -111,10 +110,9 @@ function Flow({ venueId, resources, onAdded }: Props & { resources: Resource[] }
   const change = (fields: Partial<Details>) =>
     setDetails((current) => ({ ...current!, ...fields }));
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const submit = () => {
     if (!type || !details) return;
-    addResource.mutate(
+    return addResource.mutateAsync(
       {
         body: {
           venueId,
@@ -146,7 +144,7 @@ function Flow({ venueId, resources, onAdded }: Props & { resources: Resource[] }
         // The form starts from the newest; one chip per other way they are set up.
         const picked = like ?? sameType[0]?.id;
         return (
-          <Form className="grid gap-5" onSubmit={submit}>
+          <Form className="grid gap-5">
             {sameType.length > 1 && (
               <div role="group" aria-label={m.flow.copyLabel} className="flex flex-wrap gap-1.5">
                 {sameType.map((resource) => (
@@ -216,11 +214,7 @@ function Flow({ venueId, resources, onAdded }: Props & { resources: Resource[] }
                 />
               </div>
             </div>
-            <LoadingButton
-              type="submit"
-              isPending={addResource.isPending}
-              className="justify-self-start"
-            >
+            <LoadingButton type="submit" onPress={submit} className="justify-self-start">
               {m.submit}
             </LoadingButton>
           </Form>

@@ -1,12 +1,11 @@
 import { FieldError, Form, Input, Label, TextField } from "@heroui/react";
 import { MAX_PLAN_LENGTH, PLAN_LENGTH_UNITS, type PlanLengthUnit } from "@turftap/contract";
 import type { Venue } from "@turftap/contract/client";
-import { lkr } from "@turftap/ui";
+import { LoadingButton, lkr } from "@turftap/ui";
 import { MapPin } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 
 import { Collapse } from "../../components/Collapse";
-import { LoadingButton } from "../../components/LoadingButton";
 import { ChoicePills } from "../../components/Pills";
 import { PriceField } from "../../components/PriceField";
 import m from "../../i18n/en/membershipPlans";
@@ -50,9 +49,8 @@ export function AddPlanForm({ venues, venueId: firstVenueId, onAdded }: Props) {
   const suggested = isWhole ? m.suggestedName(Number(lengthCount), lengthUnit) : "";
   const name = typedName ?? suggested;
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    addPlan.mutate(
+  const submit = () =>
+    addPlan.mutateAsync(
       {
         body: {
           venueId,
@@ -64,10 +62,9 @@ export function AddPlanForm({ venues, venueId: firstVenueId, onAdded }: Props) {
       },
       { onSuccess: onAdded },
     );
-  };
 
   return (
-    <Form className="grid gap-5" onSubmit={submit}>
+    <Form className="grid gap-5">
       {venues.length > 1 && (
         <ChoicePills
           name="venueId"
@@ -138,7 +135,7 @@ export function AddPlanForm({ venues, venueId: firstVenueId, onAdded }: Props) {
         </TextField>
         <PriceField label={m.priceLabel} value={rupees} onChange={setRupees} />
       </div>
-      <LoadingButton type="submit" isPending={addPlan.isPending} className="justify-self-start">
+      <LoadingButton type="submit" onPress={submit} className="justify-self-start">
         {m.submit}
       </LoadingButton>
     </Form>

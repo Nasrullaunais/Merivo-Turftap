@@ -94,7 +94,7 @@ export function ReceiptQueue({
     // Carry on down the list from here, rather than jumping back to the oldest.
     const at = shown.indexOf(payment);
     const next = shown[at + 1] ?? shown[at - 1];
-    check.mutate(
+    return check.mutateAsync(
       { path: { id: payment.id }, body: { status, ...details } },
       {
         onSuccess: () => {
