@@ -12,7 +12,6 @@ import { DateStrip, type DayState } from "../../components/DateStrip";
 import { DayNotice } from "./DayNotice";
 import { withViewTransition } from "../../lib/motion/viewTransition";
 import { ChosenBlock, type Longer } from "./ChosenBlock";
-import { longestCount } from "./lengths";
 import { endOf, type Selection } from "./selection";
 import { SlotGrid } from "./SlotGrid";
 import { useClosedDates } from "./useClosedDates";
@@ -38,7 +37,7 @@ export function SlotPicker({ resource, venue, date: asked, onDateChange, onBook 
   const dates = Array.from({ length: BOOKING_HORIZON_DAYS + 1 }, (_, i) => addDays(today, i));
   const date = asked && dates.includes(asked) ? asked : today;
   const slotMs = resource.slotMinutes * MS_PER_MINUTE;
-  const longest = longestCount(resource);
+  const longest = resource.longestOnlineMinutes / resource.slotMinutes;
 
   const [picked, setPicked] = useState<Selection>();
   const count = picked?.count ?? 1;
@@ -141,7 +140,7 @@ export function SlotPicker({ resource, venue, date: asked, onDateChange, onBook 
                 day={m.shortDate(date)}
                 timeZone={timeZone}
                 slotMinutes={resource.slotMinutes}
-                longestMinutes={longest * resource.slotMinutes}
+                longestMinutes={resource.longestOnlineMinutes}
                 total={total?.free ? total.price : undefined}
                 longer={longer}
                 onLength={setLength}

@@ -58,6 +58,7 @@ function ResourcePage() {
         resourceId={resourceId}
         onGo={(part) => setAsked({ part, at: Date.now() })}
         onBlock={canBlock ? () => block() : undefined}
+        canChange={can(tenant, "resources:update")}
       />
       <TwoColumns
         main={

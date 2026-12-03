@@ -93,7 +93,7 @@ Status: `todo`, `doing`, `done`, `blocked` (waiting on a decision or an outside 
 | **L. Fixes from the QA review (2026-12-02)** |||||
 | [T61](T61-receipt-swap.md) | The open receipt never swaps by itself | PAY-04, PAY-07 | | done |
 | [T62](T62-amount-received.md) | Accept the amount really received | PAY-03, PAY-04 | T61 | done |
-| [T63](T63-longest-online-booking.md) | Longest online booking, set per resource | BKG-02, VEN-04 | | todo |
+| [T63](T63-longest-online-booking.md) | Longest online booking, set per resource | BKG-02, VEN-04 | | done |
 | [T64](T64-live-updates-access.md) | Live updates stop when access is gone | SIG-04, SIG-06 | | todo |
 | [T65](T65-staff-names.md) | Staff have names | SIG-03, HIS-01 | | todo |
 | [T66](T66-double-press-guard.md) | One press, one action | BKG-02, BKG-04 | | todo |

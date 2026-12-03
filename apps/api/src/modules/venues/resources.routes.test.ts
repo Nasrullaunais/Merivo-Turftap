@@ -34,6 +34,19 @@ describe("resources routes", () => {
     expect(fields).toEqual(expect.arrayContaining(["type", "slotMinutes"]));
   });
 
+  it("create_refusesALongestOnlineBookingThatIsNotWholeSlotsOrOver6Hours", async () => {
+    for (const longestOnlineMinutes of [90, 420]) {
+      const reply = await call("POST", "/v1/resources", asStaff(tenant), {
+        ...resourceInput(venueId),
+        longestOnlineMinutes,
+      });
+      expect(reply.status).toBe(400);
+      expect(reply.body.errors).toEqual([
+        expect.objectContaining({ field: "longestOnlineMinutes" }),
+      ]);
+    }
+  });
+
   it("update_neverMovesAResourceToAnotherVenue", async () => {
     const other = (await call("POST", "/v1/venues", asStaff(tenant), venueInput())).body.data.id;
     const created = await call("POST", "/v1/resources", asStaff(tenant), resourceInput(venueId));

@@ -26,6 +26,7 @@ As an **Owner**, I want to set how customers pay at each venue, so that online b
 ## VEN-04 Add resources
 As a **Manager**, I want to add resources to a venue, such as "Court 1" or "Pool Table 3", so that they can be booked.
 - Each resource has a name, a type (futsal court, table tennis table, pool table), a slot length (15, 30 or 60 minutes) and a **Start Interval** (bookings start every 15, 30 or 60 minutes, no longer than the slot length).
+- Each resource has a **Longest online booking**: from one slot to 6 hours, in whole slots, picked along a track, never typed. A new court starts at 3 hours and a new table at 2 hours. Whoever may edit the resource can change it from the resource's page.
 - Given a resource is turned off, when customers look for free slots, then it doesn't appear. Its past bookings stay.
 
 ## VEN-05 Set prices

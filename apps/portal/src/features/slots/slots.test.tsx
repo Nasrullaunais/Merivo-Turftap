@@ -227,26 +227,27 @@ describe("POR-02, BKG-01 free slots of a resource", () => {
     expect(await longer()).toBeDisabled();
   });
 
-  it("halfHourTables_growByHalfAnHour_upToTwoHours", async () => {
+  it("halfHourTables_growByHalfAnHour_upToTheirLongestOnlineBooking", async () => {
     api({
       "GET /v1/resources/2": {
         ...court,
         type: "POOL_TABLE",
         slotMinutes: 30,
         startIntervalMinutes: 30,
+        longestOnlineMinutes: 90,
       },
       "GET /v1/availability": page([slot(AT_18, 1500)]),
     });
     renderPortal("/resources/2");
 
     fireEvent.click(await timeButton(/^6:00 PM/));
-    for (let step = 0; step < 3; step++) {
+    for (let step = 0; step < 2; step++) {
       fireEvent.click(await enabled(screen.findByRole("button", { name: "Longer by 30 minutes" })));
     }
 
     const chosen = await block();
-    expect(within(chosen).getByText("2 hours")).toBeInTheDocument();
-    expect(timesOf(chosen)).toEqual(["6:00 PM", "8:00 PM"]);
+    expect(within(chosen).getByText("1 hour 30 minutes")).toBeInTheDocument();
+    expect(timesOf(chosen)).toEqual(["6:00 PM", "7:30 PM"]);
     expect(screen.getByRole("button", { name: "Longer by 30 minutes" })).toBeDisabled();
   });
 

@@ -1,6 +1,9 @@
 import {
   type CreateResource,
+  DEFAULT_LONGEST_ONLINE_MINUTES,
+  fitsLongestOnline,
   INTERVAL_LONGER_THAN_SLOT,
+  LONGEST_ONLINE_INVALID,
   type ResourceFilters,
   type UpdateResource,
 } from "@turftap/contract";
@@ -43,7 +46,11 @@ export async function get(auth: AuthContext, id: number, lock?: "update") {
 export function create(auth: AuthContext, input: CreateResource) {
   return transaction(async () => {
     await venuesService.get(auth, input.venueId);
-    const resource = await resourcesRepository.insert(auth.tenantId, input);
+    const resource = await resourcesRepository.insert(auth.tenantId, {
+      ...input,
+      longestOnlineMinutes:
+        input.longestOnlineMinutes ?? DEFAULT_LONGEST_ONLINE_MINUTES[input.type],
+    });
     await historyService.record(auth, {
       action: "resource.created",
       subject: resource,
@@ -59,10 +66,14 @@ export function update(auth: AuthContext, id: number, input: UpdateResource) {
   return transaction(async () => {
     const saved = await resourcesRepository.findById(auth.tenantId, id, auth.venueIds, "update");
     if (!saved) throw venueErrors.resourceNotFound(id);
-    const { slotMinutes, startIntervalMinutes } = { ...saved, ...input };
+    const { slotMinutes, startIntervalMinutes, longestOnlineMinutes } = { ...saved, ...input };
     if (startIntervalMinutes > slotMinutes)
       throw httpErrors.invalidRequest([
         { field: "startIntervalMinutes", message: INTERVAL_LONGER_THAN_SLOT },
+      ]);
+    if (!fitsLongestOnline(longestOnlineMinutes, slotMinutes))
+      throw httpErrors.invalidRequest([
+        { field: "longestOnlineMinutes", message: LONGEST_ONLINE_INVALID },
       ]);
     if (startIntervalMinutes !== saved.startIntervalMinutes) {
       const misfit = await priceRulesRepository.findOffInterval(

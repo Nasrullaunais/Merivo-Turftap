@@ -5,6 +5,7 @@ import {
   DEFAULT_SERIES_PAYMENT_DAYS_BEFORE,
   DEFAULT_START_INTERVAL_MINUTES,
   FULL_AMOUNT_PERCENT,
+  LONGEST_ONLINE_MAX_MINUTES,
   type OpeningHours,
   RESOURCE_TYPES,
 } from "@turftap/contract";
@@ -102,6 +103,7 @@ export const resources = pgTable(
     startIntervalMinutes: integer("start_interval_minutes")
       .notNull()
       .default(DEFAULT_START_INTERVAL_MINUTES),
+    longestOnlineMinutes: integer("longest_online_minutes").notNull(),
     ...priceColumns(),
     active: boolean("active").notNull().default(true),
     ...timestampColumns(),
@@ -116,6 +118,10 @@ export const resources = pgTable(
     check(
       "resources_start_interval_allowed",
       sql`${table.startIntervalMinutes} IN (15, 30, 60) AND ${table.startIntervalMinutes} <= ${table.slotMinutes}`,
+    ),
+    check(
+      "resources_longest_online_allowed",
+      sql`${table.longestOnlineMinutes} % ${table.slotMinutes} = 0 AND ${table.longestOnlineMinutes} BETWEEN ${table.slotMinutes} AND ${sql.raw(String(LONGEST_ONLINE_MAX_MINUTES))}`,
     ),
   ],
 );

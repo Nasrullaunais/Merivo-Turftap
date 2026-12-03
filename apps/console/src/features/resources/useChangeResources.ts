@@ -2,7 +2,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   createResourceMutation,
   deleteResourceMutation,
+  getResourceQueryKey,
   listResourcesQueryKey,
+  updateResourceMutation,
 } from "@turftap/contract/client/react-query";
 
 function useReloadList() {
@@ -12,6 +14,20 @@ function useReloadList() {
 
 export function useAddResource() {
   return useMutation({ ...createResourceMutation(), onSuccess: useReloadList() });
+}
+
+export function useChangeResource(resourceId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    ...updateResourceMutation(),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: getResourceQueryKey({ path: { id: resourceId } }),
+        }),
+        queryClient.invalidateQueries({ queryKey: listResourcesQueryKey() }),
+      ]),
+  });
 }
 
 export function useTurnOffResource() {

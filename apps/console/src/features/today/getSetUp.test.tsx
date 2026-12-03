@@ -51,6 +51,7 @@ const court: Resource = {
   type: "FUTSAL_COURT",
   slotMinutes: 60,
   startIntervalMinutes: 30,
+  longestOnlineMinutes: 180,
   price: { amount: 450_000, currency: "LKR" },
   active: true,
   ...times,

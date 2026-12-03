@@ -87,6 +87,7 @@ export type Resource = {
     type: ResourceType;
     slotMinutes: number;
     startIntervalMinutes: number;
+    longestOnlineMinutes: number;
     price: Money;
     active: boolean;
     createdAt: string;
@@ -99,6 +100,7 @@ export type CreateResource = {
     type: ResourceType;
     slotMinutes: 15 | 30 | 60;
     startIntervalMinutes?: 15 | 30 | 60;
+    longestOnlineMinutes?: number;
     price: PriceInput;
 };
 
@@ -107,6 +109,7 @@ export type UpdateResource = {
     type?: ResourceType;
     slotMinutes?: 15 | 30 | 60;
     startIntervalMinutes?: 15 | 30 | 60;
+    longestOnlineMinutes?: number;
     price?: PriceInput;
 };
 
