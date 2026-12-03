@@ -44,8 +44,8 @@ const [owner, frontDesk] = await db()
 await db()
   .insert(staff)
   .values([
-    { tenantId: tenant!.id, userId: owner!.id, role: "OWNER" },
-    { tenantId: tenant!.id, userId: frontDesk!.id, role: "FRONT_DESK" },
+    { tenantId: tenant!.id, userId: owner!.id, name: "Riders Owner", role: "OWNER" },
+    { tenantId: tenant!.id, userId: frontDesk!.id, name: "Front Desk", role: "FRONT_DESK" },
   ]);
 await db()
   .insert(whatsappNumbers)

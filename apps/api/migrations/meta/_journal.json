@@ -232,6 +232,13 @@
       "when": 1796255137897,
       "tag": "0032_resource_longest_online",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796291228131,
+      "tag": "0033_staff_names",
+      "breakpoints": true
     }
   ]
 }

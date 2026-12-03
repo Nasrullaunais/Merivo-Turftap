@@ -134,6 +134,7 @@ const samansHistory = [
     reason: null,
     actorType: "assistant",
     actorName: null,
+    actorPhone: null,
     createdAt: "2027-01-15T04:00:00.000Z",
   },
 ];

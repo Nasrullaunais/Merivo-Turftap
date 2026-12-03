@@ -15,13 +15,14 @@ As **Staff** at more than one tenant, I want to pick which tenant I'm working in
 - Given I'm not staff anywhere and not a Platform Admin, when I open the Staff Console, then I see "You don't have access to any venue yet".
 
 ## SIG-03 Invite staff
-As an **Owner**, I want to add staff by phone number with a role, so that they can use the Staff Console.
-- Given a phone number and a role (Owner, Manager, Front Desk), when I add them, then I'm offered to send them a message with the console link from my own WhatsApp, or to copy it (D-51). TurfTap sends them nothing itself.
+As an **Owner**, I want to add staff by phone number with a name and a role, so that they can use the Staff Console.
+- Given a phone number, a name and a role (Owner, Manager, Front Desk), when I add them, then I'm offered to send them a message with the console link from my own WhatsApp, or to copy it (D-51). TurfTap sends them nothing itself.
 - Given the person has never signed in, when they first sign in with that number, then they land in my tenant with that role.
 - Given the number is already staff in my tenant, when I add it again, then I'm told they're already staff.
+- The name is required and is my tenant's own: another tenant may call the same person something else (D-102). Staff added before names were asked for show their phone number until I name them.
 
 ## SIG-04 Change or remove staff
-As an **Owner**, I want to change a staff member's role or remove them, so that access matches their job.
+As an **Owner**, I want to change a staff member's name or role, or remove them, so that access matches their job.
 - Given I remove someone, when they next use the console, then they lose access to my tenant within a few minutes.
 - Given someone has the console open when I remove them, change their role or change their venues, then within 5 minutes its live updates stop. Removed, they see "You no longer have access to" my tenant, with Sign out and the other tenants they work for (D-103).
 - Given I'm the last Owner, when I try to remove myself or change my role, then I'm stopped.

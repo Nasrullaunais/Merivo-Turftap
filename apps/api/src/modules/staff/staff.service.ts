@@ -11,14 +11,14 @@ import { staffErrors } from "./staff.errors";
 import * as staffRepository from "./staff.repository";
 import { STAFF_PERSONAL_FIELDS, type StaffRow } from "./staff.tables";
 
-type Person = { id: number; phone: string; name: string | null };
+type Person = { id: number; phone: string };
 type VenueAccess = { allVenues: boolean; venueIds: number[] };
 
 const toStaff = (row: StaffRow, person: Person, venueIds: number[]): Staff => ({
   id: row.id,
   userId: row.userId,
   phone: person.phone,
-  name: person.name,
+  name: row.name,
   role: row.role,
   allVenues: row.allVenues,
   venueIds,
@@ -110,6 +110,7 @@ export function create(auth: AuthContext, input: CreateStaff) {
     const user = await usersService.findOrCreateUser(input.phone);
     const row = await staffRepository.insert(auth.tenantId, {
       userId: user.id,
+      name: input.name,
       role: input.role,
       allVenues: access.allVenues,
     });
@@ -121,11 +122,12 @@ export function create(auth: AuthContext, input: CreateStaff) {
 }
 
 /** PLA-01: the first Owner of a new tenant, added by a Platform Admin. */
-export function addFirstOwner(auth: AuthContext, phone: string) {
+export function addFirstOwner(auth: AuthContext, phone: string, name: string) {
   return transaction(async () => {
     const user = await usersService.findOrCreateUser(phone);
     const row = await staffRepository.insert(auth.tenantId, {
       userId: user.id,
+      name,
       role: "OWNER",
       allVenues: true,
     });
@@ -165,6 +167,7 @@ export function update(auth: AuthContext, id: number, input: UpdateStaff) {
       asksToLimit(input),
     );
     const updated = await staffRepository.update(auth.tenantId, id, row.role, {
+      name: input.name ?? row.name,
       role,
       allVenues: access.allVenues,
     });
@@ -194,6 +197,12 @@ export async function accessOf(tenantId: number, userId: number) {
   if (row.allVenues) return { role: row.role };
   const venueIds = (await staffRepository.findVenueIds(tenantId, [row.id])).get(row.id) ?? [];
   return { role: row.role, venueIds };
+}
+
+/** HIS-01: this tenant's name for each of these people who still work here and have one. */
+export async function namesByUser(tenantId: number, userIds: number[]) {
+  const rows = userIds.length ? await staffRepository.findNamesByUser(tenantId, userIds) : [];
+  return new Map(rows.flatMap(({ userId, name }) => (name ? [[userId, name] as const] : [])));
 }
 
 export function rolesAcrossTenants(userId: number) {

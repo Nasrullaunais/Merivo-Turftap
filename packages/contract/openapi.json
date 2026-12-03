@@ -1478,6 +1478,17 @@
               "null"
             ]
           },
+          "actorPhone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\+[1-9]\\d{6,14}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -1494,6 +1505,7 @@
           "reason",
           "actorType",
           "actorName",
+          "actorPhone",
           "createdAt"
         ]
       },
@@ -1644,6 +1656,11 @@
           "phone": {
             "type": "string"
           },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
           "role": {
             "$ref": "#/components/schemas/StaffRole"
           },
@@ -1664,12 +1681,18 @@
         },
         "required": [
           "phone",
+          "name",
           "role"
         ]
       },
       "UpdateStaff": {
         "type": "object",
         "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
           "role": {
             "$ref": "#/components/schemas/StaffRole"
           },

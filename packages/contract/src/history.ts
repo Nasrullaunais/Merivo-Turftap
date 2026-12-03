@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { Id, Timestamp } from "./common";
+import { Id, PhoneNumber, Timestamp } from "./common";
 
 /** HIS-01: what can happen to each kind of record. An action is written `<subject>.<what>`. */
 export const HISTORY_ACTIONS = {
@@ -95,6 +95,8 @@ export const HistoryEntry = z
     actorType: z.enum(HISTORY_ACTOR_TYPES),
     /** The staff member's or customer's name when known; null for the Assistant and TurfTap. */
     actorName: z.string().nullable(),
+    /** Staff with no name yet are shown by their phone; null whenever `actorName` is set. */
+    actorPhone: PhoneNumber.nullable(),
     createdAt: Timestamp,
   })
   .meta({ id: "HistoryEntry" });

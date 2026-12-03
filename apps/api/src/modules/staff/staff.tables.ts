@@ -7,6 +7,7 @@ import {
   pgEnum,
   pgTable,
   primaryKey,
+  text,
   unique,
 } from "drizzle-orm/pg-core";
 
@@ -25,6 +26,8 @@ export const staff = pgTable(
     userId: bigint("user_id", { mode: "number" })
       .notNull()
       .references(() => users.id),
+    /** D-102: each tenant names its own staff. Null only for staff added before names. */
+    name: text("name"),
     role: staffRole("role").notNull(),
     /** When false, the staff member works only at the venues listed in staff_venues. */
     allVenues: boolean("all_venues").notNull().default(true),
@@ -39,8 +42,8 @@ export const staff = pgTable(
 
 export type StaffRow = typeof staff.$inferSelect;
 
-/** D-64: History says the staff member's phone changed but keeps neither value. */
-export const STAFF_PERSONAL_FIELDS = ["phone"] as const;
+/** D-64: History says the staff member's name or phone changed but keeps neither value. */
+export const STAFF_PERSONAL_FIELDS = ["name", "phone"] as const;
 
 export const staffVenues = pgTable(
   "staff_venues",

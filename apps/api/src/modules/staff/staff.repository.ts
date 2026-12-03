@@ -79,7 +79,7 @@ export async function findVenueIds(tenantId: number, staffIds: number[]) {
 
 export async function insert(
   tenantId: number,
-  values: { userId: number; role: StaffRole; allVenues: boolean },
+  values: { userId: number; name: string; role: StaffRole; allVenues: boolean },
 ) {
   const [row] = await db()
     .insert(staff)
@@ -112,7 +112,7 @@ export async function update(
   tenantId: number,
   id: number,
   from: StaffRole,
-  values: { role: StaffRole; allVenues: boolean },
+  values: { name: string | null; role: StaffRole; allVenues: boolean },
 ) {
   const [row] = await db()
     .update(staff)
@@ -128,6 +128,13 @@ export async function remove(tenantId: number, id: number, role: StaffRole) {
     .where(and(ownedBy(tenantId, id), eq(staff.role, role)))
     .returning({ id: staff.id });
   return removed.length > 0;
+}
+
+export function findNamesByUser(tenantId: number, userIds: number[]) {
+  return db()
+    .select({ userId: staff.userId, name: staff.name })
+    .from(staff)
+    .where(and(eq(staff.tenantId, tenantId), inArray(staff.userId, userIds)));
 }
 
 export async function findRolesAcrossTenants(userId: number) {
