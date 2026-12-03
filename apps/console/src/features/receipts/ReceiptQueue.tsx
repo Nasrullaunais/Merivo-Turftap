@@ -1,12 +1,22 @@
 import { Alert, Button, Skeleton } from "@heroui/react";
 import type { MyTenant, PaymentStatus } from "@turftap/contract";
 import type { Payment } from "@turftap/contract/client";
-import { ApiError, formatMoney, onVenueClock } from "@turftap/ui";
-import { ArrowRight, BadgeCheck, ChevronRight, CircleCheck, CircleX, History } from "lucide-react";
+import { ApiError, formatMoney, LoadingButton, onVenueClock } from "@turftap/ui";
+import {
+  ArrowRight,
+  BadgeCheck,
+  ChevronRight,
+  CircleCheck,
+  CircleX,
+  History,
+  RotateCw,
+  WifiOff,
+} from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { Avatar } from "../../components/Avatar";
 import { HUE_CLASS, TONE_CLASS, type Tone } from "../../components/look";
+import { ProblemCard } from "../../components/ProblemCard";
 import { TYPE_ICONS } from "../../components/resourceLook";
 import { Row, ROW_LINK, Rows } from "../../components/Rows";
 import { SkeletonRows } from "../../components/SkeletonRows";
@@ -14,6 +24,7 @@ import { SmoothHeight } from "../../components/SmoothHeight";
 import { StateDot, StatePill } from "../../components/StatePill";
 import { usePresence } from "../../components/usePresence";
 import bookings from "../../i18n/en/bookings";
+import problems from "../../i18n/en/problems";
 import m from "../../i18n/en/receipts";
 import { can } from "../../lib/tenant/activeTenant";
 import { QueueHeader } from "./QueueHeader";
@@ -53,7 +64,7 @@ export function ReceiptQueue({
   onClose,
   onOpenBooking,
 }: Props) {
-  const { data, isPending } = useWaitingReceipts();
+  const { data, isPending, isError, refetch } = useWaitingReceipts();
   const now = useNow();
   const [decisions, setDecisions] = useState<Decided[]>([]);
   const [lane, setLane] = useState<Lane>();
@@ -132,6 +143,21 @@ export function ReceiptQueue({
   });
 
   if (isPending) return <QueueSkeleton />;
+  // M17: never "All caught up" when the list itself didn't load.
+  if (isError && !data)
+    return (
+      <ProblemCard
+        tone="bad"
+        icon={WifiOff}
+        title={problems.partFailed(m.theReceipts)}
+        body={problems.partFailedBody}
+        action={
+          <LoadingButton icon={RotateCw} onPress={() => refetch()}>
+            {problems.tryAgain}
+          </LoadingButton>
+        }
+      />
+    );
 
   // Refused because someone else decided it first: the receipt itself now says so.
   const alert = !decidedElsewhere && check.error instanceof ApiError && (

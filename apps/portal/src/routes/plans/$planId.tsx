@@ -1,5 +1,5 @@
 import { createFileRoute, Navigate, redirect, useRouter } from "@tanstack/react-router";
-import { Id, LocalDate } from "@turftap/contract";
+import { LocalDate } from "@turftap/contract";
 
 import { BackLink } from "../../components/BackLink";
 import { NotFoundPanel } from "../../components/NotFoundPanel";
@@ -10,13 +10,14 @@ import { useVenue } from "../../features/venues/useVenue";
 import m from "../../i18n/en/memberships";
 import { isSignedIn } from "../../lib/auth/session";
 import { useMyCustomer } from "../../lib/customer/useMyCustomer";
+import { idParam, isMissing, throwIfFailed } from "../../lib/routing/addressRecord";
 
 type Search = { startsOn?: string };
 
 /** MEM-02, MEM-04: buying or renewing a membership. Only for signed-in customers (POR-03). */
 export const Route = createFileRoute("/plans/$planId")({
   params: {
-    parse: ({ planId }) => ({ planId: Id.parse(Number(planId)) }),
+    parse: ({ planId }) => ({ planId: idParam(planId) }),
     stringify: ({ planId }) => ({ planId: String(planId) }),
   },
   validateSearch: (search): Search => {
@@ -41,7 +42,8 @@ function PlanPage() {
   if (mine.data === null) {
     return <Navigate to="/sign-in" search={{ back: router.state.location.href }} replace />;
   }
-  if (plan.isError || venue.isError) {
+  throwIfFailed(plan.error, venue.error);
+  if (isMissing(plan.error) || isMissing(venue.error)) {
     return (
       <BuySkeleton>
         <NotFoundPanel {...m.planNotFound} />

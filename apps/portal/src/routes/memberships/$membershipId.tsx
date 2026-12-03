@@ -1,5 +1,4 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { Id } from "@turftap/contract";
 
 import { NotFoundPanel } from "../../components/NotFoundPanel";
 import { MembershipView } from "../../features/pay/MembershipView";
@@ -8,11 +7,12 @@ import { useMembership } from "../../features/pay/useMembership";
 import { useVenue } from "../../features/venues/useVenue";
 import m from "../../i18n/en/memberships";
 import { isSignedIn } from "../../lib/auth/session";
+import { idParam, isMissing, throwIfFailed } from "../../lib/routing/addressRecord";
 
 /** MEM-02, PAY-01, PAY-02: one of the customer's memberships: how to pay for it, or where it stands. */
 export const Route = createFileRoute("/memberships/$membershipId")({
   params: {
-    parse: ({ membershipId }) => ({ membershipId: Id.parse(Number(membershipId)) }),
+    parse: ({ membershipId }) => ({ membershipId: idParam(membershipId) }),
     stringify: ({ membershipId }) => ({ membershipId: String(membershipId) }),
   },
   beforeLoad: ({ location }) => {
@@ -26,7 +26,8 @@ function MembershipPage() {
   const membership = useMembership(membershipId);
   const venue = useVenue(membership.data?.venueId);
 
-  if (membership.isError || venue.isError) {
+  throwIfFailed(membership.error, venue.error);
+  if (isMissing(membership.error) || isMissing(venue.error)) {
     return (
       <PayFrame>
         <NotFoundPanel {...m.notFound} />

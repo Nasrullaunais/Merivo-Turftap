@@ -126,7 +126,7 @@ function HistoryEntryRow({
       />
       <time
         dateTime={entry.createdAt}
-        className={`pt-0.5 text-sm text-muted tabular-nums [grid-area:time] @lg:pt-2 @lg:text-end ${isSameMinute ? "opacity-35 transition-opacity duration-(--tt-dur-1) group-hover/entry:opacity-100" : ""}`}
+        className={`pt-0.5 text-sm text-muted tabular-nums [grid-area:time] @lg:pt-2 @lg:text-end ${isSameMinute ? "opacity-90 transition-opacity duration-(--tt-dur-1) group-hover/entry:opacity-100" : ""}`}
       >
         {m.time(entry.createdAt, timeZone)}
       </time>

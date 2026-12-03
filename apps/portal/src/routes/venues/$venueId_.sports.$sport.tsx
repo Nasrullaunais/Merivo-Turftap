@@ -1,5 +1,4 @@
 import { createFileRoute, Navigate } from "@tanstack/react-router";
-import { Id } from "@turftap/contract";
 
 import { BandSkeleton } from "../../components/BandSkeleton";
 import { headingArrival, SHEET_BODY } from "../../components/browseLook";
@@ -11,10 +10,11 @@ import { ResourceCards } from "../../features/sports/ResourceCards";
 import { SportBand } from "../../features/sports/SportBand";
 import { useVenue } from "../../features/venues/useVenue";
 import m from "../../i18n/en/sports";
+import { idParam, isMissing, throwIfFailed } from "../../lib/routing/addressRecord";
 
 export const Route = createFileRoute("/venues/$venueId_/sports/$sport")({
   params: {
-    parse: ({ venueId, sport }) => ({ venueId: Id.parse(Number(venueId)), sport }),
+    parse: ({ venueId, sport }) => ({ venueId: idParam(venueId), sport }),
     stringify: ({ venueId, sport }) => ({ venueId: String(venueId), sport }),
   },
   component: SportPage,
@@ -25,10 +25,11 @@ function SportPage() {
   const { venueId, sport } = Route.useParams();
   const type = sportOfSlug(sport);
   const venue = useVenue(venueId);
-  const { data: rentable } = useResources(venueId);
+  const { data: rentable, error: resourcesError } = useResources(venueId);
   const own = rentable?.filter((resource) => resource.type === type);
 
-  if (!type || venue.isError || own?.length === 0) return <NotFoundPage {...m.notFound} />;
+  throwIfFailed(venue.error, resourcesError);
+  if (!type || isMissing(venue.error) || own?.length === 0) return <NotFoundPage {...m.notFound} />;
   const [only, ...others] = own ?? [];
   if (only && others.length === 0) {
     return <Navigate to="/resources/$resourceId" params={{ resourceId: only.id }} replace />;

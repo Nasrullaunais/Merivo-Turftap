@@ -46,6 +46,8 @@ export default {
   zoomIn: "Zoom in",
   zoomOut: "Zoom out",
   allDone: "All caught up",
+  /** Read as "Couldn't load the receipts". */
+  theReceipts: "the receipts",
   checkedThisVisit: (count: number) =>
     `You checked ${count} ${plural(count, "receipt", "receipts")}`,
   checkNext: "Check next",

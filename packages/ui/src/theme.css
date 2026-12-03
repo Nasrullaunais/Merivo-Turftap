@@ -33,7 +33,7 @@
   --tt-hue-booking: var(--accent);
   --tt-hue-place: oklch(0.5 0.17 275);
   --tt-hue-money: oklch(0.5 0.19 305);
-  --tt-hue-membership: oklch(0.6 0.17 48);
+  --tt-hue-membership: oklch(0.58 0.17 48);
   --tt-hue-people: oklch(0.55 0.19 355);
   --tt-hue-plain: oklch(0.52 0.025 260);
 

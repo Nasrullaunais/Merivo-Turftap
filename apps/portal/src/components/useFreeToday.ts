@@ -21,11 +21,13 @@ export function useFreeToday(resources: readonly Resource[], venue: Venue) {
   const now = useNow(RECHECK_MS);
   const today = onVenueClock(new Date(now), venue.timeZone).date;
   return useQueries({
-    queries: resources.map((resource) =>
-      listAvailabilityOptions({
+    queries: resources.map((resource) => ({
+      ...listAvailabilityOptions({
         query: { resourceId: resource.id, date: today, size: MAX_PAGE_SIZE },
       }),
-    ),
+      // Only a hint on the band: when it fails it just doesn't show.
+      meta: { silent: true },
+    })),
     combine: (replies): FreeToday | undefined => {
       if (replies.some((reply) => !reply.data)) return undefined;
       const ahead = replies

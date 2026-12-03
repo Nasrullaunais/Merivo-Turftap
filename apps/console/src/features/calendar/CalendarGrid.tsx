@@ -562,7 +562,7 @@ function NowLine({ columns, rows, now }: { columns: Column[]; rows: number[]; no
         className="pointer-events-none relative z-30 h-0 self-start"
         style={{ gridColumn: 1, gridRow: at.row + FIRST_CELL, top }}
       >
-        <span className="absolute -top-2.5 end-1 rounded-full bg-danger px-1.5 py-0.5 text-[10px] leading-none font-semibold text-white tabular-nums">
+        <span className="absolute -top-2.5 end-1 rounded-full bg-[color-mix(in_oklab,var(--danger)_90%,black)] px-1.5 py-0.5 text-[10px] leading-none font-semibold text-white tabular-nums">
           {localTimeAt(now.minute)}
         </span>
       </div>

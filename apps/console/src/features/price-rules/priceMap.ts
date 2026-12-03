@@ -192,7 +192,8 @@ export function daysText(weekdays: number[], names: readonly string[], everyDay:
 const LIGHTEST_SHARE = 14;
 const DARKEST_SHARE = 78;
 const SINGLE_PRICE_SHARE = 22;
-const WHITE_TEXT_FROM = 50;
+// The deepest shade the usual dark text reads on at 4.5:1; darker cells get a deeper text.
+const DARK_TEXT_UNTIL = 58;
 
 /** A price's colour: the money hue, deeper the dearer it is among the prices shown. */
 export function priceShade(amount: number, amounts: number[]): CSSProperties {
@@ -202,8 +203,7 @@ export function priceShade(amount: number, amounts: number[]): CSSProperties {
       : LIGHTEST_SHARE + priceLevel(amount, amounts) * (DARKEST_SHARE - LIGHTEST_SHARE);
   return {
     backgroundColor: `color-mix(in oklab, var(--tt-hue-money) ${share}%, var(--tt-panel))`,
-    color:
-      share >= WHITE_TEXT_FROM ? "white" : "color-mix(in oklab, var(--tt-hue-money) 70%, black)",
+    color: `color-mix(in oklab, var(--tt-hue-money) ${share <= DARK_TEXT_UNTIL ? 70 : 30}%, black)`,
   };
 }
 

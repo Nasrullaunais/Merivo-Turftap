@@ -156,7 +156,7 @@ function DayPage({ date, isToday }: { date: string; isToday: boolean }) {
       aria-hidden
       className={`grid w-11 shrink-0 justify-items-center rounded-xl py-1 leading-none ${isToday ? "bg-accent text-accent-foreground shadow-[0_6px_14px_-6px_var(--accent)]" : "border border-[var(--tt-line)] bg-[var(--tt-field)]"}`}
     >
-      <span className={`text-[0.6875rem] font-medium ${isToday ? "opacity-85" : "text-muted"}`}>
+      <span className={`text-[0.6875rem] font-medium ${isToday ? "opacity-90" : "text-muted"}`}>
         {m.weekday(date)}
       </span>
       <span className="pt-0.5 text-lg font-semibold tabular-nums">{Number(day)}</span>

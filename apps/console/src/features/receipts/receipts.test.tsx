@@ -945,3 +945,34 @@ describe("PAY-04 accept the amount really received (D-98 to D-100)", () => {
     );
   });
 });
+
+describe("PAY-07 the queue fails to load", () => {
+  it("loadFails_showsTheErrorAndTryAgain_neverAllCaughtUp", async () => {
+    let down = true;
+    mockApi({
+      "GET /v1/me": {
+        id: 1,
+        phone: PHONE,
+        name: "Staff",
+        isPlatformAdmin: false,
+        tenants: [myTenant({ id: 1, slug: "demo", name: "Demo Sports", role: "FRONT_DESK" })],
+      },
+      "GET /v1/payments": (request: Request) => {
+        const size = Number(new URL(request.url).searchParams.get("size"));
+        if (down && size > 1) return apiError(503, "tt_htt_503", "Service unavailable");
+        return ok({ content: [], page: 0, size, totalElements: 25, totalPages: 25 });
+      },
+    });
+    signInForTesting(PHONE);
+    renderApp("/receipt-checks");
+
+    expect(
+      await screen.findByRole("heading", { name: "Couldn't load the receipts" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "All caught up" })).not.toBeInTheDocument();
+
+    down = false;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: "All caught up" })).toBeInTheDocument();
+  });
+});
