@@ -40,7 +40,6 @@ export async function get(auth: AuthContext, id: number) {
   return rule;
 }
 
-/** Every rule of a resource the caller may see. */
 /** The rules of resources the caller already loaded through the resources service. */
 export function forResources(auth: AuthContext, loaded: Resource[]) {
   return priceRulesRepository.listForResources(
