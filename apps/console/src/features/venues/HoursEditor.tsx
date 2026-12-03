@@ -136,7 +136,7 @@ export function HoursEditor({ hours, copies = [] }: Props) {
 
       <p
         aria-hidden
-        className={`h-5 truncate text-sm tabular-nums transition-colors duration-(--tt-dur-1) ${painting ? (drag.open ? "font-semibold text-accent" : "font-semibold tt-tone-off tt-tone-text") : "text-muted"}`}
+        className={`line-clamp-2 min-h-10 text-sm tabular-nums transition-colors duration-(--tt-dur-1) ${painting ? (drag.open ? "font-semibold text-accent" : "font-semibold tt-tone-off tt-tone-text") : "text-muted"}`}
       >
         {readout}
       </p>

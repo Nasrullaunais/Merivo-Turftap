@@ -169,7 +169,10 @@ export function resourceNow(
   const ends = [next?.startsAt, nextBlock?.startsAt]
     .filter((instant): instant is string => instant !== undefined && at(instant) < closes)
     .sort((a, b) => at(a) - at(b));
-  return { resource, now: { kind: "free", until: ends[0] }, next };
+  // Free to the end of this stretch: a break or a later close comes after it.
+  const stretchEnd =
+    stretch && stretch !== shown.open.at(-1) ? stretch.endsAt.toISOString() : undefined;
+  return { resource, now: { kind: "free", until: ends[0] ?? stretchEnd }, next };
 }
 
 /** A stretch of the shown day on a resource's timeline, as shares of its opening hours (0 to 1). */

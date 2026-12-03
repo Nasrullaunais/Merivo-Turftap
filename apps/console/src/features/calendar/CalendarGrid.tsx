@@ -1,5 +1,5 @@
 import { Tooltip } from "@heroui/react";
-import { localTimeAt, phoneShown } from "@turftap/contract";
+import { dayTimeAt, localTimeAt, phoneShown } from "@turftap/contract";
 import type { Booking, Resource } from "@turftap/contract/client";
 import { formatMoney, instantInZone } from "@turftap/ui";
 import { ArrowDownToLine, ArrowUpToLine, Phone, Plus } from "lucide-react";
@@ -29,6 +29,7 @@ import { StateIcon } from "./StateIcon";
 
 const ROW_HEIGHT = "2rem";
 const MINUTES_PER_HOUR = 60;
+const MS_PER_MINUTE = 60_000;
 /** The heading row and the time column take the first grid line of each direction. */
 const FIRST_CELL = 2;
 /** An entry this many rows tall has room for the customer's phone number too. */
@@ -281,15 +282,25 @@ function ColumnStatus({
       </span>
     );
   if (current) return <span className={`${line} text-muted`}>{m.blockedUntil(ends!)}</span>;
-  if (!column.open.some((span) => span.end > now.minute))
-    return <span className={`${line} text-muted`}>{m.doneForToday}</span>;
+  const stretch = column.open.find((span) => span.start <= now.minute && now.minute < span.end);
+  if (!stretch) {
+    const later = column.open.find((span) => span.start > now.minute);
+    const text = later ? m.opensAgain(dayTimeAt(later.start)) : m.doneForToday;
+    return <span className={`${line} text-muted`}>{text}</span>;
+  }
   const next = own
     .filter((entry) => Date.parse(entry.startsAt) > at)
     .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[0];
+  const nextMinute = next && now.minute + (Date.parse(next.startsAt) - at) / MS_PER_MINUTE;
+  const isLastStretch = stretch === column.open.at(-1);
   return (
     <span className={`${line} font-medium text-accent`}>
       <span aria-hidden className="size-1.5 shrink-0 rounded-full border border-accent" />
-      {next ? m.freeUntil(m.clock(next.startsAt, timeZone)) : m.freeRestOfDay}
+      {nextMinute !== undefined && nextMinute < stretch.end
+        ? m.freeUntil(m.clock(next!.startsAt, timeZone))
+        : isLastStretch
+          ? m.freeRestOfDay
+          : m.freeUntil(dayTimeAt(stretch.end))}
     </span>
   );
 }
@@ -399,19 +410,19 @@ function EntryCard({
   const { at } = now;
   const isOnNow = booking && Date.parse(entry.startsAt) <= at && at < Date.parse(entry.endsAt);
   const owes = booking && booking.balance.amount > 0;
-  const midnightNote =
-    "inline-flex items-center gap-1 self-start truncate text-[10px] font-semibold opacity-80 tabular-nums";
+  const MidnightIcon = startedBefore ? ArrowUpToLine : endsLater ? ArrowDownToLine : undefined;
   const card = (
     <>
-      {startedBefore && (
-        <span className={midnightNote}>
-          <ArrowUpToLine aria-hidden size={11} />
-          {m.fromBefore(entry.startsAt, timeZone)}
-        </span>
-      )}
-      <span className="flex items-center gap-1 font-semibold tabular-nums">
+      <span className="flex min-w-0 items-center gap-1 font-semibold tabular-nums">
         <StateIcon state={entry.state} />
-        {m.window(entry.startsAt, entry.endsAt, timeZone)}
+        <span className="truncate">
+          {startedBefore
+            ? m.fromBefore(entry.startsAt, entry.endsAt, timeZone)
+            : endsLater
+              ? m.continuesTo(entry.startsAt, entry.endsAt, timeZone)
+              : m.window(entry.startsAt, entry.endsAt, timeZone)}
+        </span>
+        {MidnightIcon && <MidnightIcon aria-hidden size={12} className="shrink-0 opacity-70" />}
       </span>
       <span className="flex min-w-0 items-center gap-1.5 font-medium">
         {booking && <Avatar name={booking.customerName} size={22} className="shadow-none!" />}
@@ -428,12 +439,6 @@ function EntryCard({
         <span className="inline-flex items-center gap-1 truncate opacity-80 tabular-nums">
           <Phone aria-hidden size={11} />
           {phoneShown(booking.customerPhone)}
-        </span>
-      )}
-      {endsLater && (
-        <span className={`mt-auto ${midnightNote}`}>
-          <ArrowDownToLine aria-hidden size={11} />
-          {m.continuesTo(entry.endsAt, timeZone)}
         </span>
       )}
       {isOnNow && (

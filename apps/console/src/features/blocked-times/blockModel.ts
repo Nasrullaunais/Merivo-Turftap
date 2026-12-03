@@ -16,6 +16,10 @@ export function openSpan(openingHours: OpenStretch[], date: string): Span | unde
   return spans.length > 0 ? { from: spans[0]!.start, to: spans.at(-1)!.end } : undefined;
 }
 
+/** Each Open Stretch on a date's own clock, so a break shows as closed. */
+export const openParts = (openingHours: OpenStretch[], date: string): Span[] =>
+  openOn(openingHours, weekdayOf(date)).map((span) => ({ from: span.start, to: span.end }));
+
 /** The earliest opening and latest closing of the week, up to midnight, so every day shares one scale. */
 export function weekSpan(openingHours: OpenStretch[]): Span {
   const spans = [1, 2, 3, 4, 5, 6, 7].flatMap((weekday) => openOn(openingHours, weekday));

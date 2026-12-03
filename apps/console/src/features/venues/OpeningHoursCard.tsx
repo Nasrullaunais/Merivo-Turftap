@@ -1,7 +1,7 @@
 import { Button } from "@heroui/react";
 import { stretchesOf } from "@turftap/contract";
 import type { Venue } from "@turftap/contract/client";
-import { LoadingButton, weekdayOf } from "@turftap/ui";
+import { LoadingButton } from "@turftap/ui";
 import { Clock, Pencil } from "lucide-react";
 import { useState } from "react";
 
@@ -11,13 +11,13 @@ import { sweepIndex } from "../../components/look";
 import { Section } from "../../components/Section";
 import { SkeletonRows } from "../../components/SkeletonRows";
 import m from "../../i18n/en/venues";
-import { useVenueToday } from "../../lib/time/useVenueToday";
 import { HoursEditor } from "./HoursEditor";
 import { useChangeVenue } from "./useChangeVenue";
 import { useOpeningHours } from "./useOpeningHours";
 import { useVenue } from "./useVenue";
 import { useVenues } from "./useVenues";
 import { onDayBar, stretchTimes } from "./venueModel";
+import { useHoursToday } from "./useHoursToday";
 
 const MIDNIGHT = 24 * 60;
 const MIDNIGHT_ON_BAR = `${onDayBar({ start: MIDNIGHT, end: MIDNIGHT }).from * 100}%`;
@@ -94,8 +94,7 @@ export function OpeningHoursCard({ venueId, canChange, editAsked }: Props) {
 }
 
 function Week({ venue }: { venue: Venue }) {
-  const todayDate = useVenueToday(venue.timeZone);
-  const today = todayDate && weekdayOf(todayDate);
+  const today = useHoursToday(venue.timeZone);
   if (venue.openingHours.length === 0)
     return <p className="px-4 py-5 font-medium tt-tone-watch tt-tone-text">{m.facts.notSet}</p>;
   return (

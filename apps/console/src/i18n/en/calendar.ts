@@ -99,6 +99,7 @@ export default {
   freeUntil: (time: string) => `Free until ${time}`,
   freeRestOfDay: "Free for the rest of the day",
   doneForToday: "Done for today",
+  opensAgain: (time: string) => `Closed · opens ${time}`,
   balanceOwed: "Balance owed",
   /** "18:30–19:30": the slot a press on a free time would book. */
   slotRange: (from: string, to: string) => `${from}–${to}`,
@@ -109,9 +110,10 @@ export default {
   now: "Now",
   states,
   /** D-112: a booking across midnight shows on both days, each saying where the rest is. */
-  continuesTo: (endsAt: string, timeZone: string) => `Continues to ${clock(endsAt, timeZone)}`,
-  fromBefore: (startsAt: string, timeZone: string) =>
-    `From ${new Intl.DateTimeFormat("en-GB", { timeZone, weekday: "short" }).format(new Date(startsAt))} ${clock(startsAt, timeZone)}`,
+  continuesTo: (startsAt: string, endsAt: string, timeZone: string) =>
+    `${clock(startsAt, timeZone)}, continues to ${clock(endsAt, timeZone)}`,
+  fromBefore: (startsAt: string, endsAt: string, timeZone: string) =>
+    `From ${new Intl.DateTimeFormat("en-GB", { timeZone, weekday: "short" }).format(new Date(startsAt))} ${clock(startsAt, timeZone)} to ${clock(endsAt, timeZone)}`,
   /** "19:00–20:00" on the venue's clock. */
   window: (startsAt: string, endsAt: string, timeZone: string) =>
     `${clock(startsAt, timeZone)}–${clock(endsAt, timeZone)}`,

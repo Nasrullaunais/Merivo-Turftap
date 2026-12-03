@@ -374,16 +374,16 @@ describe("BKG-05 finding a day on the calendar", () => {
     });
     renderApp("/calendar");
 
-    const friday = (await screen.findByText("23:00–01:00")).closest("button")!;
-    expect(within(friday).getByText("Continues to 01:00")).toBeInTheDocument();
+    const friday = (await screen.findByText(/continues to/)).closest("button")!;
+    expect(within(friday).getByText("23:00, continues to 01:00")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Free: Court 2, Fri 25 Dec, 23:30" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Free: Court 2, Fri 25 Dec, 13:00" })).toBeNull();
 
     fireEvent.keyDown(window, { key: "ArrowRight" });
     await screen.findByRole("heading", { name: "Sat, 26 Dec 2026" });
-    const saturday = (await screen.findByText("23:00–01:00")).closest("button")!;
-    expect(within(saturday).getByText("From Fri 23:00")).toBeInTheDocument();
-    expect(within(saturday).queryByText(/Continues/)).toBeNull();
+    const saturday = (await screen.findByText(/^From Fri/)).closest("button")!;
+    expect(within(saturday).getByText("From Fri 23:00 to 01:00")).toBeInTheDocument();
+    expect(within(saturday).queryByText(/continues/)).toBeNull();
     expect(screen.getByRole("button", { name: "Free: Court 2, Sat 26 Dec, 00:30" })).toBeVisible();
   });
 
