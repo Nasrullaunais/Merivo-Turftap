@@ -82,7 +82,7 @@ export async function findOverlap(
 
 export function listOverlapping(
   tenantId: number,
-  resourceId: number,
+  resourceIds: number[],
   window: { startsAt: Date; endsAt: Date },
 ) {
   return db()
@@ -91,7 +91,7 @@ export function listOverlapping(
     .where(
       and(
         eq(blockedTimes.tenantId, tenantId),
-        eq(blockedTimes.resourceId, resourceId),
+        inArray(blockedTimes.resourceId, resourceIds),
         lt(blockedTimes.startsAt, window.endsAt),
         gt(blockedTimes.endsAt, window.startsAt),
       ),

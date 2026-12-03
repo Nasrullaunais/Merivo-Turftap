@@ -52,16 +52,19 @@ export function list(
   );
 }
 
-export async function exists(tenantId: number, venueId: number, date: string) {
-  const count = await db().$count(
-    closedDates,
-    and(
-      eq(closedDates.tenantId, tenantId),
-      eq(closedDates.venueId, venueId),
-      eq(closedDates.date, date),
-    ),
-  );
-  return count > 0;
+/** Which of these venues have a Closed Date on `date`. */
+export async function venuesClosedOn(tenantId: number, venueIds: number[], date: string) {
+  const rows = await db()
+    .select({ venueId: closedDates.venueId })
+    .from(closedDates)
+    .where(
+      and(
+        eq(closedDates.tenantId, tenantId),
+        inArray(closedDates.venueId, venueIds),
+        eq(closedDates.date, date),
+      ),
+    );
+  return new Set(rows.map((row) => row.venueId));
 }
 
 export async function datesBetween(tenantId: number, venueId: number, from: string, to: string) {

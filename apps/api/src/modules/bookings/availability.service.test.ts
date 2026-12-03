@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "bun:test";
+import { beforeAll, describe, expect, it, spyOn } from "bun:test";
 
 import {
   type AvailabilityFilters,
@@ -8,7 +8,7 @@ import {
 } from "@turftap/contract";
 
 import type { AuthContext } from "../../lib/auth/context";
-import type { PageRequest } from "../../lib/db";
+import { type PageRequest, pool } from "../../lib/db";
 import { addDays, instantAt, todayIn, weekdayOf } from "../../lib/time";
 import {
   createTenant,
@@ -484,6 +484,41 @@ describe("BKG-01 free slots across resources", () => {
       `17:00 ${courtA}`,
       `18:00 ${courtA}`,
     ]);
+  });
+
+  it("closedDatesAndPriceRules_applyOnlyToTheirOwnVenueAndResource", async () => {
+    const { tenant, owner, venueA, courtA, tableA, courtB } = await setUp();
+    await closedDatesService.create(owner, { venueId: venueA, date, reason: null });
+    await priceRulesService.create(
+      owner,
+      priceRuleInput(courtB, { weekdays: [weekdayOf(date)], startTime: "18:00", endTime: "20:00" }),
+    );
+    const slots = await contentOf(tenant.publicAuth);
+    const of = (resourceId: number) => slots.filter((slot) => slot.resourceId === resourceId);
+    expect([...of(courtA), ...of(tableA)].some((slot) => slot.free)).toBe(false);
+    expect(of(courtB).map((slot) => [clock.format(slot.startsAt), slot.free, slot.price])).toEqual([
+      ["17:00", true, rupees(2_500)],
+      ["18:00", true, rupees(4_000)],
+      ["19:00", true, rupees(4_000)],
+    ]);
+  });
+
+  it("list_runsTheSameNumberOfQueries_howeverManyResources", async () => {
+    const few = await setUp();
+    const many = await setUp();
+    for (let i = 0; i < 5; i++) {
+      await resourcesService.create(many.owner, resourceInput(many.venueB, hourly));
+    }
+    async function queriesFor(auth: AuthContext) {
+      const queries = spyOn(pool, "query");
+      try {
+        await contentOf(auth);
+        return queries.mock.calls.length;
+      } finally {
+        queries.mockRestore();
+      }
+    }
+    expect(await queriesFor(many.tenant.publicAuth)).toBe(await queriesFor(few.tenant.publicAuth));
   });
 
   it("page_coversTheWholeCombinedList", async () => {

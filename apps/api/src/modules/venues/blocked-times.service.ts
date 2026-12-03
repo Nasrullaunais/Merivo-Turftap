@@ -1,4 +1,9 @@
-import type { BlockedTimeFilters, CreateBlockedTime, UpdateBlockedTime } from "@turftap/contract";
+import type {
+  BlockedTimeFilters,
+  CreateBlockedTime,
+  Resource,
+  UpdateBlockedTime,
+} from "@turftap/contract";
 
 import type { AuthContext } from "../../lib/auth/context";
 import { transaction } from "../../lib/db";
@@ -56,7 +61,13 @@ export async function get(auth: AuthContext, id: number) {
 /** The resource's Blocked Times that overlap the window. */
 export async function overlapping(auth: AuthContext, resourceId: number, window: Window) {
   await resourcesService.get(auth, resourceId);
-  return blockedTimesRepository.listOverlapping(auth.tenantId, resourceId, window);
+  return blockedTimesRepository.listOverlapping(auth.tenantId, [resourceId], window);
+}
+
+/** Blocks inside the window on resources the caller already loaded through the resources service. */
+export function overlappingAny(auth: AuthContext, loaded: Resource[], window: Window) {
+  const resourceIds = loaded.map((resource) => resource.id);
+  return blockedTimesRepository.listOverlapping(auth.tenantId, resourceIds, window);
 }
 
 export function create(auth: AuthContext, input: CreateBlockedTime) {

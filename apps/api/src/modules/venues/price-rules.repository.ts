@@ -73,11 +73,11 @@ export function list(
   );
 }
 
-export async function listForResource(tenantId: number, resourceId: number) {
+export async function listForResources(tenantId: number, resourceIds: number[]) {
   const rows = await db()
     .select()
     .from(priceRules)
-    .where(and(eq(priceRules.tenantId, tenantId), eq(priceRules.resourceId, resourceId)));
+    .where(and(eq(priceRules.tenantId, tenantId), inArray(priceRules.resourceId, resourceIds)));
   return rows.map(toPriceRule);
 }
 

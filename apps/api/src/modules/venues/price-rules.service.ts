@@ -2,6 +2,7 @@ import {
   type CreatePriceRule,
   minuteOfDay,
   type PriceRuleFilters,
+  type Resource,
   type UpdatePriceRule,
 } from "@turftap/contract";
 
@@ -40,9 +41,12 @@ export async function get(auth: AuthContext, id: number) {
 }
 
 /** Every rule of a resource the caller may see. */
-export async function forResource(auth: AuthContext, resourceId: number) {
-  await resourcesService.get(auth, resourceId);
-  return priceRulesRepository.listForResource(auth.tenantId, resourceId);
+/** The rules of resources the caller already loaded through the resources service. */
+export function forResources(auth: AuthContext, loaded: Resource[]) {
+  return priceRulesRepository.listForResources(
+    auth.tenantId,
+    loaded.map((resource) => resource.id),
+  );
 }
 
 export function create(auth: AuthContext, input: CreatePriceRule) {
