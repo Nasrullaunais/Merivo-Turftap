@@ -16,6 +16,8 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: "./src/test/setup.ts",
     css: false,
+    // `bun run test` runs both apps and the API at once; all cores each made slow tests time out.
+    maxWorkers: "50%",
     // Far from the venues' Colombo time, so code that uses the browser's time zone by mistake fails.
     env: { TZ: "America/New_York" },
   },
