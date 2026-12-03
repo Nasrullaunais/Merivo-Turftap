@@ -654,10 +654,7 @@ function Decide({
       />
     );
   return (
-    // While paused the buttons stay dim instead of greyed out, so they can fade in when ready.
-    <div
-      className={`grid gap-4 transition-opacity duration-(--tt-dur-3) ease-(--tt-ease) ${paused ? "opacity-40 [--disabled-opacity:1]" : ""}`}
-    >
+    <div className="grid gap-4">
       {received && amount && (
         <AmountReceived
           received={received}
@@ -667,7 +664,12 @@ function Decide({
           problem={amountProblem}
         />
       )}
-      <div role="group" aria-label={m.decisions} className="flex animate-tt-rise gap-2">
+      {/* While paused the buttons stay dim instead of greyed out, so they can fade in when ready. */}
+      <div
+        role="group"
+        aria-label={m.decisions}
+        className={`flex animate-tt-rise gap-2 transition-opacity duration-(--tt-dur-3) ease-(--tt-ease) ${paused ? "opacity-40 [--disabled-opacity:1]" : ""}`}
+      >
         <KeyHint shortcut={m.keys.accept} isOn={withKeys}>
           <LoadingButton
             size="lg"
