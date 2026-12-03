@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Id } from "@turftap/contract";
 
 import { BandSkeleton } from "../../components/BandSkeleton";
 import { headingArrival, SHEET_BODY } from "../../components/browseLook";
@@ -15,10 +14,11 @@ import { VenueBand } from "../../features/venues/VenueBand";
 import resources from "../../i18n/en/resources";
 import sports from "../../i18n/en/sports";
 import venues from "../../i18n/en/venues";
+import { idParam, isMissing, throwIfFailed } from "../../lib/routing/addressRecord";
 
 export const Route = createFileRoute("/venues/$venueId")({
   params: {
-    parse: ({ venueId }) => ({ venueId: Id.parse(Number(venueId)) }),
+    parse: ({ venueId }) => ({ venueId: idParam(venueId) }),
     stringify: ({ venueId }) => ({ venueId: String(venueId) }),
   },
   component: VenuePage,
@@ -27,10 +27,11 @@ export const Route = createFileRoute("/venues/$venueId")({
 /** POR-02: a venue's sports and its gym, each on its own card, so each leads to its own page. */
 function VenuePage() {
   const { venueId } = Route.useParams();
-  const { data: venue, isError } = useVenue(venueId);
-  const { data: rentable } = useResources(venueId);
+  const { data: venue, error } = useVenue(venueId);
+  const { data: rentable, error: resourcesError } = useResources(venueId);
 
-  if (isError) return <NotFoundPage {...resources.notFound} />;
+  throwIfFailed(error, resourcesError);
+  if (isMissing(error)) return <NotFoundPage {...resources.notFound} />;
   if (!venue || !rentable) {
     return (
       <>

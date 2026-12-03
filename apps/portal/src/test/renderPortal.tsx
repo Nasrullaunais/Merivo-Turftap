@@ -8,6 +8,9 @@ import { createApp } from "../router";
 export function renderPortal(path = "/") {
   window.history.replaceState(null, "", path);
   const { router, queryClient } = createApp();
+  // The same retries as in a browser, without the wait between them.
+  const queries = queryClient.getDefaultOptions().queries;
+  queryClient.setDefaultOptions({ queries: { ...queries, retryDelay: 0 } });
   render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />

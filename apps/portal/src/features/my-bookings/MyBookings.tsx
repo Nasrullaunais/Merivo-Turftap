@@ -88,7 +88,8 @@ export function MyBookings({ show }: { show: Show }) {
         shown={shown}
         counts={counts}
       />
-      <div className="tt-sheet min-h-[60vh] pt-8 pb-16 sm:pt-12">
+      {/* The tickets' ball flies in from past the edge; on a phone that would widen the page (M27). */}
+      <div className="tt-sheet min-h-[60vh] overflow-x-clip pt-8 pb-16 sm:pt-12">
         <div
           key={shown}
           style={

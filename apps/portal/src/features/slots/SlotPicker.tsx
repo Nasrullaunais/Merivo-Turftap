@@ -1,8 +1,8 @@
 import { Skeleton } from "@heroui/react";
 import { BOOKING_HORIZON_DAYS } from "@turftap/contract";
 import type { Resource, Venue } from "@turftap/contract/client";
-import { addDays, onVenueClock, weekdayOf } from "@turftap/ui";
-import { CalendarOff, CalendarX2, Clock } from "lucide-react";
+import { addDays, onVenueClock, PlainLoadingButton, weekdayOf } from "@turftap/ui";
+import { CalendarOff, CalendarX2, Clock, RotateCw, WifiOff } from "lucide-react";
 import { useState } from "react";
 
 import { TONE_CLASS } from "../../components/look";
@@ -103,6 +103,22 @@ export function SlotPicker({ resource, venue, date: asked, onDateChange, onBook 
             </li>
           ))}
         </ul>
+      );
+    }
+    if ((slots.isError && !slots.data) || (closed.isError && !closed.data)) {
+      const retry = () => Promise.all([slots.refetch(), closed.refetch()]);
+      return (
+        <DayNotice
+          tone="bad"
+          icon={WifiOff}
+          title={m.failed.title}
+          body={m.failed.body}
+          action={
+            <PlainLoadingButton icon={RotateCw} onPress={retry} className="tt-back-home mt-2">
+              {m.failed.retry}
+            </PlainLoadingButton>
+          }
+        />
       );
     }
     if (closed.data?.has(date)) {

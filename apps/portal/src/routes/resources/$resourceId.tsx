@@ -1,5 +1,5 @@
 import { createFileRoute, useRouterState } from "@tanstack/react-router";
-import { Id, LocalDate } from "@turftap/contract";
+import { LocalDate } from "@turftap/contract";
 
 import { BandSkeleton } from "../../components/BandSkeleton";
 import { NotFoundPage } from "../../components/NotFoundPanel";
@@ -9,12 +9,13 @@ import { JustTaken } from "../../features/slots/JustTaken";
 import { SlotPicker } from "../../features/slots/SlotPicker";
 import { useVenue } from "../../features/venues/useVenue";
 import resources from "../../i18n/en/resources";
+import { idParam, isMissing, throwIfFailed } from "../../lib/routing/addressRecord";
 
 type ResourceSearch = { date?: string };
 
 export const Route = createFileRoute("/resources/$resourceId")({
   params: {
-    parse: ({ resourceId }) => ({ resourceId: Id.parse(Number(resourceId)) }),
+    parse: ({ resourceId }) => ({ resourceId: idParam(resourceId) }),
     stringify: ({ resourceId }) => ({ resourceId: String(resourceId) }),
   },
   validateSearch: (search): ResourceSearch => {
@@ -33,7 +34,9 @@ function ResourcePage() {
   const venue = useVenue(resource.data?.venueId);
   const justTaken = useRouterState({ select: (state) => state.location.state.justTaken });
 
-  if (resource.isError || venue.isError) return <NotFoundPage {...resources.notFound} />;
+  throwIfFailed(resource.error, venue.error);
+  if (isMissing(resource.error) || isMissing(venue.error))
+    return <NotFoundPage {...resources.notFound} />;
   return (
     <>
       {resource.data && venue.data ? (

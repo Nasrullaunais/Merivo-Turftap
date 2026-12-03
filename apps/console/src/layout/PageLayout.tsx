@@ -8,7 +8,8 @@ import { useShell } from "./useShell";
 const WIDTH = { full: "grid", form: "grid max-w-3xl", fill: "flex min-h-0 flex-1 flex-col" };
 
 type Props = {
-  title: ReactNode;
+  /** Left out when the page's content carries its own main heading. */
+  title?: ReactNode;
   /** A detail page's one-level-up arrow (`BackLink`). */
   back?: ReactNode;
   actions?: ReactNode;
@@ -38,7 +39,11 @@ export function PageLayout({ title, back, actions, width = "full", children }: P
           <Tooltip.Content placement="bottom">{m.menu}</Tooltip.Content>
         </Tooltip>
         {back}
-        <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">{title}</h1>
+        {title === undefined ? (
+          <div className="flex-1" />
+        ) : (
+          <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">{title}</h1>
+        )}
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
       <div className={`animate-tt-rise gap-6 pt-2 ${WIDTH[width]}`}>{children}</div>

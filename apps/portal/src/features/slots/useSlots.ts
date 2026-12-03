@@ -20,5 +20,7 @@ export function useSlots(resourceId: number, date: string, slots: number, enable
         : undefined;
     },
     select: (reply) => reply.data.content,
+    // The one-slot list fills the picker, which shows its own failure.
+    meta: { silent: slots === 1 },
   });
 }

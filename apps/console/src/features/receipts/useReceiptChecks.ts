@@ -30,6 +30,8 @@ export function useWaitingReceipts() {
       query: { ...WAITING, sort: "createdAt,asc", size: MAX_PAGE_SIZE },
     }),
     select: (reply) => reply.data.content,
+    // The queue shows a failed load itself.
+    meta: { silent: true },
   });
 }
 

@@ -15,6 +15,7 @@ import { Route as SignedInTenantRouteImport } from './routes/_signedIn/_tenant'
 import { Route as SignedInChooseTenantRouteImport } from './routes/_signedIn/choose-tenant'
 import { Route as SignedInNoAccessRouteImport } from './routes/_signedIn/no-access'
 import { Route as SignedInTenantIndexRouteImport } from './routes/_signedIn/_tenant/index'
+import { Route as SignedInTenantSplatRouteImport } from './routes/_signedIn/_tenant/$'
 import { Route as SignedInTenantCalendarRouteImport } from './routes/_signedIn/_tenant/calendar'
 import { Route as SignedInTenantCheckInsRouteImport } from './routes/_signedIn/_tenant/check-ins'
 import { Route as SignedInTenantGymRouteImport } from './routes/_signedIn/_tenant/gym'
@@ -51,6 +52,11 @@ const SignedInNoAccessRoute = SignedInNoAccessRouteImport.update({
 const SignedInTenantIndexRoute = SignedInTenantIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => SignedInTenantRoute,
+} as any)
+const SignedInTenantSplatRoute = SignedInTenantSplatRouteImport.update({
+  id: '/$',
+  path: '/$',
   getParentRoute: () => SignedInTenantRoute,
 } as any)
 const SignedInTenantCalendarRoute = SignedInTenantCalendarRouteImport.update({
@@ -108,6 +114,7 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/choose-tenant': typeof SignedInChooseTenantRoute
   '/no-access': typeof SignedInNoAccessRoute
+  '/$': typeof SignedInTenantSplatRoute
   '/calendar': typeof SignedInTenantCalendarRoute
   '/check-ins': typeof SignedInTenantCheckInsRoute
   '/gym': typeof SignedInTenantGymRoute
@@ -123,6 +130,7 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/choose-tenant': typeof SignedInChooseTenantRoute
   '/no-access': typeof SignedInNoAccessRoute
+  '/$': typeof SignedInTenantSplatRoute
   '/calendar': typeof SignedInTenantCalendarRoute
   '/check-ins': typeof SignedInTenantCheckInsRoute
   '/gym': typeof SignedInTenantGymRoute
@@ -140,6 +148,7 @@ export interface FileRoutesById {
   '/_signedIn/_tenant': typeof SignedInTenantRouteWithChildren
   '/_signedIn/choose-tenant': typeof SignedInChooseTenantRoute
   '/_signedIn/no-access': typeof SignedInNoAccessRoute
+  '/_signedIn/_tenant/$': typeof SignedInTenantSplatRoute
   '/_signedIn/_tenant/calendar': typeof SignedInTenantCalendarRoute
   '/_signedIn/_tenant/check-ins': typeof SignedInTenantCheckInsRoute
   '/_signedIn/_tenant/gym': typeof SignedInTenantGymRoute
@@ -158,6 +167,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/choose-tenant'
     | '/no-access'
+    | '/$'
     | '/calendar'
     | '/check-ins'
     | '/gym'
@@ -173,6 +183,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/choose-tenant'
     | '/no-access'
+    | '/$'
     | '/calendar'
     | '/check-ins'
     | '/gym'
@@ -189,6 +200,7 @@ export interface FileRouteTypes {
     | '/_signedIn/_tenant'
     | '/_signedIn/choose-tenant'
     | '/_signedIn/no-access'
+    | '/_signedIn/_tenant/$'
     | '/_signedIn/_tenant/calendar'
     | '/_signedIn/_tenant/check-ins'
     | '/_signedIn/_tenant/gym'
@@ -248,6 +260,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof SignedInTenantIndexRouteImport
+      parentRoute: typeof SignedInTenantRoute
+    }
+    '/_signedIn/_tenant/$': {
+      id: '/_signedIn/_tenant/$'
+      path: '/$'
+      fullPath: '/$'
+      preLoaderRoute: typeof SignedInTenantSplatRouteImport
       parentRoute: typeof SignedInTenantRoute
     }
     '/_signedIn/_tenant/calendar': {
@@ -317,6 +336,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface SignedInTenantRouteChildren {
+  SignedInTenantSplatRoute: typeof SignedInTenantSplatRoute
   SignedInTenantCalendarRoute: typeof SignedInTenantCalendarRoute
   SignedInTenantCheckInsRoute: typeof SignedInTenantCheckInsRoute
   SignedInTenantGymRoute: typeof SignedInTenantGymRoute
@@ -330,6 +350,7 @@ interface SignedInTenantRouteChildren {
 }
 
 const SignedInTenantRouteChildren: SignedInTenantRouteChildren = {
+  SignedInTenantSplatRoute: SignedInTenantSplatRoute,
   SignedInTenantCalendarRoute: SignedInTenantCalendarRoute,
   SignedInTenantCheckInsRoute: SignedInTenantCheckInsRoute,
   SignedInTenantGymRoute: SignedInTenantGymRoute,

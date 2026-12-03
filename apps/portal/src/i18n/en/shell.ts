@@ -16,6 +16,10 @@ export default {
     title: "Not available right now",
     body: "This venue isn't taking bookings at the moment. Please check back later.",
   },
+  pageFailed: {
+    title: "Something went wrong",
+    body: "This page didn't open. Try again in a moment.",
+  },
   failed: {
     title: "We couldn't connect",
     body: "Check your internet connection and try again.",

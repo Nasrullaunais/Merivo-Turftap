@@ -46,6 +46,11 @@ export default {
     title: "Not open on this day",
     body: "Pick another day to see free times.",
   },
+  failed: {
+    title: "Couldn't load times",
+    body: "Check your internet connection and try again.",
+    retry: "Try again",
+  },
   noneLeft: {
     title: "No more times today",
     body: "Today's slots have all started. Pick another day.",

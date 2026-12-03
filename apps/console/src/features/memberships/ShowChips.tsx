@@ -48,7 +48,7 @@ export function ShowChips({ show, onShow, countOf }: Props) {
             {m.show[each]}
             <span
               key={count}
-              className="grid h-6 min-w-6 animate-tt-pop place-items-center rounded-full bg-[var(--tt-field)] px-1.5 text-xs font-semibold text-muted tabular-nums group-aria-pressed:bg-white/20 group-aria-pressed:text-accent-foreground"
+              className="grid h-6 min-w-6 animate-tt-pop place-items-center rounded-full bg-[var(--tt-field)] px-1.5 text-xs font-semibold text-muted tabular-nums group-aria-pressed:bg-white/10 group-aria-pressed:text-accent-foreground"
             >
               {count ?? "–"}
             </span>

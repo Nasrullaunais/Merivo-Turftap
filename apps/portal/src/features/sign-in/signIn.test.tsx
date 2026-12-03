@@ -130,6 +130,22 @@ describe("POR-03 sign in when booking, and give my name once", () => {
     expect(callsTo(fetch, "GET", "/v1/customers")).toHaveLength(0);
   });
 
+  it("M25 phone_afterAMistake_theErrorGoesAsItIsFixed_soOnePressSignsIn", async () => {
+    api();
+    renderPortal(BOOKING);
+    await signInWith("0771");
+    const mistake = "Enter a phone number like 077 123 4567";
+    expect(await screen.findByText(mistake)).toBeInTheDocument();
+
+    // Typed keys are input events; the browser's own change event waits for the field to lose focus.
+    fireEvent.input(screen.getByLabelText(/Phone number/), { target: { value: "0771234567" } });
+    // Gone while typing, so Continue doesn't jump away from the finger as it presses.
+    expect(screen.queryByText(mistake)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(getAccessToken()).toBe("fake:+94771234567"));
+  });
+
   it("refusedSignIn_asksForThePhoneAgain", async () => {
     signInForTesting("+94771234567");
     api({ "GET /v1/customers": failure(401, "tt_htt_401", "Your sign-in has expired") });

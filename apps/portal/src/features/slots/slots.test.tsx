@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { court, slot, tenant, venue } from "../../test/fixtures";
-import { byQuery, mockApi } from "../../test/mockApi";
+import { byQuery, failure, mockApi } from "../../test/mockApi";
 import { page, renderPortal } from "../../test/renderPortal";
 
 // 15:00 on Friday in New York is already 01:30 on Saturday 28 November in Colombo.
@@ -122,6 +122,23 @@ describe("POR-02, BKG-01 free slots of a resource", () => {
     expect(screen.getByText("Poya day")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^6:00\u00a0PM/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Today 28 Nov, Closed" })).toBeInTheDocument();
+  });
+
+  it("M24 timesFailToLoad_saySoWithTryAgain_neverNotOpen", async () => {
+    let down = true;
+    api({
+      "GET /v1/availability": byQuery(() =>
+        down ? failure(503, "tt_htt_503", "Unavailable") : page([slot(AT_18, 4500)]),
+      ),
+    });
+    renderPortal("/resources/2");
+
+    expect(await screen.findByRole("heading", { name: "Couldn't load times" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Not open on this day" })).not.toBeInTheDocument();
+
+    down = false;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await timeButton(/^6:00\u00a0PM/)).toBeInTheDocument();
   });
 
   it("pickingAnotherDay_loadsThatDaysSlots", async () => {

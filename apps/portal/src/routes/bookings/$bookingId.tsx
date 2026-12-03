@@ -1,5 +1,4 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { Id } from "@turftap/contract";
 
 import { NotFoundPanel } from "../../components/NotFoundPanel";
 import { BookingView } from "../../features/pay/BookingView";
@@ -9,11 +8,12 @@ import { useResource } from "../../features/resources/useResource";
 import { useVenue } from "../../features/venues/useVenue";
 import m from "../../i18n/en/booking";
 import { isSignedIn } from "../../lib/auth/session";
+import { idParam, isMissing, throwIfFailed } from "../../lib/routing/addressRecord";
 
 /** PAY-01, PAY-02: one of the customer's bookings: how to pay for it, or where it stands. */
 export const Route = createFileRoute("/bookings/$bookingId")({
   params: {
-    parse: ({ bookingId }) => ({ bookingId: Id.parse(Number(bookingId)) }),
+    parse: ({ bookingId }) => ({ bookingId: idParam(bookingId) }),
     stringify: ({ bookingId }) => ({ bookingId: String(bookingId) }),
   },
   beforeLoad: ({ location }) => {
@@ -28,7 +28,8 @@ function BookingPage() {
   const resource = useResource(booking.data?.resourceId);
   const venue = useVenue(booking.data?.venueId);
 
-  if (booking.isError || resource.isError || venue.isError) {
+  throwIfFailed(booking.error, resource.error, venue.error);
+  if (isMissing(booking.error) || isMissing(resource.error) || isMissing(venue.error)) {
     return (
       <PayFrame>
         <NotFoundPanel {...m.notFound} />

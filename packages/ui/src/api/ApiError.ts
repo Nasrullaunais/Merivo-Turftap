@@ -21,15 +21,17 @@ export class ApiError extends Error {
 }
 
 const NO_REPLY = 0;
+// Both apps show this in toasts; the browser's own words ("Failed to fetch") mean nothing to people.
+const NO_CONNECTION = "Can't reach TurfTap. Check your internet connection.";
 
 export function toApiError(error: unknown, response: Response | undefined): ApiError {
   if (error instanceof ApiError) return error;
   const reply = error && typeof error === "object" ? (error as Partial<ErrorReply>) : undefined;
   const message =
-    typeof reply?.message === "string"
-      ? reply.message
-      : error instanceof Error
-        ? error.message
-        : (response?.statusText ?? "Network error");
+    response === undefined
+      ? NO_CONNECTION
+      : typeof reply?.message === "string"
+        ? reply.message
+        : response.statusText;
   return new ApiError(response?.status ?? NO_REPLY, message, reply);
 }

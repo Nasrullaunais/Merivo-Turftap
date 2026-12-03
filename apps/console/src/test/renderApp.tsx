@@ -9,6 +9,9 @@ export function renderApp(path: string) {
   const { router, queryClient } = createApp({
     history: createMemoryHistory({ initialEntries: [path] }),
   });
+  // The same retries as in a browser, without the wait between them.
+  const queries = queryClient.getDefaultOptions().queries;
+  queryClient.setDefaultOptions({ queries: { ...queries, retryDelay: 0 } });
   render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
