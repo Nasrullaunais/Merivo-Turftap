@@ -98,7 +98,7 @@ Status: `todo`, `doing`, `done`, `blocked` (waiting on a decision or an outside 
 | [T65](T65-staff-names.md) | Staff have names | SIG-03, HIS-01 | | done |
 | [T66](T66-double-press-guard.md) | One press, one action | BKG-02, BKG-04 | | done |
 | [T67](T67-error-pages-and-screen-bugs.md) | Error pages and small screen bugs | POR-05, PAY-07 | T66 | done |
-| [T68](T68-go-live-safety.md) | Go-live safety: limits, faster free slots, headers | BKG-01 | | todo |
+| [T68](T68-go-live-safety.md) | Go-live safety: limits, faster free slots, headers | BKG-01 | | done |
 | [T69](T69-tenant-checked-links.md) | The database refuses links between tenants | | | todo |
 | [T70](T70-opening-hours-stretches.md) | Opening hours as open stretches, late into the night | VEN-01, BKG-01 | T68 | todo |
 | [T71](T71-move-a-booking.md) | Staff move a booking; ended bookings stay put | BKG-07, BKG-11 | T70 | todo |
@@ -227,6 +227,7 @@ Settled in a grilling session with the user. Each answer is written here, then i
 | D-116 | Cancel a booking that already ended? | Owner only | Yes (T71) |
 | D-117 | Moving a booking | Owners' list first | Build a staff-only move now: same kind and venue, same length, confirmed or unpaid, before it starts; price worked out again; reminder moves; no message (T71) |
 | D-118 | Database-checked tenant links | Add now | Yes (T69) |
+| D-119 | How do the browser journeys run under the security headers? | The server's Caddy in Docker | Yes: the built apps, served with `infra/web/app.caddy` (T68) |
 
 ## Open questions for venue owners
 

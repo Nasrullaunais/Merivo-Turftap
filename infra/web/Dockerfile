@@ -10,7 +10,7 @@ RUN xcaddy build --with github.com/caddy-dns/cloudflare
 
 FROM caddy:2.11.9-alpine
 COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
-COPY infra/web/*.Caddyfile /etc/caddy/
+COPY infra/web/*.Caddyfile infra/web/app.caddy /etc/caddy/
 COPY infra/web/coming-soon /srv/coming-soon
 COPY --from=frontends /app/apps/portal/dist /srv/portal
 COPY --from=frontends /app/apps/console/dist /srv/console

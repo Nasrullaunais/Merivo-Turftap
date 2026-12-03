@@ -1,0 +1,23 @@
+# A built app (portal or console) with /v1 passed to the API. The browser journeys import it too.
+# S3_ENDPOINT is the file storage the receipt and photo links point at.
+(app) {
+	encode
+	header {
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: {$S3_ENDPOINT}; object-src blob: {$S3_ENDPOINT}; font-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Content-Type-Options "nosniff"
+	}
+	handle /v1/* {
+		reverse_proxy {$API_UPSTREAM:api:3000}
+	}
+	handle {
+		root * {args[0]}
+		@assets path /assets/*
+		@pages not path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		header @pages Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}

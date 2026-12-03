@@ -103,6 +103,7 @@ services:
       CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
       DEMO_KEY: ${DEMO_KEY:-}
       WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
     ports:
       - "80:80"
       - "443:443"
