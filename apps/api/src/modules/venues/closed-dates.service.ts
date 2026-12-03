@@ -1,4 +1,9 @@
-import type { ClosedDateFilters, CreateClosedDate, UpdateClosedDate } from "@turftap/contract";
+import type {
+  ClosedDateFilters,
+  CreateClosedDate,
+  UpdateClosedDate,
+  Venue,
+} from "@turftap/contract";
 
 import type { AuthContext } from "../../lib/auth/context";
 import { transaction } from "../../lib/db";
@@ -32,9 +37,10 @@ export async function get(auth: AuthContext, id: number) {
   return closedDate;
 }
 
-export async function isClosed(auth: AuthContext, venueId: number, date: string) {
-  await venuesService.get(auth, venueId);
-  return closedDatesRepository.exists(auth.tenantId, venueId, date);
+/** Which venues, already loaded through the venues service, have a Closed Date on `date`. */
+export function venuesClosedOn(auth: AuthContext, loaded: Venue[], date: string) {
+  const venueIds = loaded.map((venue) => venue.id);
+  return closedDatesRepository.venuesClosedOn(auth.tenantId, venueIds, date);
 }
 
 /** The venue's Closed Dates from `from` to `to`, both included. */

@@ -16,6 +16,14 @@ Two servers, each running Docker Compose from [`compose.prod.yaml`](../../compos
 | `postgres` | Two databases: `turftap` (app) and `n8n`. Named volume. |
 | `n8n` | The Assistant, with pretend Meta in place of Meta ([assistant.md](assistant.md#on-the-demo-server)). In `demo` mode Caddy serves the chat emulator at `chat.<domain>` and passes only its three webhooks through to n8n. The editor is reached only by SSH tunnel. The release loads the Assistant's tables, credentials and workflows with `n8n/setup.sh`. The real WhatsApp connection replaces pretend Meta on the live server (T40). |
 
+Both apps are served by the `(app)` block in [`infra/web/app.caddy`](../../infra/web/app.caddy), which the demo and live setups import. It sends these headers:
+
+- **Content-Security-Policy:** scripts, fonts and API calls only from the app's own address. Images also from `data:`, `blob:` and the file storage (`S3_ENDPOINT`, passed to `web`), and receipt PDFs from the file storage. `frame-ancestors 'none'`: no other site may show the apps in a frame. Inline styles are allowed, because React Aria adds small style blocks of its own (faster taps, no background scrolling behind a dialog).
+- **Strict-Transport-Security:** browsers use HTTPS only, for a year, on every subdomain too.
+- **Referrer-Policy** `strict-origin-when-cross-origin`, and **X-Content-Type-Options** `nosniff`.
+
+The browser journeys serve the built apps with the same file, so a header that breaks a screen fails `bun run e2e`.
+
 Uploaded files are not on the server: they live in a Cloudflare R2 bucket ([ADR 0012](../adr/0012-files-in-cloudflare-r2.md)).
 
 - Only `web` publishes ports to the internet. Docker's published ports skip the `ufw` firewall, so nothing else may publish one. The one exception is n8n's editor, published on `127.0.0.1:5678` only, which the internet can't reach: open it with `ssh -L 5678:localhost:5678 turftap` and http://localhost:5678.

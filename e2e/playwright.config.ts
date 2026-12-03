@@ -2,22 +2,15 @@ import { defineConfig, devices } from "@playwright/test";
 
 import type { Layout } from "./fixtures";
 
-import { API_ENV, API_URL, CONSOLE_PORT, CONSOLE_URL, PORTAL_PORT, PORTAL_URL } from "./settings";
+import { API_ENV, API_URL, CONSOLE_URL, PORTAL_URL } from "./settings";
 
 const CI = Boolean(process.env.CI);
 const SERVER_START_MS = 120_000;
+const CADDY_STOP_MS = 5_000;
 
 const phone = (width: number) => ({
   ...devices["Pixel 7"],
   viewport: { width, height: 800 },
-});
-
-const app = (dir: string, port: number) => ({
-  command: `bunx vite --port ${port}`,
-  cwd: `../apps/${dir}`,
-  url: `http://localhost:${port}`,
-  env: { TURFTAP_API_URL: API_URL },
-  timeout: SERVER_START_MS,
 });
 
 export default defineConfig<{ layout: Layout }>({
@@ -55,7 +48,12 @@ export default defineConfig<{ layout: Layout }>({
       env: API_ENV,
       timeout: SERVER_START_MS,
     },
-    app("portal", PORTAL_PORT),
-    app("console", CONSOLE_PORT),
+    {
+      // One Caddy serves both apps; it starts listening on both ports at once.
+      command: "bun serve-apps.ts",
+      url: CONSOLE_URL,
+      timeout: SERVER_START_MS,
+      gracefulShutdown: { signal: "SIGTERM", timeout: CADDY_STOP_MS },
+    },
   ],
 });

@@ -7,6 +7,9 @@ export const API_URL = `http://localhost:${API_PORT}`;
 export const PORTAL_URL = `http://localhost:${PORTAL_PORT}`;
 export const CONSOLE_URL = `http://localhost:${CONSOLE_PORT}`;
 
+/** Where the fake file storage's links point; fixtures.ts answers them with a receipt image. */
+export const FILE_STORAGE_ORIGIN = "http://fake-storage.local";
+
 export const DATABASE_URL =
   process.env.E2E_DATABASE_URL ?? "postgres://turftap:turftap@127.0.0.1:5433/turftap_e2e";
 

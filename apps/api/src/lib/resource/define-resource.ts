@@ -14,6 +14,11 @@ import type { AnyDefinition, Handlers, Operation, Resource, ResourceDefinition }
 
 /** Room for the form's field names and part headers around the file itself. */
 const FORM_OVERHEAD_BYTES = 64 * 1024;
+export const MAX_JSON_BODY_BYTES = 16 * 1024;
+
+const tooLarge = () => {
+  throw httpErrors.tooLarge();
+};
 
 const ACTION_OF: Record<Operation, Action> = {
   list: "read",
@@ -150,13 +155,8 @@ export function defineResource<
   if (has("create") && def.schemas.create) {
     const schema = def.schemas.create;
     const { upload } = def;
-    if (upload) {
-      const maxSize = upload.maxBytes + FORM_OVERHEAD_BYTES;
-      const tooLarge = () => {
-        throw httpErrors.tooLarge();
-      };
-      routes.post("/", bodyLimit({ maxSize, onError: tooLarge }));
-    }
+    const maxSize = upload ? upload.maxBytes + FORM_OVERHEAD_BYTES : MAX_JSON_BODY_BYTES;
+    routes.post("/", bodyLimit({ maxSize, onError: tooLarge }));
     routes.post("/", async (c) => {
       const auth = access(c, "create");
       const input = parse(schema, await (upload ? formBody(c) : jsonBody(c)));
@@ -165,6 +165,7 @@ export function defineResource<
   }
   if (has("update") && def.schemas.update) {
     const schema = def.schemas.update;
+    routes.patch("/:id", bodyLimit({ maxSize: MAX_JSON_BODY_BYTES, onError: tooLarge }));
     routes.patch("/:id", async (c) => {
       const auth = access(c, "update");
       const id = idOf(c);

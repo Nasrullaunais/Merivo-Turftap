@@ -1,6 +1,6 @@
 # T68 Go-live safety: limits, faster free slots, headers
 
-Status: todo · Stories: `BKG-01` · Depends on: none · Decisions: **D-105**, **D-106**
+Status: done · Stories: `BKG-01` · Depends on: none · Decisions: **D-105**, **D-106**, **D-119**
 
 ## Goal
 One person or script can't flood the API, the public free-slots lookup is fast, and the browser apps send security headers.

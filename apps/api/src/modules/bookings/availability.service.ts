@@ -50,49 +50,66 @@ export type Day = {
 export async function loadDay(auth: AuthContext, resourceId: number, date: string): Promise<Day> {
   const resource = await resourcesService.get(auth, resourceId);
   const venue = await venuesService.get(auth, resource.venueId);
-  return dayOf(auth, resource, venue, date);
+  const [day] = await daysOf(auth, [{ resource, venue }], date);
+  return day!;
 }
 
-async function dayOf(
+const overlaps = (a: Window, b: Window) => a.startsAt < b.endsAt && a.endsAt > b.startsAt;
+const byResource = <T extends { resourceId: number }>(rows: T[], resourceId: number) =>
+  rows.filter((row) => row.resourceId === resourceId);
+
+/** One query per kind of data for all the resources together, however many there are. */
+async function daysOf(
   auth: AuthContext,
-  resource: Resource,
-  venue: Venue,
+  pairs: { resource: Resource; venue: Venue }[],
   date: string,
-): Promise<Day> {
-  const resourceId = resource.id;
-  const weekday = weekdayOf(date);
-  const opening = venue.openingHours.find((day) => day.weekday === weekday);
-  const wholeDay = {
+): Promise<Day[]> {
+  if (pairs.length === 0) return [];
+  const resources = pairs.map((pair) => pair.resource);
+  const wholeDayOf = (venue: Venue): Window => ({
     startsAt: instantAt(date, 0, venue.timeZone),
     endsAt: instantAt(date, MINUTES_PER_DAY, venue.timeZone),
+  });
+  const wholeDays = pairs.map(({ venue }) => wholeDayOf(venue));
+  const everyWholeDay = {
+    startsAt: new Date(Math.min(...wholeDays.map((day) => day.startsAt.getTime()))),
+    endsAt: new Date(Math.max(...wholeDays.map((day) => day.endsAt.getTime()))),
   };
-  const [rules, closed, blocks, bookings] = await Promise.all([
-    priceRulesService.forResource(auth, resourceId),
-    closedDatesService.isClosed(auth, venue.id, date),
-    blockedTimesService.overlapping(auth, resourceId, wholeDay),
-    bookingsRepository.listHolding(auth.tenantId, resourceId, wholeDay),
+  const resourceIds = resources.map((resource) => resource.id);
+  const venues = [...new Map(pairs.map(({ venue }) => [venue.id, venue])).values()];
+  const [rules, closedVenues, blocks, bookings] = await Promise.all([
+    priceRulesService.forResources(auth, resources),
+    closedDatesService.venuesClosedOn(auth, venues, date),
+    blockedTimesService.overlappingAny(auth, resources, everyWholeDay),
+    bookingsRepository.listHolding(auth.tenantId, resourceIds, everyWholeDay),
   ]);
-  return {
-    resourceId,
-    date,
-    timeZone: venue.timeZone,
-    bookable: resource.active && venue.active,
-    hours: opening && { opens: minuteOfDay(opening.opens), closes: minuteOfDay(opening.closes) },
-    slotMinutes: resource.slotMinutes,
-    intervalMinutes: resource.startIntervalMinutes,
-    defaultPrice: resource.price,
-    rules: rules
-      .filter((rule) => rule.weekdays.includes(weekday))
-      .map((rule) => ({
-        startMinute: minuteOfDay(rule.startTime),
-        endMinute: minuteOfDay(rule.endTime),
-        price: rule.price,
-      })),
-    closed,
-    blocked: blocks,
-    booked: bookings,
-    limitedToHorizon: auth.actor !== "staff",
-  };
+  const weekday = weekdayOf(date);
+  return pairs.map(({ resource, venue }, index) => {
+    const wholeDay = wholeDays[index]!;
+    const inDay = (taken: Window) => overlaps(taken, wholeDay);
+    const opening = venue.openingHours.find((day) => day.weekday === weekday);
+    return {
+      resourceId: resource.id,
+      date,
+      timeZone: venue.timeZone,
+      bookable: resource.active && venue.active,
+      hours: opening && { opens: minuteOfDay(opening.opens), closes: minuteOfDay(opening.closes) },
+      slotMinutes: resource.slotMinutes,
+      intervalMinutes: resource.startIntervalMinutes,
+      defaultPrice: resource.price,
+      rules: byResource(rules, resource.id)
+        .filter((rule) => rule.weekdays.includes(weekday))
+        .map((rule) => ({
+          startMinute: minuteOfDay(rule.startTime),
+          endMinute: minuteOfDay(rule.endTime),
+          price: rule.price,
+        })),
+      closed: closedVenues.has(venue.id),
+      blocked: byResource(blocks, resource.id).filter(inDay),
+      booked: byResource(bookings, resource.id).filter(inDay),
+      limitedToHorizon: auth.actor !== "staff",
+    };
+  });
 }
 
 /** D-05, D-20: on the clock every Start Interval, from opening time, while `length` fits before closing. */
@@ -182,11 +199,7 @@ export async function list(
   { filters, page }: ListQuery<AvailabilityFilters, AvailabilitySort>,
 ): Promise<Page<Slot>> {
   const now = new Date();
-  const days = await Promise.all(
-    (await resourcesFor(auth, filters)).map(({ resource, venue }) =>
-      dayOf(auth, resource, venue, filters.date),
-    ),
-  );
+  const days = await daysOf(auth, await resourcesFor(auth, filters), filters.date);
   const slots = days
     .flatMap((day) => slotsOf(day, filters, now))
     .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.resourceId - b.resourceId);

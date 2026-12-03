@@ -73,6 +73,22 @@ These are still resources, with only the operations that make sense:
 - Events are not stored. After a dropped connection the console refetches everything instead of asking for what it missed.
 - **One API process only.** The event bus lives in that process's memory. A second API process would not see the first one's events; it would need Postgres `LISTEN/NOTIFY` to share them.
 
+## Request limits and body size
+
+Each caller may make so many requests a minute ([tickets D-105](../../tickets/README.md#open-decisions)). Past the limit the API replies 429 (`tt_htt_429`) with a `Retry-After` header in seconds, and the count starts again after the minute.
+
+| Caller | Counted by | Per minute |
+|---|---|---|
+| Signed in (staff, customers, Platform Admins) | the person, whatever device or address | 1,200 |
+| The Assistant | the customer's phone in `X-Customer-Phone` | 120 |
+| Signed out, or a failed sign-in | the address | 1,200 |
+
+- One console in busy use makes about 240 requests a minute, and staff may share a sign-in on a few devices, so the person limit leaves room for that. Many phones can share one mobile address, so the address limit is as high.
+- The Assistant's lookup of which tenant a chat belongs to has no customer yet and isn't counted; only n8n holds the key.
+- The address is the last entry of `X-Forwarded-For`, which Caddy sets to the visitor's address. The API must stay behind Caddy, or callers could choose their own address.
+- Counts live in the API process's memory, like [live updates](#live-updates-events): one API process only. `REQUEST_LIMITS=off` turns them off; the test suite does, except in `request-limits.test.ts`.
+- A JSON body over 16 KB is refused with 413 (`tt_htt_413`) before it is read. The longest text field is 500 characters, so real bodies are a few KB. Uploads keep their own limit.
+
 ## The one exception: vendor callbacks
 
 Outside services that must call a fixed address use `/hooks/<vendor>/<event>`, e.g. `/hooks/auth0/send-code`. Each hook checks a shared secret. It may only call adapters and services, and it holds no business rules.

@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test as base, type Page } from "@playwright/test";
 
 import { RECEIPT_FILE } from "./api";
+import { FILE_STORAGE_ORIGIN } from "./settings";
 
 /** WCAG 2.2 AA, which docs/architecture/frontend.md promises. */
 const WCAG_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -12,10 +13,15 @@ export const test = base.extend<{ layout: Layout }>({
   layout: ["phone", { option: true }],
   page: async ({ page }, provide) => {
     // The fake file storage hands out links to a made-up host; show the real receipt there.
-    await page.route("http://fake-storage.local/**", (route) =>
+    await page.route(`${FILE_STORAGE_ORIGIN}/**`, (route) =>
       route.fulfill({ path: RECEIPT_FILE, contentType: "image/png" }),
     );
+    const blocked: string[] = [];
+    page.on("console", (message) => {
+      if (message.text().includes("Content Security Policy")) blocked.push(message.text());
+    });
     await provide(page);
+    expect(blocked, "Things the security headers blocked").toEqual([]);
   },
 });
 

@@ -1,0 +1,15 @@
+# The journeys' web server: the built apps, served with the server's own app block.
+{
+	auto_https off
+	admin off
+}
+
+import app.caddy
+
+:{$PORTAL_PORT} {
+	import app /srv/portal
+}
+
+:{$CONSOLE_PORT} {
+	import app /srv/console
+}
