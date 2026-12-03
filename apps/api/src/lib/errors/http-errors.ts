@@ -1,6 +1,14 @@
 import type { FieldError } from "@turftap/contract";
 
-import { AppError, BadRequest, Conflict, Forbidden, NotFound, Unauthorized } from "./app-error";
+import {
+  AppError,
+  BadRequest,
+  Conflict,
+  Forbidden,
+  NotFound,
+  TooManyRequests,
+  Unauthorized,
+} from "./app-error";
 
 /** Errors that belong to no business area: bad input, sign-in, routing and database rules. */
 export const httpErrors = {
@@ -14,6 +22,12 @@ export const httpErrors = {
   notSignedIn: () => new Unauthorized("tt_htt_401", "Please sign in"),
   invalidToken: () => new Unauthorized("tt_htt_401", "Your sign-in is invalid or has expired"),
   notAllowed: () => new Forbidden("tt_htt_403", "You are not allowed to do this"),
+  tooManyRequests: (retryAfterSeconds: number) =>
+    new TooManyRequests(
+      "tt_htt_429",
+      "Too many requests. Please wait a minute and try again",
+      retryAfterSeconds,
+    ),
   routeNotFound: (path: string) => new NotFound("tt_htt_404", `There is no route ${path}`),
   internal: () => new AppError(500, "tt_htt_500", "Something went wrong on our side"),
 

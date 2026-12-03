@@ -135,23 +135,34 @@ function headersFor(as: As): Record<string, string> {
   return headers;
 }
 
-/** Sends a request through the whole app, signed in with the fake auth provider. */
-export async function call(method: string, path: string, as: As = {}, body?: unknown) {
-  const headers = headersFor(as);
-  const isForm = body instanceof FormData;
-  if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
-  const response = await app.request(path, {
-    method,
-    headers,
-    body: body === undefined || isForm || typeof body === "string" ? body : JSON.stringify(body),
-  });
-  return {
-    status: response.status,
-    headers: response.headers,
-    // oxlint-disable-next-line typescript/no-explicit-any -- tests read whatever the reply holds
-    body: (await response.json()) as any,
+/** Sends requests through `through`, signed in with the fake auth provider. */
+export function callerFor(through: ReturnType<typeof createApp>) {
+  return async (
+    method: string,
+    path: string,
+    as: As = {},
+    body?: unknown,
+    extraHeaders: Record<string, string> = {},
+  ) => {
+    const headers = { ...headersFor(as), ...extraHeaders };
+    const isForm = body instanceof FormData;
+    if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
+    const response = await through.request(path, {
+      method,
+      headers,
+      body: body === undefined || isForm || typeof body === "string" ? body : JSON.stringify(body),
+    });
+    return {
+      status: response.status,
+      headers: response.headers,
+      // oxlint-disable-next-line typescript/no-explicit-any -- tests read whatever the reply holds
+      body: (await response.json()) as any,
+    };
   };
 }
+
+/** Sends a request through the whole app, signed in with the fake auth provider. */
+export const call = callerFor(app);
 
 const EVENT_WAIT_MS = 2_000;
 

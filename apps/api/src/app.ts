@@ -10,6 +10,11 @@ import type { AppEnv } from "./lib/http/env";
 import { ok } from "./lib/http/envelope";
 import { onError, onNotFound } from "./lib/http/error-handler";
 import { requestContext } from "./lib/http/request-context";
+import {
+  REQUEST_LIMITS_PER_MINUTE,
+  type RequestLimits,
+  requestLimiter,
+} from "./lib/http/request-limits";
 import { refuseChangesWhenOff, resolveCaller } from "./modules/platform/platform.service";
 import { RESOURCES } from "./resources";
 
@@ -19,8 +24,12 @@ import "./modules/notifications/notifications.jobs";
 // Registers ErrorReply in the schema list, so OpenAPI includes it even before any route uses it.
 void ErrorReply;
 
-export function createApp() {
+/** `requestLimits: false` turns the limits off; the test suite does, except where it tests them. */
+export function createApp({
+  requestLimits = config.requestLimits ? REQUEST_LIMITS_PER_MINUTE : false,
+}: { requestLimits?: RequestLimits | false } = {}) {
   const app = new Hono<AppEnv>();
+  const countRequest = requestLimits ? requestLimiter(requestLimits) : () => undefined;
   app.use(requestContext);
   app.use(
     "/v1/*",
@@ -44,7 +53,11 @@ export function createApp() {
       tenantSlug: c.req.header("X-Tenant-Slug"),
       customerPhone: c.req.header("X-Customer-Phone"),
     };
-    const caller = await resolveCaller(headers);
+    const caller = await resolveCaller(headers).catch((error: unknown) => {
+      countRequest(c);
+      throw error;
+    });
+    countRequest(c, caller);
     if (c.req.method !== "GET") await refuseChangesWhenOff(caller);
     c.set("caller", caller);
     c.set("callerNow", () => resolveCaller(headers, { fresh: true }));

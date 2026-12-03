@@ -27,6 +27,7 @@ const Env = z.object({
   AUTH0_PHONE_CLAIM: z.string().default("phone_number"),
   AUTH0_HOOK_SECRET: z.string().optional(),
   ASSISTANT_API_KEY: z.string().min(MIN_SECRET_LENGTH),
+  REQUEST_LIMITS: z.enum(["on", "off"]).default("on"),
 
   STORAGE_PROVIDER: z.enum(["fake", "s3"]).default("fake"),
   S3_ENDPOINT: z.url().optional(),
@@ -88,6 +89,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       hookSecret: env.AUTH0_HOOK_SECRET,
       assistantApiKey: env.ASSISTANT_API_KEY,
     },
+    requestLimits: env.REQUEST_LIMITS === "on",
     storage: storage(env),
     messaging: messaging(env),
     sms: { kind: env.SMS_PROVIDER },
