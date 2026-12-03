@@ -1,6 +1,7 @@
 import { Skeleton } from "@heroui/react";
+import { DAY_STARTS_AT_MINUTE } from "@turftap/contract";
 import type { Money, Resource } from "@turftap/contract/client";
-import { onVenueClock, weekdayOf } from "@turftap/ui";
+import { addDays, onVenueClock, weekdayOf } from "@turftap/ui";
 import { Plus, Tag } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -33,6 +34,14 @@ type Props = {
 };
 
 /** VEN-05: the default price, the week shaded by price, each Price Rule, and adding one. */
+const MINUTES_PER_DAY = 24 * 60;
+
+/** Before 04:00 it is still the night before on the week (ADR 0014). */
+const dayNow = ({ date, minute }: { date: string; minute: number }) =>
+  minute < DAY_STARTS_AT_MINUTE
+    ? { weekday: weekdayOf(addDays(date, -1)), minute: minute + MINUTES_PER_DAY }
+    : { weekday: weekdayOf(date), minute };
+
 export function PriceBoard({ resourceId, ...can }: Props) {
   const { resource, venue } = useResourceVenue(resourceId);
   const { data: rules } = usePriceRules(resourceId);
@@ -129,7 +138,7 @@ function Board({ resource, venue, rules, canChangeDefault, canAdd, canDelete }: 
           defaultPrice={defaultPrice}
           openingHours={venue.openingHours}
           step={resource.startIntervalMinutes}
-          today={{ weekday: weekdayOf(clock.date), minute: clock.minute }}
+          today={dayNow(clock)}
           highlight={highlight}
           onHighlight={setHighlight}
           draft={draft}

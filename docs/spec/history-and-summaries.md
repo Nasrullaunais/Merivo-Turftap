@@ -42,7 +42,7 @@ As an **Owner**, I want to see the money taken per day, week or month, so that I
 ## SUM-02 Bookings and how full
 As an **Owner**, I want to see how many bookings we had and how full each resource was, so that I can see busy and quiet times.
 - Bookings are counted by status, on the day they're played (D-77).
-- How full = time held by bookings ÷ time that could be sold. Time that could be sold is opening hours, minus Closed Dates and Blocked Times. Held means waiting for payment, waiting for a Receipt Check, or confirmed.
+- How full = time held by bookings ÷ time that could be sold. Time that could be sold is opening hours, minus Closed Dates and Blocked Times. Each date counts the time on its own calendar date, so a booking across midnight counts its two parts on their two dates. Held means waiting for payment, waiting for a Receipt Check, or confirmed.
 
 ## SUM-03 Memberships
 As an **Owner**, I want to see how memberships are going, per venue and plan, so that I know if the gym is growing.

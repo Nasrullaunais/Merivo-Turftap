@@ -56,9 +56,13 @@ describe("openStateAt", () => {
   });
 
   it("openStateAt_usesTheVenuesClockNotUtc", () => {
-    // 19:00 UTC on Sunday is already 00:30 on Monday in Colombo.
-    const hours = { ...weekdays, openingHours: [{ weekday: 1, opens: "00:00", closes: "02:00" }] };
-    expect(openStateAt(new Date("2026-11-29T19:00:00Z"), hours)).toMatchObject({ kind: "open" });
+    // 19:00 UTC on Sunday is already 00:30 on Monday in Colombo: Sunday night's late hours.
+    const hours = { ...weekdays, openingHours: [{ weekday: 7, opens: "22:00", closes: "02:00" }] };
+    expect(openStateAt(new Date("2026-11-29T19:00:00Z"), hours)).toEqual({
+      kind: "open",
+      closes: "02:00",
+      closingSoon: false,
+    });
   });
 
   it("openStateAt_withNoHours_neverOpens", () => {

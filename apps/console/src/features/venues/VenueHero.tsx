@@ -296,7 +296,7 @@ function Facts({
   ];
   // Hours read best as the little week; screen readers hear them as words.
   const hoursWords = groups
-    .map((group) => `${m.dayRange(group.from, group.to)} ${m.hoursSpan(group.opens, group.closes)}`)
+    .map((group) => `${m.dayRange(group.from, group.to)} ${m.stretches(group.stretches)}`)
     .join(", ");
 
   return (

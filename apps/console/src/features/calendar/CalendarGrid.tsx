@@ -1,8 +1,8 @@
 import { Tooltip } from "@heroui/react";
-import { localTimeAt, minuteOfDay, phoneShown } from "@turftap/contract";
+import { localTimeAt, phoneShown } from "@turftap/contract";
 import type { Booking, Resource } from "@turftap/contract/client";
 import { formatMoney, instantInZone } from "@turftap/ui";
-import { Phone, Plus } from "lucide-react";
+import { ArrowDownToLine, ArrowUpToLine, Phone, Plus } from "lucide-react";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Focusable } from "react-aria-components";
 
@@ -14,10 +14,12 @@ import { StatePill } from "../../components/StatePill";
 import { type Present, usePresence } from "../../components/usePresence";
 import m from "../../i18n/en/calendar";
 import {
+  acrossMidnight,
   type CalendarView,
   type Column,
   type Entry,
   isOpen,
+  isOpenAt,
   onVenueClock,
   startRows,
   type VenueNow,
@@ -135,6 +137,9 @@ export function CalendarGrid(props: Props) {
             </div>
           ),
         )}
+        {columns.map((column, index) => (
+          <ClosedGaps key={index} column={column} index={index} rows={rows} />
+        ))}
         <PastShade columns={columns} rows={rows} now={now} />
         {hovered && <SlotGhost {...hovered} columns={columns} rows={rows} />}
         <NowLine columns={columns} rows={rows} now={now} />
@@ -276,7 +281,7 @@ function ColumnStatus({
       </span>
     );
   if (current) return <span className={`${line} text-muted`}>{m.blockedUntil(ends!)}</span>;
-  if (now.minute >= minuteOfDay(column.hours!.closes))
+  if (!column.open.some((span) => span.end > now.minute))
     return <span className={`${line} text-muted`}>{m.doneForToday}</span>;
   const next = own
     .filter((entry) => Date.parse(entry.startsAt) > at)
@@ -301,8 +306,7 @@ function LiveDot() {
 
 function takenShare(column: Column, index: number, rows: number[], entries: Entry[]) {
   if (!isOpen(column)) return 0;
-  const [opens, closes] = [minuteOfDay(column.hours!.opens), minuteOfDay(column.hours!.closes)];
-  const open = rows.filter((minute) => minute >= opens && minute < closes).length;
+  const open = rows.filter((minute) => isOpenAt(column, minute)).length;
   const taken = entries
     .filter((entry) => entry.column === index)
     .reduce((sum, entry) => sum + entry.last - entry.first + 1, 0);
@@ -319,12 +323,11 @@ function FreeSlots({
   onSlotPress,
   onHover,
 }: Props & { column: Column; index: number; now: Now; onHover: (at?: Hovered) => void }) {
-  const [opens, closes] = [minuteOfDay(column.hours!.opens), minuteOfDay(column.hours!.closes)];
   const starts = onSlotPress ? startRows(column, index, rows, entries, now) : new Set<number>();
   const where = `${column.resource.name}, ${m.dayColumn(column.date)}`;
 
   return rows.map((minute, row) => {
-    if (minute < opens || minute >= closes) return null;
+    if (!isOpenAt(column, minute)) return null;
     const lines = `shadow-[inset_1px_0_0_var(--tt-line)] ${minute % MINUTES_PER_HOUR === 0 ? "border-t border-[var(--tt-line)]" : "border-t border-dashed border-[var(--tt-line)]/70"}`;
     const style = { gridColumn: index + FIRST_CELL, gridRow: row + FIRST_CELL };
     if (!starts.has(minute))
@@ -354,6 +357,29 @@ function FreeSlots({
   });
 }
 
+/** A break between two Open Stretches, striped like a closed day. */
+function ClosedGaps({ column, index, rows }: { column: Column; index: number; rows: number[] }) {
+  if (!isOpen(column)) return null;
+  const gaps: [number, number][] = [];
+  rows.forEach((minute, row) => {
+    if (isOpenAt(column, minute)) return;
+    const last = gaps.at(-1);
+    if (last && last[1] === row) last[1] = row + 1;
+    else gaps.push([row, row + 1]);
+  });
+  return gaps.map(([first, end]) => (
+    <div
+      key={first}
+      aria-hidden
+      className="mx-1 my-0.5 animate-tt-fade rounded-xl bg-[var(--tt-field)] tt-striped tt-tone-off"
+      style={{
+        gridColumn: index + FIRST_CELL,
+        gridRow: `${first + FIRST_CELL} / ${end + FIRST_CELL}`,
+      }}
+    />
+  ));
+}
+
 function EntryCard({
   present,
   order,
@@ -365,15 +391,24 @@ function EntryCard({
 }: Props & { present: Present<Entry>; order: number; now: Now }) {
   const { item: entry, isNew, isLeaving } = present;
   const { booking } = entry;
-  const { resource } = columns[entry.column]!;
+  const { resource, date } = columns[entry.column]!;
+  const { startedBefore, endsLater } = acrossMidnight(entry, date, timeZone);
   const who = booking?.customerName ?? entry.reason ?? m.states.BLOCKED;
   const isTall = entry.last - entry.first + 1 >= ROWS_FOR_PHONE;
   const isDimmed = filter !== undefined && filter !== entry.state;
   const { at } = now;
   const isOnNow = booking && Date.parse(entry.startsAt) <= at && at < Date.parse(entry.endsAt);
   const owes = booking && booking.balance.amount > 0;
+  const midnightNote =
+    "inline-flex items-center gap-1 self-start truncate text-[10px] font-semibold opacity-80 tabular-nums";
   const card = (
     <>
+      {startedBefore && (
+        <span className={midnightNote}>
+          <ArrowUpToLine aria-hidden size={11} />
+          {m.fromBefore(entry.startsAt, timeZone)}
+        </span>
+      )}
       <span className="flex items-center gap-1 font-semibold tabular-nums">
         <StateIcon state={entry.state} />
         {m.window(entry.startsAt, entry.endsAt, timeZone)}
@@ -393,6 +428,12 @@ function EntryCard({
         <span className="inline-flex items-center gap-1 truncate opacity-80 tabular-nums">
           <Phone aria-hidden size={11} />
           {phoneShown(booking.customerPhone)}
+        </span>
+      )}
+      {endsLater && (
+        <span className={`mt-auto ${midnightNote}`}>
+          <ArrowDownToLine aria-hidden size={11} />
+          {m.continuesTo(entry.endsAt, timeZone)}
         </span>
       )}
       {isOnNow && (

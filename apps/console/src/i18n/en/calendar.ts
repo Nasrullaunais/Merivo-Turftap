@@ -108,6 +108,10 @@ export default {
   /** The current time on the venue's clock, beside the red line. */
   now: "Now",
   states,
+  /** D-112: a booking across midnight shows on both days, each saying where the rest is. */
+  continuesTo: (endsAt: string, timeZone: string) => `Continues to ${clock(endsAt, timeZone)}`,
+  fromBefore: (startsAt: string, timeZone: string) =>
+    `From ${new Intl.DateTimeFormat("en-GB", { timeZone, weekday: "short" }).format(new Date(startsAt))} ${clock(startsAt, timeZone)}`,
   /** "19:00–20:00" on the venue's clock. */
   window: (startsAt: string, endsAt: string, timeZone: string) =>
     `${clock(startsAt, timeZone)}–${clock(endsAt, timeZone)}`,

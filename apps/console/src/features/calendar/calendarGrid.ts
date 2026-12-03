@@ -1,4 +1,4 @@
-import { HOLDING_STATUSES, minuteOfDay, type OpeningHours } from "@turftap/contract";
+import { HOLDING_STATUSES, type MinuteSpan, openOn, type OpenStretch } from "@turftap/contract";
 import type { BlockedTime, Booking, ClosedDate, Resource, Venue } from "@turftap/contract/client";
 
 import { addDays, onVenueClock, weekdayOf } from "@turftap/ui";
@@ -18,14 +18,15 @@ export function datesShown(view: CalendarView, date: string) {
   return Array.from({ length: DAYS_PER_WEEK }, (_, day) => addDays(monday, day));
 }
 
-export const hoursOn = (openingHours: OpeningHours[], date: string) =>
-  openingHours.find((day) => day.weekday === weekdayOf(date));
+/** D-112: when the venue is open on the date's own clock; a late stretch runs past 1440. */
+export const openOnDate = (openingHours: OpenStretch[], date: string) =>
+  openOn(openingHours, weekdayOf(date));
 
-/** The start minute of each row: from the earliest opening to the latest closing of the dates shown. */
-export function rowStarts(hours: OpeningHours[], stepMinutes: number) {
-  if (hours.length === 0) return [];
-  const first = Math.min(...hours.map((day) => minuteOfDay(day.opens)));
-  const last = Math.max(...hours.map((day) => minuteOfDay(day.closes)));
+/** The start minute of each row: from the earliest opening to the latest closing, up to midnight. */
+export function rowStarts(spans: MinuteSpan[], stepMinutes: number) {
+  if (spans.length === 0) return [];
+  const first = Math.min(...spans.map((span) => span.start));
+  const last = Math.min(Math.max(...spans.map((span) => span.end)), MINUTES_PER_DAY);
   const start = first - (first % stepMinutes);
   return Array.from(
     { length: Math.ceil((last - start) / stepMinutes) },
@@ -56,7 +57,7 @@ export function rowsCovered(
 export type Column = {
   resource: Resource;
   date: string;
-  hours: OpeningHours | undefined;
+  open: MinuteSpan[];
   closedDate: ClosedDate | undefined;
 };
 
@@ -86,7 +87,23 @@ type HoldingStatus = (typeof HOLDING_STATUSES)[number];
 const holdsItsSlots = (booking: Booking): booking is Booking & { status: HoldingStatus } =>
   (HOLDING_STATUSES as readonly string[]).includes(booking.status);
 
-export const isOpen = (column: Column) => column.hours !== undefined && !column.closedDate;
+export const isOpen = (column: Column) => column.open.length > 0 && !column.closedDate;
+
+/** The row starting at `minute` lies in one of the column's open stretches. */
+export const isOpenAt = (column: Column, minute: number) =>
+  isOpen(column) && column.open.some((span) => span.start <= minute && minute < span.end);
+
+/** Whether a booking or Blocked Time began on an earlier date or goes on past this one. */
+export function acrossMidnight(
+  item: { startsAt: string; endsAt: string },
+  date: string,
+  timeZone: string,
+) {
+  const start = onVenueClock(item.startsAt, timeZone);
+  const end = onVenueClock(item.endsAt, timeZone);
+  const endsLater = end.date > addDays(date, 1) || (end.date > date && end.minute > 0);
+  return { startedBefore: start.date < date, endsLater };
+}
 
 /** Where everything goes: the columns, the start minute of each row, and each entry's rows. */
 export function layOut({ venue, resources, dates, bookings, blocks, closedDates }: Shown) {
@@ -94,7 +111,7 @@ export function layOut({ venue, resources, dates, bookings, blocks, closedDates 
     resources.map((resource) => ({
       resource,
       date,
-      hours: hoursOn(venue.openingHours, date),
+      open: openOnDate(venue.openingHours, date),
       closedDate: closedDates.find((closed) => closed.date === date),
     })),
   );
@@ -102,7 +119,7 @@ export function layOut({ venue, resources, dates, bookings, blocks, closedDates 
     ...resources.flatMap((resource) => [resource.slotMinutes, resource.startIntervalMinutes]),
   );
   const rows = rowStarts(
-    columns.flatMap((column) => (isOpen(column) ? [column.hours!] : [])),
+    columns.flatMap((column) => (isOpen(column) ? column.open : [])),
     stepMinutes,
   );
 
@@ -138,11 +155,10 @@ type Layout = ReturnType<typeof layOut>;
 
 /** How many slot rows are open and how many of them hold a booking or Blocked Time. */
 export function fullness({ columns, rows, entries }: Layout) {
-  const open = columns.reduce((sum, column) => {
-    if (!isOpen(column)) return sum;
-    const [opens, closes] = [minuteOfDay(column.hours!.opens), minuteOfDay(column.hours!.closes)];
-    return sum + rows.filter((minute) => minute >= opens && minute < closes).length;
-  }, 0);
+  const open = columns.reduce(
+    (sum, column) => sum + rows.filter((minute) => isOpenAt(column, minute)).length,
+    0,
+  );
   const taken = entries.reduce((sum, entry) => sum + entry.last - entry.first + 1, 0);
   return { open, taken: Math.min(taken, open) };
 }
@@ -173,8 +189,10 @@ export function startRows(
   now: VenueNow,
 ) {
   if (!isOpen(column) || column.date < now.date) return new Set<number>();
-  const [opens, closes] = [minuteOfDay(column.hours!.opens), minuteOfDay(column.hours!.closes)];
   const { slotMinutes, startIntervalMinutes } = column.resource;
+  // A slot may run past midnight when its stretch does (ADR 0014).
+  const fits = (minute: number) =>
+    column.open.some((span) => span.start <= minute && minute + slotMinutes <= span.end);
   const taken = new Set(
     entries
       .filter((entry) => entry.column === index)
@@ -184,9 +202,8 @@ export function startRows(
   return new Set(
     rows.filter(
       (minute) =>
-        minute >= opens &&
         minute % startIntervalMinutes === 0 &&
-        minute + slotMinutes <= closes &&
+        fits(minute) &&
         isAhead(minute) &&
         !rows.some((row) => row >= minute && row < minute + slotMinutes && taken.has(row)),
     ),

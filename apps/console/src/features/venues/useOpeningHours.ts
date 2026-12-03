@@ -1,93 +1,98 @@
-import type { OpeningHours } from "@turftap/contract";
+import { DAY_STARTS_AT_MINUTE, dayTimeAt, type OpenStretch, stretchesOf } from "@turftap/contract";
 import { useState } from "react";
 
-export type DayHours = { weekday: number; open: boolean; opens: string; closes: string };
+/** Each weekday is 48 half hours from 04:00 to 04:00 the next morning (ADR 0014). */
+export const CELL_MINUTES = 30;
+export const CELLS_PER_DAY = (24 * 60) / CELL_MINUTES;
+export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
 
-const DEFAULT_OPENS = "06:00";
-const DEFAULT_CLOSES = "22:00";
-const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
+const NEW_VENUE_HOURS = WEEKDAYS.map((weekday) => ({ weekday, opens: "06:00", closes: "22:00" }));
 
-/**
- * A week of rows; closed days keep the hours they'd open with, so turning one on looks right.
- * With no hours yet, every day starts open 06:00–22:00, ready to drag.
- */
-function weekFrom(openingHours: OpeningHours[] | undefined): DayHours[] {
-  const known = openingHours?.length ? openingHours : undefined;
-  const first = known?.[0];
+/** `week[weekday - 1][cell]` is true where the venue is open. */
+export type Week = boolean[][];
+/** Days and half hours, both counted from 0: the corners of a painted rectangle. */
+export type Cells = { fromDay: number; toDay: number; fromCell: number; toCell: number };
+
+export const minuteOfCell = (cell: number) => DAY_STARTS_AT_MINUTE + cell * CELL_MINUTES;
+
+/** Half hours a stretch only partly covers count as open, so nothing open is lost. */
+function weekFrom(openingHours: OpenStretch[]): Week {
   return WEEKDAYS.map((weekday) => {
-    const day = known?.find((each) => each.weekday === weekday);
-    return {
-      weekday,
-      open: known ? !!day : true,
-      opens: day?.opens ?? first?.opens ?? DEFAULT_OPENS,
-      closes: day?.closes ?? first?.closes ?? DEFAULT_CLOSES,
-    };
+    const day = Array<boolean>(CELLS_PER_DAY).fill(false);
+    for (const { start, end } of stretchesOf(openingHours, weekday)) {
+      const first = Math.floor((start - DAY_STARTS_AT_MINUTE) / CELL_MINUTES);
+      const last = Math.ceil((end - DAY_STARTS_AT_MINUTE) / CELL_MINUTES);
+      day.fill(true, first, last);
+    }
+    return day;
   });
 }
 
-const isSameEveryDay = (days: DayHours[]) => {
-  const open = days.filter((day) => day.open);
-  return open.every((day) => day.opens === open[0]!.opens && day.closes === open[0]!.closes);
-};
+/** Runs of open half hours, as cell numbers: [start, end). */
+export function runsOf(day: boolean[]): [number, number][] {
+  const runs: [number, number][] = [];
+  day.forEach((open, cell) => {
+    if (!open) return;
+    const last = runs.at(-1);
+    if (last && last[1] === cell) last[1] = cell + 1;
+    else runs.push([cell, cell + 1]);
+  });
+  return runs;
+}
 
-const toOpeningHours = (days: DayHours[]): OpeningHours[] =>
-  days.filter((day) => day.open).map(({ weekday, opens, closes }) => ({ weekday, opens, closes }));
+const toOpeningHours = (week: Week): OpenStretch[] =>
+  week.flatMap((day, index) =>
+    runsOf(day).map(([start, end]) => ({
+      weekday: index + 1,
+      opens: dayTimeAt(minuteOfCell(start)),
+      closes: dayTimeAt(minuteOfCell(end)),
+    })),
+  );
+
+export const inCells = (cells: Cells, day: number, cell: number) =>
+  day >= cells.fromDay && day <= cells.toDay && cell >= cells.fromCell && cell <= cells.toCell;
 
 /**
- * One row per weekday, starting from a venue's hours (or every day 06:00–22:00 for a new one).
- * "Same every day" moves every day's hours together; days that aren't open are left out.
+ * The week as half hours painted open or closed, starting from a venue's hours (or every day
+ * 06:00–22:00 for a new one). The last day painted can be copied to every day.
  */
-export function useOpeningHours(initial?: OpeningHours[]) {
-  const [days, setDays] = useState(() => weekFrom(initial));
-  const [same, setSameState] = useState(() => isSameEveryDay(weekFrom(initial)));
+export function useOpeningHours(initial?: OpenStretch[]) {
+  const start = () => weekFrom(initial?.length ? initial : NEW_VENUE_HOURS);
+  const [week, setWeek] = useState(start);
+  const [lastDay, setLastDay] = useState<number>();
 
-  const change = (weekday: number, fields: Partial<DayHours>) => {
-    const times = { opens: fields.opens, closes: fields.closes };
-    setDays((current) =>
-      current.map((day) => {
-        if (day.weekday === weekday) return { ...day, ...fields };
-        if (!same) return day;
-        return {
-          ...day,
-          ...(times.opens && { opens: times.opens }),
-          ...(times.closes && { closes: times.closes }),
-        };
-      }),
+  const paint = (cells: Cells, open: boolean) => {
+    setWeek((current) =>
+      current.map((day, index) =>
+        day.map((was, cell) => (inCells(cells, index, cell) ? open : was)),
+      ),
     );
+    setLastDay(cells.fromDay === cells.toDay ? cells.fromDay : undefined);
   };
 
-  const setSame = (on: boolean) => {
-    setSameState(on);
-    if (!on) return;
-    setDays((current) => {
-      const lead = current.find((day) => day.open) ?? current[0]!;
-      return current.map((day) => ({ ...day, opens: lead.opens, closes: lead.closes }));
-    });
+  const copyToEveryDay = (from: number) => {
+    setWeek((current) => current.map(() => [...current[from]!]));
+    setLastDay(undefined);
   };
 
-  const copy = (openingHours: OpeningHours[]) => {
-    const week = weekFrom(openingHours);
-    setDays(week);
-    setSameState(isSameEveryDay(week));
+  const copy = (openingHours: OpenStretch[]) => {
+    setWeek(weekFrom(openingHours));
+    setLastDay(undefined);
   };
 
-  const openingHours = toOpeningHours(days);
+  const openingHours = toOpeningHours(week);
   return {
-    days,
-    same,
-    setSame,
-    change,
+    week,
+    paint,
+    /** The one day the last paint touched, offered to copy to every day. */
+    lastDay,
+    copyToEveryDay,
     copy,
     openingHours,
     /** Differs from what it started with: an unsaved change. */
     isChanged:
       JSON.stringify(openingHours) !==
-      JSON.stringify(initial?.length ? toOpeningHours(weekFrom(initial)) : (initial ?? [])),
-    reset: () => {
-      const week = weekFrom(initial);
-      setDays(week);
-      setSameState(isSameEveryDay(week));
-    },
+      JSON.stringify(initial?.length ? toOpeningHours(weekFrom(initial)) : []),
   };
 }
 
