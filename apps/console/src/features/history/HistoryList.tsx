@@ -1,6 +1,6 @@
 import { Button, Skeleton } from "@heroui/react";
 import type { HistoryEntry, Venue } from "@turftap/contract/client";
-import { onVenueClock } from "@turftap/ui";
+import { LoadingButton, onVenueClock } from "@turftap/ui";
 import { ChevronDown, CircleDot, History, SearchX, X } from "lucide-react";
 import { useState } from "react";
 
@@ -8,7 +8,6 @@ import { Avatar } from "../../components/Avatar";
 import { EmptyState } from "../../components/EmptyState";
 import { ACTOR_ICONS, actorShown } from "../../components/historyLook";
 import { HistoryEntries } from "../../components/HistoryTimeline";
-import { LoadingButton } from "../../components/LoadingButton";
 import { sweepIndex } from "../../components/look";
 import { SmoothHeight } from "../../components/SmoothHeight";
 import { dayHeading, type HistoryDay, useHistoryDays } from "../../components/useHistoryDays";

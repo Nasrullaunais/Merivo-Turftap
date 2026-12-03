@@ -26,7 +26,7 @@ export function StaffName({ person, isMe, canRename }: Props) {
   const save = () => {
     if (!isValid) return;
     if (typed.trim() === person.name) return stop();
-    rename.mutate(
+    return rename.mutateAsync(
       { path: { id: person.id }, body: { name: typed } },
       {
         onSuccess: () => {
@@ -37,7 +37,8 @@ export function StaffName({ person, isMe, canRename }: Props) {
     );
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === "Enter") save();
+    // A refusal is shown by the query client's toast, so Enter needs nothing from the reply.
+    if (event.key === "Enter") void save()?.catch(() => undefined);
     if (event.key === "Escape") stop();
   };
 
@@ -60,7 +61,6 @@ export function StaffName({ person, isMe, canRename }: Props) {
           icon={Check}
           label={m.save}
           hint={m.save}
-          isPending={rename.isPending}
           isDisabled={!isValid}
           onPress={save}
           className="text-success hover:bg-success-soft hover:text-success"

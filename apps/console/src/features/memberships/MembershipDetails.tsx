@@ -1,13 +1,12 @@
 import { Button, Form } from "@heroui/react";
 import { phoneShown } from "@turftap/contract";
 import type { Membership } from "@turftap/contract/client";
-import { ApiError, lkr, rupeesOf } from "@turftap/ui";
+import { ApiError, LoadingButton, lkr, rupeesOf } from "@turftap/ui";
 import { Banknote, CalendarRange, MapPin, Phone, RefreshCw } from "lucide-react";
-import { type FormEvent, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { Collapse } from "../../components/Collapse";
 import { DaysRing } from "../../components/DaysRing";
-import { LoadingButton } from "../../components/LoadingButton";
 import { MEMBERSHIP_ICONS, MEMBERSHIP_TONES } from "../../components/membershipLook";
 import { MoneyLine } from "../../components/MoneyLine";
 import { PriceField } from "../../components/PriceField";
@@ -122,13 +121,10 @@ function CashForm({ membership, onDone }: { membership: Membership; onDone: () =
   const [rupees, setRupees] = useState(String(rupeesOf(membership.balance)));
   const refused = cash.error instanceof ApiError ? cash.error : undefined;
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    cash.take({ ...lkr(Number(rupees)), currency: membership.balance.currency });
-  };
+  const submit = () => cash.take({ ...lkr(Number(rupees)), currency: membership.balance.currency });
 
   return (
-    <Form className="grid gap-4 pt-4" onSubmit={submit}>
+    <Form className="grid gap-4 pt-4">
       <div className="w-48">
         <PriceField label={m.amountLabel} value={rupees} onChange={setRupees} />
       </div>
@@ -137,12 +133,7 @@ function CashForm({ membership, onDone }: { membership: Membership; onDone: () =
           {refused.message}
         </p>
       )}
-      <LoadingButton
-        type="submit"
-        icon={Banknote}
-        isPending={cash.isPending}
-        className="justify-self-start"
-      >
+      <LoadingButton type="submit" icon={Banknote} onPress={submit} className="justify-self-start">
         {m.recordCash}
       </LoadingButton>
     </Form>

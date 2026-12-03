@@ -1,12 +1,11 @@
 import { Alert, Button, Form, Skeleton } from "@heroui/react";
 import type { ResourceType, WalkInPayment } from "@turftap/contract";
 import type { Booking, Resource, Venue } from "@turftap/contract/client";
-import { addDays, ApiError } from "@turftap/ui";
+import { addDays, ApiError, LoadingButton } from "@turftap/ui";
 import { ArrowRight, CalendarCheck, CalendarDays, CalendarX2, ChevronDown } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
 import { Collapse } from "../../components/Collapse";
-import { LoadingButton } from "../../components/LoadingButton";
 import { sweepIndex } from "../../components/look";
 import { TYPE_ICONS } from "../../components/resourceLook";
 import { TopicTile } from "../../components/TopicTile";
@@ -296,9 +295,8 @@ export function PayStep({ time, minutes, date, customer, payment, ...on }: PayPr
   const forgetFreeTimes = useForgetFreeTimes();
   const refused = book.error instanceof ApiError ? book.error : undefined;
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    book.mutate(
+  const submit = () =>
+    book.mutateAsync(
       {
         body: {
           resourceId: resource.id,
@@ -309,10 +307,9 @@ export function PayStep({ time, minutes, date, customer, payment, ...on }: PayPr
       },
       { onError: () => void forgetFreeTimes() },
     );
-  };
 
   return (
-    <Form className="grid gap-5" onSubmit={submit}>
+    <Form className="grid gap-5">
       <SlotCard
         resource={resource}
         startsAt={slot.startsAt}
@@ -332,7 +329,7 @@ export function PayStep({ time, minutes, date, customer, payment, ...on }: PayPr
       <LoadingButton
         type="submit"
         icon={CalendarCheck}
-        isPending={book.isPending}
+        onPress={submit}
         className="justify-self-start"
       >
         {m.submit}

@@ -131,9 +131,7 @@ describe("SIG-03 invite staff from the Staff Console", () => {
     expect(await within(addWindow()).findByRole("heading", { name: "Add them?" })).toBeVisible();
     fireEvent.click(within(addWindow()).getByRole("button", { name: "Add staff" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Nadeesha Perera is added as Manager.",
-    );
+    expect(await screen.findByText("Nadeesha Perera is added as Manager.")).toHaveRole("status");
     expect(sent).toEqual([
       { phone: "077 000 1111", name: NEW_NAME, role: "MANAGER", allVenues: true, venueIds: [] },
     ]);
@@ -253,6 +251,28 @@ describe("SIG-03 invite staff from the Staff Console", () => {
       within(addWindow()).getByRole("heading", { name: "What's their phone number?" }),
     ).toBeVisible();
     expect(methodsCalled(fetch)).not.toContain("POST");
+  });
+
+  it("addStaff_pressedTwiceQuickly_addsThemOnce", async () => {
+    signInForTesting(OWNER_PHONE);
+    const fetch = mockApi({
+      "GET /v1/me": meAs("OWNER"),
+      "GET /v1/staff": page([owner]),
+      "GET /v1/venues": oneVenue,
+      "GET /v1/payments": page([]),
+      "POST /v1/staff": () => created(addedNow),
+    });
+    renderApp("/staff");
+    await screen.findByText("Demo Owner");
+    await openAddForm();
+    await answerPhoneAndName("077 000 1111");
+    await pickRole("Manager");
+    const add = await within(addWindow()).findByRole("button", { name: "Add staff" });
+    fireEvent.click(add);
+    fireEvent.click(add);
+
+    expect(await screen.findByText(/is added as Manager/)).toHaveRole("status");
+    expect(methodsCalled(fetch).filter((method) => method === "POST")).toHaveLength(1);
   });
 
   it("theApisRefusal_showsOnTheLastStep", async () => {

@@ -1,6 +1,6 @@
 import type { Money } from "@turftap/contract/client";
-import { formatMoney } from "@turftap/ui";
-import { CircleX, LoaderCircle } from "lucide-react";
+import { formatMoney, PlainLoadingButton } from "@turftap/ui";
+import { CircleX } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import m from "../../i18n/en/myBookings";
@@ -13,7 +13,7 @@ type Props = {
   open: boolean;
   cancelling: boolean;
   onKeep: () => void;
-  onCancel: () => void;
+  onCancel: () => Promise<unknown>;
 };
 
 /** BKG-06, MEM-02: asks before cancelling, folded open under the booking or membership it is about. */
@@ -57,15 +57,13 @@ export function CancelPanel({ title, body, paid, open, cancelling, onKeep, onCan
             >
               {m.confirmCancel.keep}
             </button>
-            <button
-              type="button"
-              onClick={onCancel}
-              disabled={cancelling}
+            <PlainLoadingButton
+              onPress={onCancel}
+              isPending={cancelling}
               className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full bg-[var(--tt-tone)] px-5 text-sm font-bold text-white shadow-[0_8px_18px_-8px_var(--tt-tone)] transition-[background-color,scale] duration-200 hover:bg-[color-mix(in_oklab,var(--tt-tone)_86%,black)] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-tone)] active:scale-[0.96] disabled:opacity-80"
             >
-              {cancelling && <LoaderCircle size={16} aria-hidden className="animate-spin" />}
               {m.confirmCancel.yes}
-            </button>
+            </PlainLoadingButton>
           </div>
         </section>
       </div>

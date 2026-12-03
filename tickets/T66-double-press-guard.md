@@ -1,6 +1,6 @@
 # T66 One press, one action
 
-Status: todo · Stories: `BKG-02`, `BKG-04`, `PAY-02`, `SIG-03` · Depends on: none · Decision: **D-109**
+Status: done · Stories: `BKG-02`, `BKG-04`, `PAY-02`, `SIG-03` · Depends on: none · Decision: **D-109**
 
 ## Goal
 A quick double tap sends one request, not two. Today a second tap on Confirm tells the customer their own booking was taken, and the same happens on walk-in Book, Add staff and Send receipt.

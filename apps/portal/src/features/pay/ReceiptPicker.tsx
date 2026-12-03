@@ -1,4 +1,4 @@
-import { Spinner } from "@heroui/react";
+import { PlainLoadingButton } from "@turftap/ui";
 import { FileText, ImageUp, Plus, ReceiptText, Send, X } from "lucide-react";
 import { type ChangeEvent, type DragEvent, useMemo, useState } from "react";
 
@@ -9,7 +9,7 @@ const ACCEPTED = "image/jpeg,image/png,application/pdf";
 
 type Props = {
   sending: boolean;
-  onSend: (file: File) => void;
+  onSend: (file: File) => Promise<unknown>;
   /** A good file was picked, so sending it is what's left. */
   onPicked: () => void;
 };
@@ -61,15 +61,15 @@ export function ReceiptPicker({ sending, onSend, onPicked }: Props) {
             </button>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => !sending && onSend(file)}
-          aria-busy={sending}
+        <PlainLoadingButton
+          onPress={() => onSend(file)}
+          isPending={sending}
+          icon={Send}
+          iconAt="end"
           className="tt-volt-button tt-volt-arrive w-full text-lg ring-1 ring-cobalt/10"
         >
           {m.receipt.send}
-          {sending ? <Spinner color="current" size="sm" /> : <Send size={19} aria-hidden />}
-        </button>
+        </PlainLoadingButton>
       </div>
     );
   }

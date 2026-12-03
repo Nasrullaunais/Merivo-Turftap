@@ -1,12 +1,11 @@
 import { FieldError, Form, Input, Label, TextField } from "@heroui/react";
 import { localTimeAt, minuteOfDay } from "@turftap/contract";
 import type { Money, PriceRule } from "@turftap/contract/client";
-import { formatMoney, lkr, rupeesOf } from "@turftap/ui";
+import { formatMoney, LoadingButton, lkr, rupeesOf } from "@turftap/ui";
 import { CalendarDays, Clock, Plus, Tag, TriangleAlert } from "lucide-react";
-import { type FormEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Checkbox, CheckboxGroup, Radio, RadioGroup } from "react-aria-components";
 
-import { LoadingButton } from "../../components/LoadingButton";
 import { NextForm } from "../../components/NextForm";
 import { PILL } from "../../components/Pills";
 import { type FlowStep, StepFlow } from "../../components/StepFlow";
@@ -123,10 +122,9 @@ export function AddPriceRuleFlow(props: Props) {
     setOther(false);
     setTried(new Set());
   };
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const submit = () => {
     if (!isPriceValid || !hours) return tryStep("price");
-    addRule.mutate(
+    return addRule.mutateAsync(
       {
         body: {
           resourceId: props.resourceId,
@@ -212,7 +210,7 @@ export function AddPriceRuleFlow(props: Props) {
       key: "price",
       title: m.flow.steps.price,
       body: () => (
-        <Form validationBehavior="aria" onSubmit={submit} className="grid gap-5">
+        <Form validationBehavior="aria" className="grid gap-5">
           <PricePicker
             key={tried.has("price") ? "tried" : "fresh"}
             defaultPrice={props.defaultPrice}
@@ -223,12 +221,7 @@ export function AddPriceRuleFlow(props: Props) {
             onOther={setOther}
             isInvalid={tried.has("price") && !isPriceValid}
           />
-          <LoadingButton
-            type="submit"
-            icon={Plus}
-            isPending={addRule.isPending}
-            className="justify-self-start"
-          >
+          <LoadingButton type="submit" icon={Plus} onPress={submit} className="justify-self-start">
             {m.addRule}
           </LoadingButton>
         </Form>

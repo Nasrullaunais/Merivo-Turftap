@@ -1,6 +1,7 @@
-import { Skeleton, Spinner } from "@heroui/react";
+import { Skeleton } from "@heroui/react";
 import { amountDueOnline } from "@turftap/contract";
 import type { Resource, Venue } from "@turftap/contract/client";
+import { PlainLoadingButton } from "@turftap/ui";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Hourglass } from "lucide-react";
 import { useEffect, useEffectEvent } from "react";
@@ -46,7 +47,7 @@ export function ConfirmStep(props: Props) {
   }, [lost]);
 
   const confirm = () =>
-    book.mutate(
+    book.mutateAsync(
       { body: { resourceId: resource.id, startsAt, slots: count } },
       { onSuccess: (reply) => onBooked(reply.data.id) },
     );
@@ -89,21 +90,16 @@ export function ConfirmStep(props: Props) {
         {isAlreadyWaiting(book.error) ? (
           <AlreadyWaiting bookingId={waiting.data?.id} />
         ) : (
-          <button
-            type="button"
-            onClick={() => !book.isPending && confirm()}
-            disabled={!price || lost}
-            aria-busy={book.isPending}
+          <PlainLoadingButton
+            onPress={confirm}
+            isDisabled={!price || lost}
+            icon={ArrowRight}
+            iconAt="end"
             className="tt-volt-button tt-volt-arrive w-full text-lg"
             style={{ "--tt-arrive-delay": `${BUTTON_ARRIVES_MS}ms` } as React.CSSProperties}
           >
             {m.confirm.submit}
-            {book.isPending ? (
-              <Spinner color="current" size="sm" />
-            ) : (
-              <ArrowRight size={20} aria-hidden />
-            )}
-          </button>
+          </PlainLoadingButton>
         )}
       </section>
     </div>

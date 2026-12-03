@@ -6,7 +6,7 @@ import {
   type WalkInPayment,
 } from "@turftap/contract";
 import type { MembershipPlan, Venue } from "@turftap/contract/client";
-import { addDays, ApiError, daysFrom, formatMoney, onVenueClock } from "@turftap/ui";
+import { addDays, ApiError, daysFrom, formatMoney, LoadingButton, onVenueClock } from "@turftap/ui";
 import {
   ArrowRight,
   BadgeCheck,
@@ -24,7 +24,6 @@ import { type AnswerChip, AnswerLine } from "../../components/AnswerLine";
 import { Avatar } from "../../components/Avatar";
 import { Collapse } from "../../components/Collapse";
 import { CustomerPicker } from "../../components/CustomerPicker";
-import { LoadingButton } from "../../components/LoadingButton";
 import { sweepIndex } from "../../components/look";
 import { ChoicePills } from "../../components/Pills";
 import { SmoothHeight } from "../../components/SmoothHeight";
@@ -307,18 +306,16 @@ type PayProps = {
 function PayStep({ plan, who, startsOn, isRenewal, currentLastDay, payment, ...on }: PayProps) {
   const sell = useSellMembership(on.onSold);
   const refused = sell.error instanceof ApiError ? sell.error : undefined;
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    sell.mutate({
+  const submit = () =>
+    sell.mutateAsync({
       body: {
         planId: plan.id,
         startsOn,
         walkIn: { customerName: who.name, customerPhone: who.phone, payment },
       },
     });
-  };
   return (
-    <Form className="grid gap-5" onSubmit={submit}>
+    <Form className="grid gap-5">
       <SaleSummary
         plan={plan}
         who={who}
@@ -350,7 +347,7 @@ function PayStep({ plan, who, startsOn, isRenewal, currentLastDay, payment, ...o
         </Alert>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <LoadingButton type="submit" icon={BadgeCheck} isPending={sell.isPending}>
+        <LoadingButton type="submit" icon={BadgeCheck} onPress={submit}>
           {m.submit}
         </LoadingButton>
         <span className="text-sm text-muted">{m.customerTold}</span>

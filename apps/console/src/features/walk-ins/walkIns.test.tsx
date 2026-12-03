@@ -170,6 +170,20 @@ describe("BKG-04 walk-in booking", () => {
     ]);
   });
 
+  it("book_pressedTwiceQuickly_booksOnce", async () => {
+    const created = mockWalkInApi(booked);
+    const form = await openSevenPm();
+    fireEvent.change(who(form), { target: { value: "077 000 1111" } });
+    await form.findByText("Nimal Perera");
+
+    const book = form.getByRole("button", { name: "Book" });
+    fireEvent.click(book);
+    fireEvent.click(book);
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(created).toHaveLength(1);
+  });
+
   it("newCustomer_twoSlotsPaidInCash_showsTheQuotedPriceAndNoBalance", async () => {
     const created = mockWalkInApi(booked);
     const form = await openSevenPm();

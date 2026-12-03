@@ -1,13 +1,12 @@
 import { Skeleton } from "@heroui/react";
 import { checkInRefusal } from "@turftap/contract";
-import { ApiError, daysFrom, formatMoney } from "@turftap/ui";
+import { ApiError, daysFrom, formatMoney, LoadingButton } from "@turftap/ui";
 import { Banknote, ChevronRight, CircleAlert, LogIn, UsersRound } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { Avatar } from "../../components/Avatar";
 import { CARD_LINK, CardCell, CardGrid } from "../../components/CardGrid";
 import { useGlide } from "../../components/useGlide";
-import { LoadingButton } from "../../components/LoadingButton";
 import { sweepIndex } from "../../components/look";
 import { usePresence } from "../../components/usePresence";
 import m from "../../i18n/en/checkIns";
@@ -124,7 +123,7 @@ function FaceCard({ face, today, timeZone, canCheckIn, canTakeCash, onOpen, ...o
 
   const press = () => {
     on.onHold();
-    checkIn.mutate(
+    return checkIn.mutateAsync(
       { body: { membershipId: membership.id } },
       {
         onSuccess: (reply) => {
@@ -187,7 +186,6 @@ function FaceCard({ face, today, timeZone, canCheckIn, canTakeCash, onOpen, ...o
           <LoadingButton
             icon={LogIn}
             aria-label={m.checkInWho(face.name)}
-            isPending={checkIn.isPending}
             onPress={press}
             className="tt-accept h-11 rounded-xl"
           >

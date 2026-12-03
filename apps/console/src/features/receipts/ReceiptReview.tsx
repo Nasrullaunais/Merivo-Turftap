@@ -57,7 +57,7 @@ export function ReceiptReview({ paymentId, tenant, onBack, onDecided }: Props) {
           onDecide={
             isWaiting && can(tenant, "payments:update")
               ? (status, details) =>
-                  check.mutate(
+                  check.mutateAsync(
                     { path: { id: payment.id }, body: { status, ...details } },
                     { onSuccess: onDecided },
                   )

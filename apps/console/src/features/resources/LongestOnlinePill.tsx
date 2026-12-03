@@ -1,9 +1,9 @@
 import { Button, Form, Popover } from "@heroui/react";
+import { LoadingButton } from "@turftap/ui";
 import type { Resource } from "@turftap/contract/client";
 import { Globe, Pencil } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 
-import { LoadingButton } from "../../components/LoadingButton";
 import dates from "../../i18n/en/dates";
 import m from "../../i18n/en/resources";
 import { LongestOnlineTrack } from "./LongestOnlineTrack";
@@ -74,24 +74,23 @@ function ChangeForm({
   const change = useChangeResource(resource.id);
   const [minutes, setMinutes] = useState(resource.longestOnlineMinutes);
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const submit = () => {
     if (minutes === resource.longestOnlineMinutes) return onDone(false);
-    change.mutate(
+    return change.mutateAsync(
       { path: { id: resource.id }, body: { longestOnlineMinutes: minutes } },
       { onSuccess: () => onDone(true) },
     );
   };
 
   return (
-    <Form className="grid gap-4" onSubmit={submit}>
+    <Form className="grid gap-4">
       <LongestOnlineTrack
         slotMinutes={resource.slotMinutes}
         value={minutes}
         onChange={setMinutes}
       />
       <div className="flex gap-2">
-        <LoadingButton type="submit" size="sm" isPending={change.isPending}>
+        <LoadingButton type="submit" size="sm" onPress={submit}>
           {m.longest.save}
         </LoadingButton>
         <Button size="sm" variant="tertiary" onPress={() => onDone(false)}>

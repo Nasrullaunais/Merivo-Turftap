@@ -347,8 +347,7 @@ function BlockRows({ blocks, venue, canUnblock, pointed }: RowsProps) {
                   icon={LockOpen}
                   label={m.unblockFor(window)}
                   hint={m.unblock}
-                  isPending={unblock.isPending && unblock.variables?.path.id === block.id}
-                  onPress={() => unblock.mutate({ path: { id: block.id } })}
+                  onPress={() => unblock.mutateAsync({ path: { id: block.id } })}
                 />
               )
             }

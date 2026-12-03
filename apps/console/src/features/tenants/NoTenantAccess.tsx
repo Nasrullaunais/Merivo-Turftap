@@ -1,11 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { getMeOptions } from "@turftap/contract/client/react-query";
+import { LoadingButton } from "@turftap/ui";
 import { KeyRound, RotateCw } from "lucide-react";
 import { useState } from "react";
 
 import { HUE_CLASS } from "../../components/look";
-import { LoadingButton } from "../../components/LoadingButton";
 import m from "../../i18n/en/tenants";
 import { entryTransition } from "../../lib/motion/entryTransition";
 import { startPath } from "../../lib/tenant/activeTenant";
