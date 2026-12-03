@@ -79,19 +79,21 @@ export function StaffName({ person, isMe, canRename }: Props) {
           className="pointer-events-none absolute -inset-1.5 rounded-xl tt-saved"
         />
       )}
-      <h3 className="group flex min-w-0 items-center gap-2">
-        <span
-          key={who}
-          title={who}
-          className="line-clamp-2 animate-tt-fade text-lg leading-snug font-semibold tracking-tight break-words tabular-nums"
-        >
-          {who}
-        </span>
-        {isMe && (
-          <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-accent-soft px-2 text-xs font-semibold text-accent-soft-foreground">
-            {m.you}
+      <div className="group flex min-w-0 items-center gap-2">
+        <h3 className="flex min-w-0 items-center gap-2">
+          <span
+            key={who}
+            title={who}
+            className="line-clamp-2 animate-tt-fade text-lg leading-snug font-semibold tracking-tight break-words tabular-nums"
+          >
+            {who}
           </span>
-        )}
+          {isMe && (
+            <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-accent-soft px-2 text-xs font-semibold text-accent-soft-foreground">
+              {m.you}
+            </span>
+          )}
+        </h3>
         {canRename && person.name && (
           <IconAction
             icon={Pencil}
@@ -101,7 +103,7 @@ export function StaffName({ person, isMe, canRename }: Props) {
             className="-my-1 shrink-0 opacity-60 group-hover:opacity-100 focus-visible:opacity-100"
           />
         )}
-      </h3>
+      </div>
       {person.name ? (
         <a
           href={`tel:${person.phone}`}

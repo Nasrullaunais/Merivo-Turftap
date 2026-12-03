@@ -163,6 +163,27 @@ describe("SIG-03 invite staff from the Staff Console", () => {
     expect(within(addWindow()).queryByRole("button", { name: "Manager" })).not.toBeInTheDocument();
   });
 
+  it("addStaff_enterOnThePhone_leavesTheCursorInTheNameField", async () => {
+    signInForTesting(OWNER_PHONE);
+    mockApi({
+      "GET /v1/me": meAs("OWNER"),
+      "GET /v1/staff": page([owner]),
+      "GET /v1/venues": oneVenue,
+      "GET /v1/payments": page([]),
+    });
+    renderApp("/staff");
+    await openAddForm();
+    const phone = within(addWindow()).getByRole("textbox", { name: /Phone number/ });
+    fireEvent.change(phone, { target: { value: "077 000 1111" } });
+    // As a browser does: unless the key is handled, Enter clicks Next with no pointer.
+    if (fireEvent.keyDown(phone, { key: "Enter" })) {
+      fireEvent.click(within(addWindow()).getByRole("button", { name: "Next" }));
+    }
+
+    const name = await within(addWindow()).findByRole("textbox", { name: /Name/ });
+    await waitFor(() => expect(name).toHaveFocus());
+  });
+
   it("afterAdding_sendOnWhatsApp_opensAChatWithThemHoldingTheSignInLink", async () => {
     await addAManager();
     const link = await screen.findByRole("link", { name: "Send on WhatsApp" });
@@ -363,7 +384,9 @@ describe("SIG-04 change or remove staff from the Staff Console", () => {
 
     await waitFor(() => expect(sent).toEqual([{ name: "Nadeesha Silva" }]));
     const cards = screen.getByRole("list", { name: "Staff" });
-    expect(await within(cards).findByText("Nadeesha Silva")).toBeInTheDocument();
+    const heading = await within(cards).findByRole("heading", { name: /Nadeesha Silva/ });
+    // Screen readers read a heading with everything in it, so the pencil sits beside it.
+    expect(within(heading).queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("owner_namesSomeoneWhoHasNoNameYet", async () => {
