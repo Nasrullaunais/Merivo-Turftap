@@ -1,6 +1,6 @@
 # T63 Longest online booking, set per resource
 
-Status: todo · Stories: `BKG-02`, `VEN-04`, `AST-02` · Depends on: none · Decision: **D-104**
+Status: done · Stories: `BKG-02`, `VEN-04`, `AST-02` · Depends on: none · Decision: **D-104**
 
 ## Goal
 The server refuses online bookings longer than the resource allows. Today only the portal limits them (`apps/portal/src/features/slots/lengths.ts`), so a request sent straight to the API, or made by the Assistant, can book 6 hours.
