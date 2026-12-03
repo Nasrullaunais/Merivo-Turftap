@@ -105,8 +105,12 @@ A set of bookings for the same resource and time each week, created together by 
 _Avoid_: Recurring booking, subscription
 
 **Cancellation Cut-off**:
-How long before a booking starts the customer can still cancel it themselves. After that, only staff can cancel. Each venue sets its own; the default is 6 hours.
+How long before a booking starts the customer can still cancel it themselves. After that, only staff can cancel, and once the booking has ended, only the Owner. Each venue sets its own; the default is 6 hours.
 _Avoid_: Cancellation window, deadline
+
+**Move**:
+Staff changing a booking to another free time or resource of the same kind at the same venue, keeping its length. The price is worked out again; the customer gets no message.
+_Avoid_: Reschedule, rebook, transfer
 
 **Walk-in Booking**:
 A booking staff create at the desk or over the phone, paid in cash or later.
@@ -155,11 +159,11 @@ Money recorded on a booking: a bank transfer with its Transfer Receipt, cash tak
 _Avoid_: Transaction, charge
 
 **Balance**:
-What is still to pay on a booking or a membership: its price minus the payments accepted so far. Front Desk takes it in cash at the venue.
+What is still to pay on a booking or a membership: its price minus the payments accepted so far. Front Desk takes it in cash at the venue. Below zero, after a Move to a cheaper time, it is what was paid too much.
 _Avoid_: Outstanding, remaining amount, amount owed
 
 **Refund**:
-Money a venue pays back on a cancelled booking, by bank transfer outside TurfTap. TurfTap only records the amount and a note.
+Money a venue pays back on a cancelled booking, or on one moved to a cheaper time, by bank transfer outside TurfTap. TurfTap only records the amount and a note.
 _Avoid_: Reversal, chargeback, return
 
 **Transfer Receipt**:

@@ -44,6 +44,8 @@ export const bookingTransitions = transitions<BookingStatus>({
 bookingTransitions.check(auth.actor, booking.status, input.status);
 ```
 
+A PATCH that isn't a status change changes fields: staff move a booking with `{ "resourceId": 12, "startsAt": "..." }` (`BKG-11`), which the service checks like a new booking.
+
 Changes made by the system (a receipt is sent, a hold expires) happen inside services and never go through PATCH. The status change runs as one conditional `UPDATE ... WHERE status = <expected>`. If no row changes, someone else got there first, and the reply is 409 (`tt_sts_002`). The full state tables are in [payments.md](payments.md).
 
 ## Computed and special resources
@@ -52,7 +54,7 @@ These are still resources, with only the operations that make sense:
 
 | Resource | Operations | Why |
 |---|---|---|
-| `availability` | list | Slots, computed on each request (`?date=`, required). Each slot carries its `resourceId`. `&resourceId=` gives one resource; without it, every active resource at an active venue the caller can see, narrowed by `&venueId=` and `&type=`. `&free=true` keeps free slots only; `&from=18:00&to=21:00` (venue-local) keeps slots starting at or after `from` and before `to`. `&slots=3` prices and checks three of each resource's slots back to back from each start. Sorted by start, then resource, and paged over the combined list |
+| `availability` | list | Slots, computed on each request (`?date=`, required). Each slot carries its `resourceId`. `&resourceId=` gives one resource; without it, every active resource at an active venue the caller can see, narrowed by `&venueId=` and `&type=`. `&free=true` keeps free slots only; `&from=18:00&to=21:00` (venue-local) keeps slots starting at or after `from` and before `to`. `&slots=3` prices and checks three of each resource's slots back to back from each start. `&movingBookingId=42` (staff only) counts that booking's own time as free, so a move can overlap it (`BKG-11`). Sorted by start, then resource, and paged over the combined list |
 | `me` | get (`/v1/me`) | The signed-in user, their tenants and roles. Declared with `defineSingleton({ about: "caller" })`: one GET about the caller, with no id and no tenant header. |
 | `tenant` | get (`/v1/tenant`) | The caller's tenant: `{ slug, name }`, for the portal's top bar (`POR-01`). Declared with `defineSingleton({ about: "tenant" })`: one GET with no id, open without sign-in, that needs a tenant like every other call ([tickets D-37](../../tickets/README.md#open-decisions)). |
 | `files` | create | Uploads one file as a multipart form (`file`, `purpose`) and returns its id, which another resource then points at (`POST /v1/photos { fileId }`, `POST /v1/payments { kind: "TRANSFER", fileId }`). The resource declares `upload: { maxBytes }`; a body much larger is cut off with 413 before it is read. The API checks the file's first bytes, not the name or type the browser sends: photos are JPG or PNG, receipts JPG, PNG or PDF. Customers and the Assistant may upload receipts only. There is no get: download links come with the resource that uses the file, such as a photo's `url` or a payment's `receiptUrl`. |

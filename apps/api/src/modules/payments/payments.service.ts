@@ -131,10 +131,19 @@ function checkCash(payable: Payable, cents: number) {
   if (cents > payable.balance.amount) throw paymentErrors.moreThanBalance(payable.what);
 }
 
-/** BKG-08: a refund on a cancelled booking or membership, up to what was paid for it. */
+/**
+ * BKG-08: a refund on a cancelled booking or membership, up to what was paid for it. BKG-11: or
+ * on a booking moved to a cheaper time, up to what was paid beyond its price.
+ */
 function checkRefund(payable: Payable, cents: number) {
-  if (payable.status !== "CANCELLED") throw paymentErrors.refundNeedsCancelled(payable.what);
-  if (cents > payable.paid.amount) throw paymentErrors.refundMoreThanPaid(payable.what);
+  if (payable.status === "CANCELLED") {
+    if (cents > payable.paid.amount) throw paymentErrors.refundMoreThanPaid(payable.what);
+    return;
+  }
+  const overpaid = -payable.balance.amount;
+  if (payable.what !== "booking" || overpaid <= 0)
+    throw paymentErrors.refundNeedsCancelled(payable.what);
+  if (cents > overpaid) throw paymentErrors.refundMoreThanOverpaid();
 }
 
 export async function create(auth: AuthContext, input: CreatePayment) {

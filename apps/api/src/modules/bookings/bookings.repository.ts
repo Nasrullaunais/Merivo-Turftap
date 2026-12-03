@@ -128,6 +128,21 @@ export async function cancelUpcomingInSeries(
   return rows.map(toBooking).toSorted((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
 }
 
+/** BKG-11: the new time and price, only if the status is still `from`. */
+export async function move(
+  tenantId: number,
+  id: number,
+  from: BookingStatus,
+  changes: Pick<NewBooking, "resourceId" | "startsAt" | "endsAt" | "priceAmount" | "amountDue">,
+) {
+  const [booking] = await db()
+    .update(bookings)
+    .set(changes)
+    .where(and(eq(bookings.tenantId, tenantId), eq(bookings.id, id), eq(bookings.status, from)))
+    .returning();
+  return booking && toBooking(booking);
+}
+
 /** BKG-03: only a booking still waiting for payment and past its Payment Time Limit expires. */
 export async function expireIfDue(tenantId: number, id: number) {
   const [booking] = await db()
@@ -168,6 +183,7 @@ export function listHolding(
 ) {
   return db()
     .select({
+      id: bookings.id,
       resourceId: bookings.resourceId,
       startsAt: bookings.startsAt,
       endsAt: bookings.endsAt,

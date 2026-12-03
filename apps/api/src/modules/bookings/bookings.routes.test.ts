@@ -378,4 +378,30 @@ describe("BKG-06, BKG-07 cancel routes", () => {
     });
     expect(reply).toMatchObject({ status: 409, body: { code: "tt_sts_001" } });
   });
+
+  it("frontDesk_movesABooking_toANewStart", async () => {
+    const { id } = await bookAsNewCustomer(14);
+    const reply = await call("PATCH", `/v1/bookings/${id}`, asStaff(tenant, tenant.frontDesk), {
+      resourceId,
+      startsAt: startAt(20),
+    });
+    expect(reply).toMatchObject({
+      status: 200,
+      body: { data: { id, resourceId, startsAt: startAt(20), status: "AWAITING_PAYMENT" } },
+    });
+  });
+
+  it("patch_refusesAMoveWithoutBothResourceAndStart_orTogetherWithACancel", async () => {
+    const { id } = await bookAsNewCustomer(15);
+    const asFrontDesk = asStaff(tenant, tenant.frontDesk);
+    for (const body of [
+      { startsAt: startAt(19) },
+      { resourceId },
+      { status: "CANCELLED", cancelReason: "Rain", resourceId, startsAt: startAt(19) },
+      {},
+    ])
+      expect(await call("PATCH", `/v1/bookings/${id}`, asFrontDesk, body)).toMatchObject({
+        status: 400,
+      });
+  });
 });

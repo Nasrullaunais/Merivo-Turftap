@@ -4,7 +4,7 @@ import { Id, PhoneNumber, Timestamp } from "./common";
 
 /** HIS-01: what can happen to each kind of record. An action is written `<subject>.<what>`. */
 export const HISTORY_ACTIONS = {
-  booking: ["created", "receipt-sent", "confirmed", "reopened", "cancelled", "expired"],
+  booking: ["created", "receipt-sent", "confirmed", "reopened", "cancelled", "expired", "moved"],
   "repeat-series": ["created", "cancelled"],
   payment: [
     "receipt-sent",
