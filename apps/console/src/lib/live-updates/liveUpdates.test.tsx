@@ -1,10 +1,12 @@
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { listBookingsOptions } from "@turftap/contract/client/react-query";
 import { createQueryClient } from "@turftap/ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { mockApi } from "../../test/mockApi";
+import { apiError, mockApi } from "../../test/mockApi";
+import { renderApp } from "../../test/renderApp";
+import { myTenant } from "../../test/tenants";
 import { signInForTesting } from "../auth/session";
 import { setActiveTenantId } from "../tenant/activeTenant";
 import { useLiveUpdates } from "./useLiveUpdates";
@@ -35,7 +37,7 @@ function openStream() {
 }
 
 function BookingIds() {
-  useLiveUpdates(TENANT_ID);
+  useLiveUpdates(TENANT_ID, () => {});
   const bookings = useQuery({ ...listBookingsOptions(), select: (reply) => reply.data.content });
   return <p>Bookings: {bookings.data?.map((booking) => booking.id).join(", ")}</p>;
 }
@@ -98,5 +100,82 @@ describe("BKG-05, PAY-07 live updates in the Staff Console", () => {
     await screen.findByText("Bookings: 1, 2");
     streams[1]!.send({ type: "payment.changed", id: 7 });
     await screen.findByText("Bookings: 1, 2, 3");
+  });
+});
+
+describe("SIG-04 live updates end when access is gone", () => {
+  const demoSports = myTenant({ id: TENANT_ID, slug: "demo", name: "Demo Sports", role: "OWNER" });
+  const kickOff = myTenant({ id: 2, slug: "kickoff", name: "Kick Off Arena", role: "FRONT_DESK" });
+  const NOT_STAFF = "You are not staff at this tenant";
+  const meWith = (tenants: object[]) => ({
+    id: 5,
+    phone: PHONE,
+    name: null,
+    isPlatformAdmin: false,
+    tenants,
+  });
+
+  /** Opens the console in Demo Sports; the Owner removes them, and the stream is closed. */
+  async function removedWhileOpen(stillAt: object[]) {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    signInForTesting(PHONE);
+    setActiveTenantId(TENANT_ID);
+    let removed = false;
+    const streams: ReturnType<typeof openStream>[] = [];
+    const fetch = mockApi({
+      "GET /v1/me": () =>
+        Response.json({
+          status: 200,
+          message: "success",
+          data: meWith(removed ? stillAt : [demoSports, ...stillAt]),
+        }),
+      "GET /v1/events": () => {
+        const stream = openStream();
+        streams.push(stream);
+        return stream.response;
+      },
+    });
+    const answer = fetch.getMockImplementation()!;
+    // Once they are removed, the API refuses every call in Demo Sports.
+    fetch.mockImplementation(async (input, init) =>
+      removed && (input as Request).headers.get("X-Tenant-Id") === String(TENANT_ID)
+        ? apiError(403, "tt_plt_002", NOT_STAFF)
+        : answer(input, init),
+    );
+    renderApp("/");
+    await vi.waitFor(() => expect(streams).toHaveLength(1));
+
+    removed = true;
+    streams[0]!.drop();
+    await vi.advanceTimersByTimeAsync(RECONNECT_DELAY_MS);
+    return fetch;
+  }
+
+  const eventCalls = (fetch: ReturnType<typeof mockApi>) =>
+    fetch.mock.calls.filter(([request]) => (request as Request).url.endsWith("/v1/events")).length;
+
+  it("refusedReconnect_namesTheTenantAndStopsTrying", async () => {
+    const fetch = await removedWhileOpen([]);
+
+    expect(
+      await screen.findByRole("heading", { name: "You no longer have access to Demo Sports" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Check again" })).toBeInTheDocument();
+    expect(screen.queryByText(NOT_STAFF)).not.toBeInTheDocument();
+    await vi.advanceTimersByTimeAsync(RECONNECT_DELAY_MS * 3);
+    expect(eventCalls(fetch)).toBe(2);
+  });
+
+  it("refusedReconnect_offersTheTenantsTheyStillWorkAt", async () => {
+    await removedWhileOpen([kickOff]);
+
+    await screen.findByRole("heading", { name: "You no longer have access to Demo Sports" });
+    const tenants = screen.getByRole("list", { name: "Your tenants" });
+    fireEvent.click(within(tenants).getByRole("button", { name: /Kick Off Arena/ }));
+
+    expect(
+      await screen.findByRole("button", { name: "Kick Off Arena · Front Desk" }),
+    ).toBeInTheDocument();
   });
 });

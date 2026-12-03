@@ -23,7 +23,7 @@ export function NoAccessTile() {
 }
 
 /** SIG-02: nobody has added this number as staff yet. Once an Owner has, one press lets them in. */
-export function NoTenantAccess() {
+export function NoTenantAccess({ hint = m.noAccessHint }: { hint?: string }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [checking, setChecking] = useState(false);
@@ -47,7 +47,7 @@ export function NoTenantAccess() {
 
   return (
     <>
-      <p className="-mt-3 text-muted text-pretty">{m.noAccessHint}</p>
+      <p className="-mt-3 text-muted text-pretty">{hint}</p>
       <div className="grid gap-3">
         <LoadingButton
           size="lg"

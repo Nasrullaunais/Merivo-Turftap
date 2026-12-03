@@ -45,16 +45,20 @@ function parseCustomerPhone(header?: string) {
 
 /**
  * Works out who is calling and for which tenant (docs/architecture/tenancy.md). The tenant comes
- * from the caller's headers and is checked here, never taken from a body or URL.
+ * from the caller's headers and is checked here, never taken from a body or URL. `fresh` skips
+ * the staff access cache and refills it, so a stream re-checking access sees changes (D-103).
  */
-export async function resolveCaller(headers: CallerHeaders): Promise<Caller> {
+export async function resolveCaller(
+  headers: CallerHeaders,
+  options: { fresh?: boolean } = {},
+): Promise<Caller> {
   const key = assistantKey(headers.authorization);
   if (key) return assistantCaller(key, headers);
   const token = bearerToken(headers.authorization);
   if (!token) return publicCaller(headers.tenantSlug);
   if (headers.tenantSlug) return customerCaller(token, headers.tenantSlug);
   const tenantId = parseTenantId(headers.tenantId);
-  return staffCallers.get(`${token}|${tenantId}`, () => staffCaller(token, tenantId));
+  return staffCallers.get(`${token}|${tenantId}`, () => staffCaller(token, tenantId), options);
 }
 
 /** PLA-03: an unknown tenant is told apart from one that was turned off. */

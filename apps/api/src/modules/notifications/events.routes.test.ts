@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it } from "bun:test";
+import { afterEach, beforeAll, describe, expect, it, jest } from "bun:test";
 
 import { pool } from "../../lib/db";
 import { addDays, instantAt, todayIn } from "../../lib/time";
@@ -299,5 +299,71 @@ describe("BKG-05, PAY-07 live updates", () => {
     const ofB = (await walkIn(asStaff(tenantB), venueOfB.resourceId)).body.data;
 
     expect(await stream.next()).toEqual({ type: "booking.changed", id: ofB.id });
+  });
+});
+
+describe("SIG-04, SIG-06 live updates end when access changes (D-103)", () => {
+  // D-103: removed staff may keep access for up to 5 minutes, the access cache's longest time.
+  const LONGEST_ACCESS_DELAY_MS = 5 * 60_000;
+  const open: Stream[] = [];
+
+  afterEach(async () => {
+    jest.useRealTimers();
+    await Promise.all(open.splice(0).map((stream) => stream.close()));
+  });
+
+  /** Opens a stream on a test clock, changes access, then moves the clock past the limit. */
+  async function afterAccessChange(as: As, change: () => Promise<unknown>) {
+    jest.useFakeTimers();
+    const stream = await openEvents(as);
+    open.push(stream);
+    await change();
+    jest.advanceTimersByTime(LONGEST_ACCESS_DELAY_MS);
+    jest.useRealTimers();
+    return stream;
+  }
+
+  it("events_closeWithinTheLimitAfterTheStaffMemberIsRemoved", async () => {
+    const tenant = await createTenant();
+
+    const stream = await afterAccessChange(asStaff(tenant, tenant.frontDesk), () =>
+      call("DELETE", `/v1/staff/${tenant.frontDesk.staffId}`, asStaff(tenant)),
+    );
+
+    await expect(stream.next()).rejects.toThrow("The event stream ended");
+    expect(await call("GET", "/v1/events", asStaff(tenant, tenant.frontDesk))).toMatchObject({
+      status: 403,
+    });
+  });
+
+  it("events_closeWithinTheLimitAfterTheirVenuesChange", async () => {
+    const { tenant, venueA } = await tenantWithTwoVenues();
+
+    const stream = await afterAccessChange(asStaff(tenant, tenant.manager), () =>
+      limitToVenues(tenant, tenant.manager, [venueA.venueId]),
+    );
+
+    await expect(stream.next()).rejects.toThrow("The event stream ended");
+  });
+
+  it("events_closeWithinTheLimitAfterTheirRoleChanges", async () => {
+    const tenant = await createTenant();
+
+    const stream = await afterAccessChange(asStaff(tenant, tenant.manager), () =>
+      call("PATCH", `/v1/staff/${tenant.manager.staffId}`, asStaff(tenant), {
+        role: "FRONT_DESK",
+      }),
+    );
+
+    await expect(stream.next()).rejects.toThrow("The event stream ended");
+  });
+
+  it("events_stayOpenWhileAccessIsUnchanged", async () => {
+    const { tenant, venueA } = await tenantWithTwoVenues();
+
+    const stream = await afterAccessChange(asStaff(tenant, tenant.frontDesk), async () => {});
+    const booking = (await walkIn(asStaff(tenant), venueA.resourceId)).body.data;
+
+    expect(await stream.next()).toEqual({ type: "booking.changed", id: booking.id });
   });
 });
