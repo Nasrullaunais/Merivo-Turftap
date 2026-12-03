@@ -12,7 +12,7 @@ import { CustomerPicker } from "../../components/CustomerPicker";
 import { useCustomerPick } from "../../lib/customers/useCustomerPick";
 import { PaymentChoice } from "./PaymentChoice";
 import { SeriesClashes } from "./SeriesClashes";
-import { SlotCard } from "./SlotCard";
+import { SlotCard } from "../../components/SlotCard";
 import { useBookSeries, useBookWalkIn, useSlotsFrom } from "./useWalkIn";
 import { DEFAULT_PAYMENT } from "./walkInChoices";
 

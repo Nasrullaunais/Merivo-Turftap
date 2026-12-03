@@ -1,17 +1,6 @@
-import {
-  keepPreviousData,
-  useMutation,
-  useQueries,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
-import { MAX_PAGE_SIZE, type ResourceType } from "@turftap/contract";
-import {
-  type Booking,
-  listAvailability,
-  type Resource,
-  type Venue,
-} from "@turftap/contract/client";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { MAX_PAGE_SIZE } from "@turftap/contract";
+import type { Booking, Resource, Venue } from "@turftap/contract/client";
 import {
   createBookingMutation,
   createRepeatSeriesMutation,
@@ -20,9 +9,6 @@ import {
   listBookingsQueryKey,
   listResourcesOptions,
 } from "@turftap/contract/client/react-query";
-
-import { everyPage } from "../../lib/api/everyPage";
-import { freeTimes, slotGroups } from "./walkInChoices";
 
 const MS_PER_MINUTE = 60_000;
 
@@ -114,52 +100,4 @@ export function useFirstFree(resource: Resource | undefined, date: string) {
     enabled: resource !== undefined,
     select: (reply) => reply.data.content[0] ?? null,
   });
-}
-
-type FreeTimesQuery = {
-  type: ResourceType;
-  minutes: number;
-  date: string;
-  /** The resources of `type` on show. */
-  resources: Resource[];
-  venues: Venue[];
-};
-
-/** TOD-02: today's free start times for a type and length across the venues on show. */
-export function useFreeTimes({ type, minutes, date, resources, venues }: FreeTimesQuery) {
-  const groups = slotGroups(resources, minutes);
-  const venueId = venues.length === 1 ? venues[0]!.id : undefined;
-  return useQueries({
-    queries: groups.map(({ slots }) => {
-      const query = { date, type, venueId, free: "true" as const, slots };
-      return {
-        queryKey: listAvailabilityQueryKey({ query }),
-        queryFn: ({ signal }: { signal: AbortSignal }) =>
-          everyPage(async (page) => {
-            const { data } = await listAvailability({
-              query: { ...query, page, size: MAX_PAGE_SIZE },
-              signal,
-              throwOnError: true,
-            });
-            return data.data;
-          }),
-      };
-    }),
-    combine: (results) =>
-      results.every((result) => result.data)
-        ? freeTimes(
-            results.flatMap(({ data }, index) =>
-              data!.filter((slot) => groups[index]!.resourceIds.has(slot.resourceId)),
-            ),
-            resources,
-            venues,
-          )
-        : undefined,
-  });
-}
-
-/** A refused booking may mean the time was just taken, so every list of free times goes stale. */
-export function useForgetFreeTimes() {
-  const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: [{ _id: "listAvailability" }] });
 }

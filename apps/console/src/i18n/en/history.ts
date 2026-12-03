@@ -32,6 +32,7 @@ const ACTIONS: Record<HistoryAction, string> = {
   "booking.reopened": "Booking reopened",
   "booking.cancelled": "Booking cancelled",
   "booking.expired": "Booking expired",
+  "booking.moved": "Booking moved",
   "repeat-series.created": "Repeat Series made",
   "repeat-series.cancelled": "Repeat Series cancelled",
   "payment.receipt-sent": "Receipt sent",

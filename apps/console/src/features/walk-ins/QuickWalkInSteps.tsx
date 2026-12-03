@@ -1,30 +1,22 @@
-import { Alert, Button, Form, Skeleton } from "@heroui/react";
+import { Alert, Button, Form } from "@heroui/react";
 import type { ResourceType, WalkInPayment } from "@turftap/contract";
-import type { Booking, Resource, Venue } from "@turftap/contract/client";
-import { addDays, ApiError, LoadingButton } from "@turftap/ui";
-import { ArrowRight, CalendarCheck, CalendarDays, CalendarX2, ChevronDown } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import type { Booking } from "@turftap/contract/client";
+import { ApiError, LoadingButton } from "@turftap/ui";
+import { ArrowRight, CalendarCheck } from "lucide-react";
+import type { FormEvent } from "react";
 
-import { Collapse } from "../../components/Collapse";
-import { sweepIndex } from "../../components/look";
+import { CHOICE_PILL, CHOICE_TILE, sweepIndex } from "../../components/look";
 import { TYPE_ICONS } from "../../components/resourceLook";
 import { TopicTile } from "../../components/TopicTile";
 import resourceText from "../../i18n/en/resources";
 import m from "../../i18n/en/walkIns";
 import { CustomerPicker } from "../../components/CustomerPicker";
 import { useCustomerPick, type Who } from "../../lib/customers/useCustomerPick";
+import type { FreeTime } from "../../lib/booking-times/freeTimes";
+import { useForgetFreeTimes } from "../../lib/booking-times/useFreeTimes";
 import { PaymentChoice } from "./PaymentChoice";
-import { SlotCard } from "./SlotCard";
-import { useBookWalkIn, useForgetFreeTimes, useFreeTimes } from "./useWalkIn";
-import type { FreeTime } from "./walkInChoices";
-
-/** How many of the soonest free times show before "Later times". */
-const SOONEST_SHOWN = 9;
-
-const PRESS =
-  "cursor-pointer outline-none select-none tt-t1 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-1 active:scale-[0.98]";
-const TILE = `${PRESS} rounded-xl border border-[var(--tt-line)] bg-[var(--tt-panel)] hover:border-accent hover:bg-accent-soft aria-pressed:border-accent aria-pressed:bg-accent-soft`;
-const PILL = `${PRESS} inline-flex h-10 items-center rounded-full border border-[var(--tt-line)] bg-[var(--tt-field)] px-4 text-sm font-medium hover:bg-[var(--tt-hover)] aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent-soft-foreground`;
+import { SlotCard } from "../../components/SlotCard";
+import { useBookWalkIn } from "./useWalkIn";
 
 type Choosing<T> = { picked: T | undefined; onPick: (value: T) => void };
 
@@ -42,7 +34,7 @@ export function TypeStep({
           style={sweepIndex(index)}
           aria-pressed={type === picked}
           onClick={() => onPick(type)}
-          className={`${TILE} group flex items-center gap-3 p-3 text-start font-medium text-foreground sm:flex-col sm:items-start`}
+          className={`${CHOICE_TILE} group flex items-center gap-3 p-3 text-start font-medium text-foreground sm:flex-col sm:items-start`}
         >
           <TopicTile
             hue="place"
@@ -67,198 +59,12 @@ export function LengthStep({ lengths, picked, onPick }: Choosing<number> & { len
           style={sweepIndex(index)}
           aria-pressed={minutes === picked}
           onClick={() => onPick(minutes)}
-          className={`${PILL} text-foreground`}
+          className={`${CHOICE_PILL} text-foreground`}
         >
           {m.length(minutes)}
         </button>
       ))}
     </div>
-  );
-}
-
-type TimeProps = Choosing<FreeTime> & {
-  type: ResourceType;
-  minutes: number;
-  lengths: number[];
-  date: string;
-  today: string;
-  onOtherDay: () => void;
-  resources: Resource[];
-  venues: Venue[];
-  onLength: (minutes: number) => void;
-};
-
-export function TimeStep(props: TimeProps) {
-  const { type, minutes, lengths, date, resources, venues, picked, onPick, onLength } = props;
-  const times = useFreeTimes({ type, minutes, date, resources, venues });
-  const [isLaterOpen, setLaterOpen] = useState(false);
-
-  if (!times)
-    return (
-      <div role="status" aria-label={m.loadingTimes} className="grid grid-cols-3 gap-2">
-        {Array.from({ length: SOONEST_SHOWN }, (_, index) => (
-          <Skeleton key={index} className="h-16 rounded-xl" />
-        ))}
-      </div>
-    );
-  if (times.length === 0)
-    return (
-      <NothingFree
-        minutes={minutes}
-        when={date === props.today ? undefined : date}
-        shorter={lengths.filter((length) => length < minutes)}
-        onLength={onLength}
-        onOtherDay={props.onOtherDay}
-      />
-    );
-
-  const atManyVenues = new Set(resources.map((resource) => resource.venueId)).size > 1;
-  const grid = (shown: FreeTime[]) => (
-    <ul className="grid grid-cols-3 gap-2 tt-sweep">
-      {shown.map((time, index) => (
-        <li key={`${time.slot.startsAt}-${time.resource.id}`} style={sweepIndex(index)}>
-          <TimeChoice
-            time={time}
-            withVenue={atManyVenues}
-            isPicked={
-              picked?.slot.startsAt === time.slot.startsAt &&
-              picked.resource.id === time.resource.id
-            }
-            onPick={() => onPick(time)}
-          />
-        </li>
-      ))}
-    </ul>
-  );
-  const later = times.slice(SOONEST_SHOWN);
-  return (
-    <div className="grid">
-      {grid(times.slice(0, SOONEST_SHOWN))}
-      {later.length > 0 && (
-        <>
-          <button
-            type="button"
-            aria-expanded={isLaterOpen}
-            onClick={() => setLaterOpen(!isLaterOpen)}
-            className={`${PRESS} group mt-2 inline-flex h-10 items-center gap-1.5 justify-self-start rounded-lg px-2 text-sm font-medium text-accent hover:bg-accent-soft hover:text-accent-soft-foreground`}
-          >
-            {m.laterTimes}
-            <ChevronDown
-              aria-hidden
-              size={16}
-              className="transition-transform duration-(--tt-dur-3) group-aria-expanded:rotate-180"
-            />
-          </button>
-          <Collapse isOpen={isLaterOpen}>
-            <div className="p-1 pt-2">{grid(later)}</div>
-          </Collapse>
-        </>
-      )}
-      <button
-        type="button"
-        onClick={props.onOtherDay}
-        className={`${PRESS} mt-1 inline-flex h-10 items-center gap-1.5 justify-self-start rounded-lg px-2 text-sm font-medium text-accent hover:bg-accent-soft hover:text-accent-soft-foreground`}
-      >
-        <CalendarDays aria-hidden size={16} />
-        {m.otherDay}
-      </button>
-    </div>
-  );
-}
-
-type TimeChoiceProps = {
-  time: FreeTime;
-  withVenue: boolean;
-  isPicked: boolean;
-  onPick: () => void;
-};
-
-function TimeChoice({ time, withVenue, isPicked, onPick }: TimeChoiceProps) {
-  return (
-    <button
-      type="button"
-      aria-pressed={isPicked}
-      onClick={onPick}
-      className={`${TILE} grid h-full w-full content-start gap-0.5 px-3 py-2.5 text-start`}
-    >
-      <span className="text-lg font-semibold text-foreground tabular-nums">
-        {m.clock(time.slot.startsAt, time.venue.timeZone)}
-      </span>{" "}
-      <span className="line-clamp-2 text-xs text-muted">{time.resource.name}</span>
-      {withVenue && (
-        <>
-          {" "}
-          <span className="line-clamp-2 text-xs text-muted">{time.venue.name}</span>
-        </>
-      )}
-    </button>
-  );
-}
-
-type NothingFreeProps = {
-  minutes: number;
-  /** The day asked about, when it isn't today. */
-  when: string | undefined;
-  shorter: number[];
-  onLength: (minutes: number) => void;
-  onOtherDay: () => void;
-};
-
-/** TOD-02: nothing free that day for that length, so a shorter one or another day is offered. */
-function NothingFree({ minutes, when, shorter, onLength, onOtherDay }: NothingFreeProps) {
-  return (
-    <div className="grid animate-tt-rise justify-items-start gap-3 rounded-2xl border border-[var(--tt-line)] p-4">
-      <p className="flex items-center gap-3 font-medium">
-        <TopicTile hue="plain" icon={CalendarX2} size={32} />
-        {m.nothingFree(minutes, when)}
-      </p>
-      <div className="flex flex-wrap gap-2">
-        {shorter.length > 0 && (
-          <div role="group" aria-label={m.shorter} className="flex flex-wrap gap-2">
-            {shorter.map((length) => (
-              <button key={length} type="button" onClick={() => onLength(length)} className={PILL}>
-                {m.length(length)}
-              </button>
-            ))}
-          </div>
-        )}
-        <button type="button" onClick={onOtherDay} className={`${PILL} gap-2`}>
-          <CalendarDays aria-hidden size={16} />
-          {m.otherDay}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/** How many days ahead a booking can be picked for, today included. */
-const DAYS_OFFERED = 14;
-
-export function DayStep({ today, picked, onPick }: Choosing<string> & { today: string }) {
-  return (
-    <ul className="grid grid-cols-4 gap-2 tt-sweep sm:grid-cols-7">
-      {Array.from({ length: DAYS_OFFERED }, (_, index) => {
-        const day = addDays(today, index);
-        return (
-          <li key={day} style={sweepIndex(index)}>
-            <button
-              type="button"
-              aria-pressed={day === picked}
-              aria-label={m.dayChoice(day, today)}
-              onClick={() => onPick(day)}
-              className={`${TILE} grid w-full justify-items-center gap-0.5 px-1 py-2`}
-            >
-              <span aria-hidden className="text-xs text-muted">
-                {m.dayWord(day, today)}
-              </span>
-              <span aria-hidden className="text-lg font-semibold text-foreground tabular-nums">
-                {m.dayNumber(day)}
-              </span>
-            </button>
-          </li>
-        );
-      })}
-    </ul>
   );
 }
 

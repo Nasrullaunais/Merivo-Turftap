@@ -1,10 +1,10 @@
 import type { Money, Resource } from "@turftap/contract/client";
 import { formatMoney } from "@turftap/ui";
 
-import { TYPE_ICONS } from "../../components/resourceLook";
-import { SkeletonLine } from "../../components/SkeletonRows";
-import { TopicTile } from "../../components/TopicTile";
-import m from "../../i18n/en/walkIns";
+import { TYPE_ICONS } from "./resourceLook";
+import { SkeletonLine } from "./SkeletonRows";
+import { TopicTile } from "./TopicTile";
+import m from "../i18n/en/walkIns";
 
 type Props = {
   resource: Resource;

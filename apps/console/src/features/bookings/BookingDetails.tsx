@@ -10,10 +10,12 @@ import type { Booking, Payment, Resource } from "@turftap/contract/client";
 import { ApiError, formatMoney, LoadingButton, lkr, rupeesOf } from "@turftap/ui";
 import {
   Banknote,
+  CalendarClock,
   CalendarX,
   ChevronRight,
   CircleCheck,
   CircleX,
+  Lock,
   Phone,
   ReceiptText,
   Repeat,
@@ -26,7 +28,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { BOOKING_ICONS, BOOKING_TONES } from "../../components/bookingLook";
 import { ChannelLabel } from "../../components/ChannelLabel";
 import { Collapse } from "../../components/Collapse";
-import type { Tone } from "../../components/look";
+import { TONE_CLASS, type Tone } from "../../components/look";
 import { MoneyLine } from "../../components/MoneyLine";
 import { PriceField } from "../../components/PriceField";
 import { RecordHistory } from "../../components/RecordHistory";
@@ -39,6 +41,8 @@ import { TopicTile } from "../../components/TopicTile";
 import { usePresence } from "../../components/usePresence";
 import m from "../../i18n/en/bookings";
 import { can } from "../../lib/tenant/activeTenant";
+import { useNow } from "../../lib/time/useNow";
+import { MoveBooking } from "./MoveBooking";
 import {
   useBooking,
   useCancelBooking,
@@ -59,7 +63,9 @@ const PAYMENT_LOOK: Record<Payment["status"], { tone: Tone; icon: LucideIcon }> 
   REJECTED: { tone: "bad", icon: CircleX },
 };
 
-type Action = "cash" | "refund" | "cancel" | "series";
+type Action = "move" | "cash" | "refund" | "cancel" | "series";
+
+const MOVABLE: readonly Booking["status"][] = ["AWAITING_PAYMENT", "CONFIRMED"];
 
 type Props = {
   booking: Booking;
@@ -86,19 +92,23 @@ export function BookingDetails({
   const { data: payments } = usePayments(booking.id);
   const waitingReceipt = onOpenReceipt && payments?.find((p) => p.status === "PENDING_CHECK");
   const [action, setAction] = useState<Action | undefined>(ready);
+  const holds = (HOLDING_STATUSES as readonly string[]).includes(booking.status);
+  const now = useNow().getTime();
+  const hasEnded = Date.parse(booking.endsAt) <= now;
+  const overpaid = holds && booking.balance.amount < 0;
+  const mayRefund = tenant !== undefined && REFUND_ROLES.includes(tenant.role);
+  const mayCancel = can(tenant, "bookings:update") && holds;
   const actions: Record<Action, boolean> = {
+    move:
+      can(tenant, "bookings:update") &&
+      MOVABLE.includes(booking.status) &&
+      Date.parse(booking.startsAt) > now,
     cash:
       can(tenant, "payments:create") &&
       booking.status === "CONFIRMED" &&
       booking.balance.amount > 0,
-    refund:
-      tenant !== undefined &&
-      REFUND_ROLES.includes(tenant.role) &&
-      booking.status === "CANCELLED" &&
-      booking.paid.amount > 0,
-    cancel:
-      can(tenant, "bookings:update") &&
-      (HOLDING_STATUSES as readonly string[]).includes(booking.status),
+    refund: mayRefund && ((booking.status === "CANCELLED" && booking.paid.amount > 0) || overpaid),
+    cancel: mayCancel && (!hasEnded || tenant?.role === "OWNER"),
     series: can(tenant, "repeat-series:update") && series?.status === "ACTIVE",
   };
   const shownAction = action && actions[action] ? action : undefined;
@@ -155,6 +165,14 @@ export function BookingDetails({
         </div>
         <MoneyLine {...booking} labels={m} />
       </div>
+      {overpaid && (
+        <OverpaidOffer
+          amount={formatMoney({ ...booking.balance, amount: -booking.balance.amount })}
+          mayRefund={mayRefund}
+          isOpen={shownAction === "refund"}
+          onRefund={() => setAction("refund")}
+        />
+      )}
       {booking.cancelReason && (
         <p className="grid gap-0.5 animate-tt-rise text-sm">
           <span className="text-xs text-muted">{m.cancelReason}</span>
@@ -167,9 +185,14 @@ export function BookingDetails({
           <PaymentRows bookingId={booking.id} timeZone={timeZone} onOpenReceipt={onOpenReceipt} />
         </div>
       </section>
-      {(waitingReceipt || Object.values(actions).some(Boolean)) && (
+      {(waitingReceipt || mayCancel || Object.values(actions).some(Boolean)) && (
         <div className="grid">
           <div role="group" aria-label={m.actions} className="flex flex-wrap gap-2">
+            {actions.move && (
+              <ActionButton action="move" open={shownAction} onPress={toggle} icon={CalendarClock}>
+                {m.move}
+              </ActionButton>
+            )}
             {waitingReceipt && (
               <Button variant="primary" onPress={() => onOpenReceipt?.(waitingReceipt.id)}>
                 <ScanSearch aria-hidden size={16} />
@@ -197,12 +220,27 @@ export function BookingDetails({
               </ActionButton>
             )}
           </div>
+          {mayCancel && !actions.cancel && (
+            <p className="mt-3 flex animate-tt-rise items-center gap-2 text-sm text-muted">
+              <Lock aria-hidden size={14} />
+              {m.endedOwnerOnly}
+            </p>
+          )}
           <div>
+            <Collapse isOpen={shownAction === "move"}>
+              {shownAction === "move" && (
+                <MoveBooking booking={booking} resource={resource} onDone={done} onKeep={done} />
+              )}
+            </Collapse>
             <Collapse isOpen={shownAction === "cash"}>
               <CashForm key={booking.balance.amount} booking={booking} onDone={done} />
             </Collapse>
             <Collapse isOpen={shownAction === "refund"}>
-              <RefundForm key={booking.paid.amount} booking={booking} onDone={done} />
+              <RefundForm
+                key={`${booking.paid.amount}-${booking.balance.amount}`}
+                booking={booking}
+                onDone={done}
+              />
             </Collapse>
             <Collapse isOpen={shownAction === "cancel"}>
               <CancelForm booking={booking} onDone={done} />
@@ -286,6 +324,32 @@ function PaymentRows({ bookingId, timeZone, onOpenReceipt }: PaymentRowsProps) {
   );
 }
 
+type OverpaidProps = {
+  amount: string;
+  mayRefund: boolean;
+  isOpen: boolean;
+  onRefund: () => void;
+};
+
+/** BKG-11: after a move to a cheaper time, the money to give back is offered, not hidden. */
+function OverpaidOffer({ amount, mayRefund, isOpen, onRefund }: OverpaidProps) {
+  return (
+    <div
+      className={`flex animate-tt-rise flex-wrap items-center gap-3 rounded-xl px-3 py-2 text-sm ${TONE_CLASS.watch}`}
+    >
+      <Undo2 aria-hidden size={16} />
+      <span className="flex-1 font-medium">
+        {mayRefund ? m.refundOffer(amount) : m.refundByManager(amount)}
+      </span>
+      {mayRefund && !isOpen && (
+        <Button size="sm" variant="secondary" onPress={onRefund}>
+          {m.recordRefund}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 type ActionButtonProps = {
   action: Action;
   open: Action | undefined;
@@ -333,10 +397,14 @@ function CashForm({ booking, onDone }: FormProps) {
   );
 }
 
-/** BKG-08: up to what was paid, with a note on how it was paid back. */
+/** BKG-08: up to what was paid, or what was paid too much after a move, with a note. */
 function RefundForm({ booking, onDone }: FormProps) {
   const record = useRecordPayment(booking.id, onDone);
-  const [rupees, setRupees] = useState(String(rupeesOf(booking.paid)));
+  const refundable =
+    booking.balance.amount < 0
+      ? { ...booking.balance, amount: -booking.balance.amount }
+      : booking.paid;
+  const [rupees, setRupees] = useState(String(rupeesOf(refundable)));
   const [note, setNote] = useState("");
 
   const submit = () => {

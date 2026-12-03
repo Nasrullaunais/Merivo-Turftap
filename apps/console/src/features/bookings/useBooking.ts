@@ -1,9 +1,11 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MAX_PAGE_SIZE } from "@turftap/contract";
+import { MAX_PAGE_SIZE, type ResourceType } from "@turftap/contract";
 import type { Booking } from "@turftap/contract/client";
 import {
   createPaymentMutation,
   getBookingOptions,
+  getVenueOptions,
+  listResourcesOptions,
   getBookingQueryKey,
   getRepeatSeriesOptions,
   getRepeatSeriesQueryKey,
@@ -83,6 +85,33 @@ export function useCancelSeries(seriesId: number, bookingId: number, onDone: () 
       void queryClient.invalidateQueries({
         queryKey: getRepeatSeriesQueryKey({ path: { id: seriesId } }),
       });
+      void queryClient.invalidateQueries({ queryKey: [{ _id: "listAvailability" }] });
+    },
+  });
+}
+
+/** BKG-11: where a booking can move: its venue, and the active resources there of its kind. */
+export function useMoveChoices(venueId: number, type: ResourceType) {
+  const venue = useQuery({
+    ...getVenueOptions({ path: { id: venueId } }),
+    select: (reply) => reply.data,
+  });
+  const resources = useQuery({
+    ...listResourcesOptions({ query: { venueId, active: "true", size: MAX_PAGE_SIZE } }),
+    select: (reply) => reply.data.content.filter((resource) => resource.type === type),
+  });
+  return { venue: venue.data, resources: resources.data };
+}
+
+/** BKG-11: a refused move may mean the time was just taken, so the free times refetch too. */
+export function useMoveBooking(bookingId: number, onDone: () => void) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    ...updateBookingMutation(),
+    meta: { silent: true },
+    onSuccess: onDone,
+    onSettled: () => {
+      refetchAfterChange(queryClient, bookingId);
       void queryClient.invalidateQueries({ queryKey: [{ _id: "listAvailability" }] });
     },
   });

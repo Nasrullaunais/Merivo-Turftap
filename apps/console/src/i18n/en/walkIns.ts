@@ -75,6 +75,7 @@ export default {
   loadingResources: "Loading resources",
   loadingTimes: "Loading free times",
   laterTimes: "Later times",
+  earlierTimes: "Earlier times",
   /** `when` is the day asked about, left out for today. */
   nothingFree: (minutes: number, when?: string) =>
     `Nothing free ${when ? `on ${dayOf(when)}` : "today"} for ${length(minutes)}`,
