@@ -130,6 +130,7 @@ const FIELDS: Record<string, string> = {
   openingHours: "Opening hours",
   slotMinutes: "Slot length (minutes)",
   startIntervalMinutes: "Start every (minutes)",
+  longestOnlineMinutes: "Longest online booking (minutes)",
   paymentTimeLimitMinutes: "Time to pay (minutes)",
   cancellationCutOffHours: "Cancel up to (hours before)",
   advancePercent: "Advance (%)",

@@ -1,5 +1,9 @@
 // Demo data for local development. Safe to run again: existing rows are left as they are.
-import { membershipLastDay, type ResourceType } from "@turftap/contract";
+import {
+  DEFAULT_LONGEST_ONLINE_MINUTES,
+  membershipLastDay,
+  type ResourceType,
+} from "@turftap/contract";
 import { and, eq, isNull } from "drizzle-orm";
 
 import { closeDb, db } from "../src/lib/db";
@@ -158,6 +162,7 @@ const resource = (
   type,
   slotMinutes,
   startIntervalMinutes,
+  longestOnlineMinutes: DEFAULT_LONGEST_ONLINE_MINUTES[type],
   ...lkr(rupees),
 });
 

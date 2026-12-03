@@ -147,6 +147,8 @@ function ownCustomerIdOf(auth: AuthContext): number {
 async function quoteFor(auth: AuthContext, input: CreateBooking, now: Date) {
   const resource = await resourcesService.get(auth, input.resourceId, "update");
   const venue = await venuesService.get(auth, resource.venueId);
+  if (isCustomerSide(auth) && input.slots * resource.slotMinutes > resource.longestOnlineMinutes)
+    throw bookingErrors.longerThanOnline(resource, venue);
   const { date, minute } = wallClockAt(input.startsAt, venue.timeZone);
   const day = await availabilityService.loadDay(auth, resource.id, date);
   const end = minute + input.slots * resource.slotMinutes;

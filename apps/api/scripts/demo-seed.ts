@@ -1,7 +1,11 @@
 // The "Riders" demo tenant for showing TurfTap to venue owners (`bun run demo`).
 // Runs on an empty database; bookings are added afterwards through the API (tools/demo/populate.ts).
 import { CreateBucketCommand, S3Client } from "@aws-sdk/client-s3";
-import { membershipLastDay, type ResourceType } from "@turftap/contract";
+import {
+  DEFAULT_LONGEST_ONLINE_MINUTES,
+  membershipLastDay,
+  type ResourceType,
+} from "@turftap/contract";
 
 import { loadConfig } from "../src/lib/config";
 
@@ -113,6 +117,7 @@ const resource = (
   type,
   slotMinutes,
   startIntervalMinutes: 30,
+  longestOnlineMinutes: DEFAULT_LONGEST_ONLINE_MINUTES[type],
   ...lkr(rupees),
 });
 

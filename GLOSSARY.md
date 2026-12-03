@@ -72,6 +72,10 @@ _Avoid_: Period, session
 How often bookings for a resource may start, on the clock: every 15, 30 or 60 minutes, whatever the opening time. A 60-minute court with a 30-minute Start Interval can be booked from 17:00 or 17:30.
 _Avoid_: Grid, step, time increment
 
+**Longest online booking**:
+The longest one booking on a resource can be when a customer makes it on the Customer Portal or through the Assistant: from one slot up to 6 hours, in whole slots, set per resource. New courts start at 3 hours, new tables at 2 hours. Staff can book any length.
+_Avoid_: Max duration, booking cap, length limit
+
 **Price Rule**:
 A price per slot for one resource on chosen weekdays between a start and end time, such as evenings and weekends. Any slot no Price Rule covers costs the resource's default price. Its start and end times sit on the resource's Start Interval. A booking that runs into a Price Rule pays each part at the price in force then.
 _Avoid_: Rate, tariff, peak pricing

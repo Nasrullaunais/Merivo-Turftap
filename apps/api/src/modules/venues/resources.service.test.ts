@@ -127,6 +127,50 @@ describe("VEN-04 resources", () => {
     });
     expect((await resourcesService.get(tenant.manager.auth, resource.id)).slotMinutes).toBe(60);
   });
+
+  it("create_startsTheLongestOnlineBookingAt3HoursForCourtsAnd2ForTables", async () => {
+    const court = await resourcesService.create(tenant.manager.auth, resourceInput(venueId));
+    const table = await resourcesService.create(
+      tenant.manager.auth,
+      resourceInput(venueId, { type: "POOL_TABLE", slotMinutes: 30 }),
+    );
+    expect(court.longestOnlineMinutes).toBe(180);
+    expect(table.longestOnlineMinutes).toBe(120);
+  });
+
+  it("update_changesTheLongestOnlineBooking", async () => {
+    const resource = await resourcesService.create(tenant.manager.auth, resourceInput(venueId));
+    await resourcesService.update(tenant.manager.auth, resource.id, { longestOnlineMinutes: 360 });
+    const saved = await resourcesService.get(tenant.manager.auth, resource.id);
+    expect(saved.longestOnlineMinutes).toBe(360);
+  });
+
+  it("update_refusesALongestOnlineBookingThatIsNotWholeSlots", async () => {
+    const resource = await resourcesService.create(tenant.manager.auth, resourceInput(venueId));
+    const odd = resourcesService.update(tenant.manager.auth, resource.id, {
+      longestOnlineMinutes: 90,
+    });
+    await expect(odd).rejects.toMatchObject({
+      status: 400,
+      fieldErrors: [{ field: "longestOnlineMinutes" }],
+    });
+  });
+
+  it("update_refusesASlotLengthTheLongestOnlineBookingNoLongerFits", async () => {
+    const resource = await resourcesService.create(
+      tenant.manager.auth,
+      resourceInput(venueId, { slotMinutes: 30, longestOnlineMinutes: 90 }),
+    );
+    const longer = resourcesService.update(tenant.manager.auth, resource.id, { slotMinutes: 60 });
+    await expect(longer).rejects.toMatchObject({
+      fieldErrors: [{ field: "longestOnlineMinutes" }],
+    });
+    const both = await resourcesService.update(tenant.manager.auth, resource.id, {
+      slotMinutes: 60,
+      longestOnlineMinutes: 120,
+    });
+    expect(both).toMatchObject({ slotMinutes: 60, longestOnlineMinutes: 120 });
+  });
 });
 
 describe("VEN-05 Start Interval and Price Rules", () => {

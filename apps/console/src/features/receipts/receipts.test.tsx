@@ -47,6 +47,7 @@ const court = {
   type: "FUTSAL_COURT",
   slotMinutes: 60,
   startIntervalMinutes: 30,
+  longestOnlineMinutes: 180,
   price: lkr(4_500),
   active: true,
   ...times,

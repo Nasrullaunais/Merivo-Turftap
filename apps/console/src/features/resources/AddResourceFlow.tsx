@@ -1,5 +1,6 @@
 import { FieldError, Form, Input, Label, TextField } from "@heroui/react";
 import {
+  DEFAULT_LONGEST_ONLINE_MINUTES,
   DEFAULT_START_INTERVAL_MINUTES,
   RESOURCE_MINUTES,
   RESOURCE_TYPES,
@@ -18,6 +19,7 @@ import { TYPE_ICONS } from "../../components/resourceLook";
 import { SkeletonRows } from "../../components/SkeletonRows";
 import { type FlowStep, StepFlow } from "../../components/StepFlow";
 import m from "../../i18n/en/resources";
+import { LongestOnlineTrack } from "./LongestOnlineTrack";
 import { nextName } from "./nextName";
 import { useAddResource } from "./useChangeResources";
 import { useResources } from "./useResources";
@@ -33,8 +35,13 @@ type Details = {
   name: string;
   slotMinutes: Minutes;
   startIntervalMinutes: Minutes;
+  longestOnlineMinutes: number;
   rupees: string;
 };
+
+/** The most whole slots that fit in what was picked, and never less than one slot. */
+const fitLongest = (minutes: number, slotMinutes: number) =>
+  Math.max(slotMinutes, Math.floor(minutes / slotMinutes) * slotMinutes);
 
 /** A new resource takes its settings from the latest one of its type, so most adds are two presses. */
 function detailsFor(type: ResourceType, resources: Resource[], like?: Resource): Details {
@@ -48,6 +55,7 @@ function detailsFor(type: ResourceType, resources: Resource[], like?: Resource):
     slotMinutes: (model?.slotMinutes as Minutes | undefined) ?? DEFAULT_SLOT_MINUTES,
     startIntervalMinutes:
       (model?.startIntervalMinutes as Minutes | undefined) ?? DEFAULT_START_INTERVAL_MINUTES,
+    longestOnlineMinutes: model?.longestOnlineMinutes ?? DEFAULT_LONGEST_ONLINE_MINUTES[type],
     rupees: model ? String(model.price.amount / CENTS_PER_RUPEE) : "",
   };
 }
@@ -67,7 +75,7 @@ function setUpsOf(resources: Resource[]) {
   return [...resources]
     .reverse()
     .filter((resource) => {
-      const setUp = `${resource.slotMinutes}/${resource.startIntervalMinutes}/${resource.price.amount}`;
+      const setUp = `${resource.slotMinutes}/${resource.startIntervalMinutes}/${resource.longestOnlineMinutes}/${resource.price.amount}`;
       if (seen.has(setUp)) return false;
       seen.add(setUp);
       return true;
@@ -114,6 +122,7 @@ function Flow({ venueId, resources, onAdded }: Props & { resources: Resource[] }
           type,
           slotMinutes: details.slotMinutes,
           startIntervalMinutes: details.startIntervalMinutes,
+          longestOnlineMinutes: details.longestOnlineMinutes,
           price: lkr(Number(details.rupees)),
         },
       },
@@ -182,6 +191,7 @@ function Flow({ venueId, resources, onAdded }: Props & { resources: Resource[] }
                       details.startIntervalMinutes,
                       slotMinutes,
                     ) as Minutes,
+                    longestOnlineMinutes: fitLongest(details.longestOnlineMinutes, slotMinutes),
                   })
                 }
               />
@@ -192,6 +202,11 @@ function Flow({ venueId, resources, onAdded }: Props & { resources: Resource[] }
                 value={details.startIntervalMinutes}
                 onChange={(startIntervalMinutes) => change({ startIntervalMinutes })}
                 longest={details.slotMinutes}
+              />
+              <LongestOnlineTrack
+                slotMinutes={details.slotMinutes}
+                value={details.longestOnlineMinutes}
+                onChange={(longestOnlineMinutes) => change({ longestOnlineMinutes })}
               />
               <div className="sm:w-64">
                 <PriceField
