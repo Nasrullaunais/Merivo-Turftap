@@ -1,4 +1,3 @@
-import { BrandMark } from "@turftap/ui";
 import { Globe, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -75,10 +74,9 @@ export function StatusPage(props: Props) {
         )}
       </div>
       <footer
-        className="tt-arrive absolute inset-x-0 bottom-8 z-10 flex items-center justify-center gap-2 text-sm text-white/60"
+        className="tt-arrive absolute inset-x-0 bottom-8 z-10 text-center text-sm text-white/60"
         style={delay(800)}
       >
-        <BrandMark size={20} look="dark" />
         {footer}
       </footer>
     </main>

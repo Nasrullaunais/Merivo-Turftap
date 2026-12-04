@@ -1,5 +1,5 @@
 // Rebuilds the logo files in docs/brand/ and the console's tab icon from the logo's shapes.
-import { brandSplashPlugin } from "../../packages/ui/src/brand/splash";
+import { brandSplashPlugin, LOOP_MS } from "../../packages/ui/src/brand/splash";
 import {
   BALL,
   BOUNCE_LINE,
@@ -29,7 +29,7 @@ const loopKeyframes = brandSplashPlugin({ label: "" })
   .match(/@keyframes tt-splash-(ball|reveal)\{(?:[^{}]*\{[^}]*\})*\}/g)!
   .join("\n");
 
-const loopStyle = `<style>.ball{transform-box:fill-box;transform-origin:center;animation:tt-splash-ball 1500ms linear infinite}.reveal{stroke-dasharray:1 1;animation:tt-splash-reveal 1500ms linear infinite}
+const loopStyle = `<style>.ball{transform-box:fill-box;transform-origin:center;animation:tt-splash-ball ${LOOP_MS}ms linear infinite}.reveal{stroke-dasharray:1 1;animation:tt-splash-reveal ${LOOP_MS}ms linear infinite}
 ${loopKeyframes}
 @media (prefers-reduced-motion: reduce){.ball,.reveal{animation:none}}</style>`;
 

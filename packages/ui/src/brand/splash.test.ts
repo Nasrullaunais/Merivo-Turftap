@@ -33,4 +33,17 @@ describe("The start-up splash", () => {
     expect(Math.min(...offsets)).toBe(-2);
     expect(offsets.some((o) => o === -1)).toBe(true);
   });
+
+  it("loop_keepsTheBallMovingAllTheWay", () => {
+    const steps = [...frames("tt-splash-ball").values()];
+    const stalls = steps.filter((step, i) => i > 0 && step === steps[i - 1]);
+    expect(stalls).toEqual([]);
+  });
+
+  it("loop_neverShrinksTheBallOutOfSight", () => {
+    const sizes = [...frames("tt-splash-ball").values()].flatMap((step) =>
+      /scale\(([\d.]+),([\d.]+)\)/.exec(step)!.slice(1).map(Number),
+    );
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(0.5);
+  });
 });
