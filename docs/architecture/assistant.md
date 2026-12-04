@@ -55,7 +55,7 @@ flowchart TD
 
 | Tool | API call |
 |---|---|
-| `find_free_times` | `GET /v1/availability?date=&free=true`, with `venueId`, `type`, `from`, `to` when the AI gives them |
+| `find_free_times` | `GET /v1/availability?date=&free=true` for each date the AI gives, up to 7 in one call, with `venueId`, `type`, `from`, `to` when the AI gives them. A question about several days takes one tool call, not one per day |
 | `my_bookings` | `GET /v1/bookings?from=<now>`: the customer's upcoming bookings, each with its `bookingId` |
 | `my_memberships` | `GET /v1/memberships`: the customer's memberships, newest first |
 | `offer_booking` | `GET /v1/availability` for that one start time (free? exact price?) and `GET /v1/bookings?status=AWAITING_PAYMENT` (D-07), then saves a `book` Chat Offer. A new customer's name is required |

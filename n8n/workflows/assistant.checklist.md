@@ -139,6 +139,8 @@ For the photo: any screenshot as `receipt.png` works, and any PDF as `receipt.pd
 | 54 | Get a booking Chat Offer, then `photo <it> receipt.png` before saying yes | Nothing sent; asked to say yes to the booking first, with its Yes and No buttons and footer again |
 | 55 | In the chat emulator, send `hi` | Your message gets grey ticks, then blue ticks and "typing…" about 2 seconds later, then the reply, which ends "typing…". A tapped button turns blue at once |
 | 56 | As in row 18, write to a turned-off tenant's number, then look in `fake_meta_reads` | No row for that message: no blue ticks and no "typing…" when no answer follows |
+| 57 | New number: `say 94779990006 "which days next week is futsal free at 8pm?"`, then look at the **TurfTap Assistant Tools** runs in n8n | One run of `find_free_times` for all 7 dates, and an answer naming the days, as the portal shows them |
+| 58 | New number: `say 94779990007 "is a futsal court free at 8pm on any day in the next 10 days?"` | At most 7 dates per `find_free_times` run, and an answer covering all 10 days |
 
 ## Afterwards
 
