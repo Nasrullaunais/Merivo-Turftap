@@ -52,6 +52,14 @@ services:
     profiles: [tools]
     command: ["bun", "scripts/migrate.ts"]
 
+  # Asks Gemini to think less, for quicker Assistant replies (docs/adr/0014-gemini-relay.md).
+  gemini-relay:
+    <<: *service
+    image: oven/bun:1.4.5-alpine
+    command: ["bun", "/turftap/gemini-relay.ts"]
+    volumes:
+      - ./n8n:/turftap:ro
+
   # The Assistant with pretend Meta, for the demo (docs/architecture/assistant.md#on-the-demo-server).
   # Its editor is reached by SSH tunnel only: ssh -L 5678:localhost:5678 <server>.
   n8n:
@@ -60,6 +68,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      gemini-relay:
+        condition: service_started
     environment:
       DB_TYPE: postgresdb
       DB_POSTGRESDB_HOST: postgres
