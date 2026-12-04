@@ -1,4 +1,4 @@
-import { minuteOfDay, type OpeningHours } from "@turftap/contract";
+import { dayMinuteOf, type OpenStretch, stretchesOf } from "@turftap/contract";
 import type { Money, PriceRule } from "@turftap/contract/client";
 import type { CSSProperties } from "react";
 
@@ -12,7 +12,7 @@ const MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR;
 const NOON = 12 * MINUTES_PER_HOUR;
 const EVENING = 18 * MINUTES_PER_HOUR;
 
-/** The hours a day runs from and to, in minutes after midnight. */
+/** The hours a day runs from and to, in minutes from its midnight; past 1440 is after midnight. */
 export type Span = { from: number; to: number };
 
 /** A rule as it is being made: its days and hours, before it has a price or an id. */
@@ -22,12 +22,18 @@ export type RuleShape = { weekdays: number[]; startTime: string; endTime: string
 export type Run = { from: number; to: number; closed: boolean; ruleId?: number; price?: Money };
 
 /** The hours worth showing: earliest opening to latest closing in whole hours, widened to fit every rule. */
-export function mapSpan(openingHours: OpeningHours[], rules: RuleShape[]): Span {
-  const starts = [...openingHours.map((day) => day.opens), ...rules.map((rule) => rule.startTime)];
-  const ends = [...openingHours.map((day) => day.closes), ...rules.map((rule) => rule.endTime)];
+export function mapSpan(openingHours: OpenStretch[], rules: RuleShape[]): Span {
+  const starts = [
+    ...openingHours.map((day) => dayMinuteOf(day.opens)),
+    ...rules.map((rule) => dayMinuteOf(rule.startTime)),
+  ];
+  const ends = [
+    ...openingHours.map((day) => dayMinuteOf(day.closes, "end")),
+    ...rules.map((rule) => dayMinuteOf(rule.endTime, "end")),
+  ];
   if (starts.length === 0) return { from: 0, to: MINUTES_PER_DAY };
-  const from = Math.min(...starts.map(minuteOfDay));
-  const to = Math.max(...ends.map(minuteOfDay));
+  const from = Math.min(...starts);
+  const to = Math.max(...ends);
   return {
     from: Math.floor(from / MINUTES_PER_HOUR) * MINUTES_PER_HOUR,
     to: Math.ceil(to / MINUTES_PER_HOUR) * MINUTES_PER_HOUR,
@@ -41,23 +47,22 @@ type DayInput = {
   span: Span;
   /** The Start Interval: each part of a slot is priced on its own (glossary "Price Rule"). */
   step: number;
-  openingHours: OpeningHours[];
+  openingHours: OpenStretch[];
   rules: PricedShape[];
   defaultPrice: Money;
 };
 
 const covers = (rule: RuleShape, weekday: number, minute: number) =>
   rule.weekdays.includes(weekday) &&
-  minuteOfDay(rule.startTime) <= minute &&
-  minute < minuteOfDay(rule.endTime);
+  dayMinuteOf(rule.startTime) <= minute &&
+  minute < dayMinuteOf(rule.endTime, "end");
 
 /** One weekday across the span as runs of the same price, the way a booking would be charged. */
 export function dayRuns(weekday: number, input: DayInput): Run[] {
-  const hours = input.openingHours.find((day) => day.weekday === weekday);
-  const [opens, closes] = hours ? [minuteOfDay(hours.opens), minuteOfDay(hours.closes)] : [0, 0];
+  const open = stretchesOf(input.openingHours, weekday);
   const runs: Run[] = [];
   for (let part = input.span.from; part < input.span.to; part += input.step) {
-    const closed = part < opens || part >= closes;
+    const closed = !open.some((span) => span.start <= part && part < span.end);
     const rule = closed ? undefined : input.rules.find((one) => covers(one, weekday, part));
     const last = runs.at(-1);
     if (last && last.closed === closed && last.ruleId === rule?.id) {
@@ -107,17 +112,17 @@ export const inWeekOrder = <T extends RuleShape>(rules: T[]) =>
   rules.toSorted(
     (a, b) =>
       Math.min(...a.weekdays) - Math.min(...b.weekdays) ||
-      minuteOfDay(a.startTime) - minuteOfDay(b.startTime),
+      dayMinuteOf(a.startTime) - dayMinuteOf(b.startTime),
   );
 
 /** Existing rules that share a day and an hour with this one; the API refuses those. */
 export function clashingRules(shape: RuleShape, rules: PriceRule[]) {
-  const [start, end] = [minuteOfDay(shape.startTime), minuteOfDay(shape.endTime)];
+  const [start, end] = [dayMinuteOf(shape.startTime), dayMinuteOf(shape.endTime, "end")];
   return rules.filter(
     (rule) =>
       rule.weekdays.some((day) => shape.weekdays.includes(day)) &&
-      minuteOfDay(rule.startTime) < end &&
-      start < minuteOfDay(rule.endTime),
+      dayMinuteOf(rule.startTime) < end &&
+      start < dayMinuteOf(rule.endTime, "end"),
   );
 }
 

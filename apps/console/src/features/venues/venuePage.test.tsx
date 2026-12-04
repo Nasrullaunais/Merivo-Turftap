@@ -3,6 +3,7 @@ import type { StaffRole } from "@turftap/contract";
 import { describe, expect, it } from "vitest";
 
 import { signInForTesting } from "../../lib/auth/session";
+import { paintHours } from "../../test/hoursGrid";
 import { mockApi } from "../../test/mockApi";
 import { renderApp } from "../../test/renderApp";
 import { myTenant } from "../../test/tenants";
@@ -193,7 +194,7 @@ describe("VEN-01 to VEN-04 a venue's page leads to what it still needs", () => {
     const hero = await screen.findByRole("region", { name: "City Arena" });
     fireEvent.click(await within(hero).findByRole("button", { name: "Set opening hours" }));
     expect(await screen.findByText("Not saved yet")).toBeInTheDocument();
-    expect(screen.getByText("06:00–22:00")).toBeInTheDocument();
+    expect(screen.getByText("Monday: 06:00–22:00")).toBeInTheDocument();
   });
 
   it("frontDesk_seesNoNextStepButton", async () => {
@@ -252,7 +253,7 @@ describe("VEN-01 to VEN-04 a venue's page leads to what it still needs", () => {
     const fetch = venueAs("OWNER");
     renderApp("/venues/3");
     fireEvent.click(await screen.findByRole("button", { name: "Change the opening hours" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Open on Sunday" }));
+    paintHours(7, 7, "06:00", "22:00");
     expect(screen.getByText("Not saved yet")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(async () =>

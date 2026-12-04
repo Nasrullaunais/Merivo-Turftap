@@ -1,6 +1,6 @@
 # T70 Opening hours as open stretches, late into the night
 
-Status: todo · Stories: `VEN-01`, `VEN-05`, `BKG-01`, `BKG-05` · Depends on: T68 · Decisions: **D-111**, **D-112**
+Status: done · Stories: `VEN-01`, `VEN-05`, `BKG-01`, `BKG-05` · Depends on: T68 · Decisions: **D-111**, **D-112**
 
 ## Goal
 A venue can open late (18:00 to 02:00) and take a break (08:00 to 12:00, 15:00 to 23:00). Today it has one opening and one closing time per weekday, and every booking ends by midnight.
@@ -22,3 +22,8 @@ A venue can open late (18:00 to 02:00) and take a break (08:00 to 12:00, 15:00 t
 - Service tests: late stretch, break, booking across midnight, Closed Date on either side, price across midnight.
 - `bun run gen` output and the migration (read first) are committed.
 - `bun run check` and `bun run e2e` pass, and the user approved the look running locally.
+
+## Left for the Assistant
+The Assistant was not changed here, because the `assistant-hardening` branch rewrites the same part of `assistant.json`. Fix these there:
+- A stretch that opens only after midnight reads as "12:30 am" on the evening's weekday.
+- "Friday 1 am" must look up Saturday's free slots.

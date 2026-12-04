@@ -84,6 +84,9 @@ export default {
   closed: "Closed",
   /** A booking on the next open day: "Tue 07:00". */
   onDay: (date: string, time: string) => `${weekday(date)} ${time}`,
+  /** D-112: a booking across midnight says where its other part is. */
+  continuesTo: (time: string) => `Continues to ${time}`,
+  fromBefore: (date: string, time: string) => `From ${weekday(date)} ${time}`,
   nothingNext: "Nothing else today",
   dayBooked: (count: number) =>
     count === 0

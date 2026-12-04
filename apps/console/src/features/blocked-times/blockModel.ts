@@ -1,4 +1,4 @@
-import { localTimeAt, minuteOfDay, type OpeningHours } from "@turftap/contract";
+import { localTimeAt, openOn, type OpenStretch } from "@turftap/contract";
 import { addDays, instantInZone, weekdayOf } from "@turftap/ui";
 
 export const MINUTES_PER_DAY = 1440;
@@ -7,26 +7,36 @@ const MS_PER_MINUTE = 60_000;
 /** Minutes after midnight on the venue's clock. */
 export type Span = { from: number; to: number };
 
-/** When the venue is open on a date, or nothing when it doesn't open that weekday. */
-export function openSpan(openingHours: OpeningHours[], date: string): Span | undefined {
-  const hours = openingHours.find((day) => day.weekday === weekdayOf(date));
-  return hours ? { from: minuteOfDay(hours.opens), to: minuteOfDay(hours.closes) } : undefined;
+/**
+ * From a date's first opening to its last closing on its own clock (D-112), or nothing when it
+ * doesn't open. A late close runs past 1440, into the next morning.
+ */
+export function openSpan(openingHours: OpenStretch[], date: string): Span | undefined {
+  const spans = openOn(openingHours, weekdayOf(date));
+  return spans.length > 0 ? { from: spans[0]!.start, to: spans.at(-1)!.end } : undefined;
 }
 
-/** The earliest opening and latest closing of the week, so every day's bar shares one scale. */
-export function weekSpan(openingHours: OpeningHours[]): Span {
-  if (openingHours.length === 0) return { from: 0, to: MINUTES_PER_DAY };
+/** Each Open Stretch on a date's own clock, so a break shows as closed. */
+export const openParts = (openingHours: OpenStretch[], date: string): Span[] =>
+  openOn(openingHours, weekdayOf(date)).map((span) => ({ from: span.start, to: span.end }));
+
+/** The earliest opening and latest closing of the week, up to midnight, so every day shares one scale. */
+export function weekSpan(openingHours: OpenStretch[]): Span {
+  const spans = [1, 2, 3, 4, 5, 6, 7].flatMap((weekday) => openOn(openingHours, weekday));
+  if (spans.length === 0) return { from: 0, to: MINUTES_PER_DAY };
   return {
-    from: Math.min(...openingHours.map((day) => minuteOfDay(day.opens))),
-    to: Math.max(...openingHours.map((day) => minuteOfDay(day.closes))),
+    from: Math.min(...spans.map((span) => span.start)),
+    to: Math.min(Math.max(...spans.map((span) => span.end)), MINUTES_PER_DAY),
   };
 }
 
-/** The instant a minute of a date shows on the venue's clock; minute 1440 is the next midnight. */
+/** The instant a minute of a date shows on the venue's clock; 1500 is 01:00 the next morning. */
 export const instantAt = (date: string, minute: number, timeZone: string) =>
-  minute >= MINUTES_PER_DAY
-    ? instantInZone(addDays(date, 1), "00:00", timeZone)
-    : instantInZone(date, localTimeAt(minute), timeZone);
+  instantInZone(
+    addDays(date, Math.floor(minute / MINUTES_PER_DAY)),
+    localTimeAt(minute % MINUTES_PER_DAY),
+    timeZone,
+  );
 
 type Timed = { startsAt: string; endsAt: string };
 

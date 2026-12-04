@@ -144,7 +144,7 @@ describe("BKG-10 booking reminders", () => {
   });
 
   it("walkInLessThanThreeHoursAway_queuesNoReminder", async () => {
-    const allDay = { opens: "00:00", closes: "23:59", slotMinutes: 15 } as const;
+    const allDay = { opens: "04:00", closes: "04:00", slotMinutes: 15 } as const;
     const { resourceId } = await newCourt({}, allDay);
     const startsAt = await firstFreeStartAnHourFromNow(resourceId);
     expect(startsAt.getTime() - Date.now()).toBeLessThan(REMINDER_MS);

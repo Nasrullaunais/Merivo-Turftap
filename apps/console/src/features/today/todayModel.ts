@@ -1,9 +1,10 @@
 import {
   type Channel,
   CHANNELS,
+  dayTimeAt,
   HOLDING_STATUSES,
-  minuteOfDay,
-  type OpeningHours,
+  localTimeAt,
+  openOn,
 } from "@turftap/contract";
 import type {
   BlockedTime,
@@ -21,6 +22,7 @@ import { addDays, instantInZone, onVenueClock, weekdayOf } from "@turftap/ui";
 export const OPEN_DAY_LOOKAHEAD = 14;
 const DAYS_PER_WEEK = 7;
 const MINUTE_MS = 60_000;
+const MINUTES_PER_DAY = 24 * 60;
 const PERCENT = 100;
 
 type HoldingStatus = (typeof HOLDING_STATUSES)[number];
@@ -31,50 +33,69 @@ export const holds = (booking: Booking): booking is Booking & { status: HoldingS
 
 const at = (instant: string) => Date.parse(instant);
 
-/** The instant a time on a venue's date falls, where "24:00" is the next midnight. */
-function instantOf(date: string, time: string, timeZone: string) {
-  return time === "24:00"
-    ? instantInZone(addDays(date, 1), "00:00", timeZone)
-    : instantInZone(date, time, timeZone);
+/** The instant `minute` minutes into a venue's date; 1500 is 01:00 the next morning. */
+function instantOf(date: string, minute: number, timeZone: string) {
+  const days = Math.floor(minute / MINUTES_PER_DAY);
+  return instantInZone(addDays(date, days), localTimeAt(minute % MINUTES_PER_DAY), timeZone);
 }
+
+type Window = { startsAt: Date; endsAt: Date };
 
 /** The day a venue's cards are about: today while it is open or opens later, else its next open day. */
 export type VenueDay = {
   venue: Venue;
   today: string;
   isOpen: boolean;
-  /** The day shown and its hours; missing when it doesn't open within the lookahead. */
-  shown?: { date: string; hours: OpeningHours; opensAt: Date; closesAt: Date };
+  /** When a venue shown today opens again: later today, after a break. */
+  reopensAt?: Date;
+  /**
+   * The day shown: its Open Stretches on its own clock (D-112), the first opening, the last
+   * closing (perhaps after midnight) and those two as times. Missing when nothing opens soon.
+   */
+  shown?: {
+    date: string;
+    open: Window[];
+    opensAt: Date;
+    closesAt: Date;
+    hours: { opens: string; closes: string };
+  };
 };
 
 export function venueDay(venue: Venue, closedDates: ClosedDate[], now: Date): VenueDay {
-  const { date: today, minute } = onVenueClock(now, venue.timeZone);
+  const today = onVenueClock(now, venue.timeZone).date;
   const closed = new Set(
     closedDates.filter((each) => each.venueId === venue.id).map((each) => each.date),
   );
-  const hoursOn = (date: string) =>
-    closed.has(date)
-      ? undefined
-      : venue.openingHours.find((day) => day.weekday === weekdayOf(date));
-  const day = (date: string, hours: OpeningHours) => ({
-    date,
-    hours,
-    opensAt: instantOf(date, hours.opens, venue.timeZone),
-    closesAt: instantOf(date, hours.closes, venue.timeZone),
-  });
-
-  const todayHours = hoursOn(today);
-  if (todayHours && minute < minuteOfDay(todayHours.closes))
+  const dayOf = (date: string): VenueDay["shown"] => {
+    if (closed.has(date)) return undefined;
+    const lastMinute = closed.has(addDays(date, 1)) ? MINUTES_PER_DAY : Infinity;
+    const spans = openOn(venue.openingHours, weekdayOf(date))
+      .map((span) => ({ ...span, end: Math.min(span.end, lastMinute) }))
+      .filter((span) => span.end > span.start);
+    if (spans.length === 0) return undefined;
     return {
-      venue,
-      today,
-      isOpen: minute >= minuteOfDay(todayHours.opens),
-      shown: day(today, todayHours),
+      date,
+      open: spans.map((span) => ({
+        startsAt: instantOf(date, span.start, venue.timeZone),
+        endsAt: instantOf(date, span.end, venue.timeZone),
+      })),
+      opensAt: instantOf(date, spans[0]!.start, venue.timeZone),
+      closesAt: instantOf(date, spans.at(-1)!.end, venue.timeZone),
+      hours: { opens: dayTimeAt(spans[0]!.start), closes: dayTimeAt(spans.at(-1)!.end) },
     };
+  };
+
+  const shownToday = dayOf(today);
+  if (shownToday && now < shownToday.closesAt) {
+    const isOpen = shownToday.open.some((span) => span.startsAt <= now && now < span.endsAt);
+    const reopensAt = isOpen
+      ? undefined
+      : shownToday.open.find((span) => span.startsAt > now)?.startsAt;
+    return { venue, today, isOpen, reopensAt, shown: shownToday };
+  }
   for (let ahead = 1; ahead <= OPEN_DAY_LOOKAHEAD; ahead++) {
-    const date = addDays(today, ahead);
-    const hours = hoursOn(date);
-    if (hours) return { venue, today, isOpen: false, shown: day(date, hours) };
+    const shown = dayOf(addDays(today, ahead));
+    if (shown) return { venue, today, isOpen: false, shown };
   }
   return { venue, today, isOpen: false };
 }
@@ -82,9 +103,11 @@ export function venueDay(venue: Venue, closedDates: ClosedDate[], now: Date): Ve
 /** The instants from the start of today to the end of the shown day, for loading bookings. */
 export function bookingRange({ venue, today, shown }: VenueDay) {
   const last = shown && shown.date > today ? shown.date : today;
+  const dayEnd = instantInZone(addDays(last, 1), "00:00", venue.timeZone);
+  const to = shown && shown.closesAt > dayEnd ? shown.closesAt : dayEnd;
   return {
     from: instantInZone(today, "00:00", venue.timeZone).toISOString(),
-    to: instantInZone(addDays(last, 1), "00:00", venue.timeZone).toISOString(),
+    to: to.toISOString(),
   };
 }
 
@@ -125,7 +148,7 @@ export function resourceNow(
     const later = shown.date > day.today ? shown.date : undefined;
     return {
       resource,
-      now: { kind: "closed", opensAt: shown.opensAt, opensOn: later },
+      now: { kind: "closed", opensAt: day.reopensAt ?? shown.opensAt, opensOn: later },
       next: onShownDay.find((booking) => at(booking.startsAt) >= time),
       nextDay: later,
     };
@@ -140,18 +163,23 @@ export function resourceNow(
   const blocked = ownBlocks.find((block) => at(block.startsAt) <= time && time < at(block.endsAt));
   if (blocked) return { resource, now: { kind: "blocked", until: blocked.endsAt }, next };
 
-  const closes = shown.closesAt.getTime();
+  const stretch = shown.open.find((span) => span.startsAt <= now && now < span.endsAt);
+  const closes = (stretch?.endsAt ?? shown.closesAt).getTime();
   const nextBlock = ownBlocks.find((block) => at(block.startsAt) > time);
   const ends = [next?.startsAt, nextBlock?.startsAt]
     .filter((instant): instant is string => instant !== undefined && at(instant) < closes)
     .sort((a, b) => at(a) - at(b));
-  return { resource, now: { kind: "free", until: ends[0] }, next };
+  // Free to the end of this stretch: a break or a later close comes after it.
+  const stretchEnd =
+    stretch && stretch !== shown.open.at(-1) ? stretch.endsAt.toISOString() : undefined;
+  return { resource, now: { kind: "free", until: ends[0] ?? stretchEnd }, next };
 }
 
 /** A stretch of the shown day on a resource's timeline, as shares of its opening hours (0 to 1). */
 export type DayPart =
   | { kind: "booking"; booking: Booking; from: number; to: number }
-  | { kind: "blocked"; key: number; from: number; to: number };
+  | { kind: "blocked"; key: number; from: number; to: number }
+  | { kind: "break"; key: number; from: number; to: number };
 
 /** TOD-03: where the shown day's bookings and Blocked Times fall between opening and closing. */
 export function dayParts(
@@ -167,7 +195,14 @@ export function dayParts(
   const share = (instant: string) => Math.min(1, Math.max(0, (at(instant) - opens) / length));
   const within = (item: { startsAt: string; endsAt: string }) =>
     share(item.endsAt) > 0 && share(item.startsAt) < 1;
+  const breaks = shown.open.slice(1).map((span, index) => ({
+    kind: "break" as const,
+    key: index,
+    from: share(shown.open[index]!.endsAt.toISOString()),
+    to: share(span.startsAt.toISOString()),
+  }));
   return [
+    ...breaks,
     ...bookings
       .filter((booking) => booking.resourceId === resource.id && holds(booking) && within(booking))
       .map((booking) => ({

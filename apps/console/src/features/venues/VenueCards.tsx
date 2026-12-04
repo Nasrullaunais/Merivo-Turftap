@@ -1,7 +1,6 @@
 import { Tooltip } from "@heroui/react";
 import { Link } from "@tanstack/react-router";
 import type { Venue } from "@turftap/contract/client";
-import { weekdayOf } from "@turftap/ui";
 import { ArrowRight, CalendarDays, Dumbbell, MapPin, PowerOff } from "lucide-react";
 import { Focusable } from "react-aria-components";
 
@@ -15,7 +14,6 @@ import { TypeCounts } from "../../components/TypeCounts";
 import { VenueScene } from "../../components/VenueScene";
 import { usePresence } from "../../components/usePresence";
 import m from "../../i18n/en/venues";
-import { useVenueToday } from "../../lib/time/useVenueToday";
 import { FirstVenue } from "./FirstVenue";
 import { MiniWeek } from "./MiniWeek";
 import { OpenPill } from "./OpenPill";
@@ -23,6 +21,7 @@ import { ReadyRing } from "./ReadyRing";
 import { useVenueFacts } from "./useVenueFacts";
 import { useVenues } from "./useVenues";
 import type { StepKey } from "./venueModel";
+import { useHoursToday } from "./useHoursToday";
 
 const CARD_MIN = "20rem";
 const CARD_STAGGER_MS = 90;
@@ -78,8 +77,7 @@ type CardProps = { venue: Venue; delay: number; canFinish: CanFinish };
 
 function VenueCard({ venue, delay, canFinish }: CardProps) {
   const facts = useVenueFacts(venue);
-  const todayDate = useVenueToday(venue.timeZone);
-  const today = todayDate ? weekdayOf(todayDate) : undefined;
+  const today = useHoursToday(venue.timeZone);
   return (
     <article
       className={`group relative flex w-full flex-col overflow-hidden rounded-[20px] tt-card ${venue.active ? "" : "opacity-70"}`}

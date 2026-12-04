@@ -1,9 +1,17 @@
-import { minuteOfDay, type OpeningHours } from "@turftap/contract";
+import {
+  DAY_STARTS_AT_MINUTE,
+  dayTimeAt,
+  type MinuteSpan,
+  openOn,
+  type OpenStretch,
+  stretchesOf,
+} from "@turftap/contract";
 import type { Venue } from "@turftap/contract/client";
 import { addDays, onVenueClock, weekdayOf } from "@turftap/ui";
 
 const CLOSING_SOON_MINUTES = 60;
 const LOOK_AHEAD_DAYS = 14;
+const MINUTES_PER_DAY = 24 * 60;
 
 type ClosedDay = { date: string; reason: string | null };
 
@@ -15,10 +23,15 @@ export type OpenState =
   | { kind: "closedDate"; reason: string | null; next?: NextOpening }
   | { kind: "closed"; next?: NextOpening };
 
-const hoursOn = (venue: Pick<Venue, "openingHours">, date: string, closed: ClosedDay[]) =>
-  closed.some((day) => day.date === date)
-    ? undefined
-    : venue.openingHours.find((day) => day.weekday === weekdayOf(date));
+/** D-112: open on the date's own clock, cut at midnight when the next date is closed. */
+function openOnDate(venue: Pick<Venue, "openingHours">, date: string, closed: ClosedDay[]) {
+  const isClosed = (day: string) => closed.some((each) => each.date === day);
+  if (isClosed(date)) return [];
+  const nextClosed = isClosed(addDays(date, 1));
+  return openOn(venue.openingHours, weekdayOf(date))
+    .map((span) => (nextClosed ? { ...span, end: Math.min(span.end, MINUTES_PER_DAY) } : span))
+    .filter((span) => span.end > span.start);
+}
 
 /** Whether the venue is open right now on its own clock, and if not, when it opens next. */
 export function openStateAt(
@@ -27,21 +40,25 @@ export function openStateAt(
   closed: ClosedDay[] = [],
 ): OpenState {
   const clock = onVenueClock(now, venue.timeZone);
-  const today = hoursOn(venue, clock.date, closed);
-  if (today && clock.minute >= minuteOfDay(today.opens) && clock.minute < minuteOfDay(today.closes))
+  const today = openOnDate(venue, clock.date, closed);
+  const current = today.find((span) => span.start <= clock.minute && clock.minute < span.end);
+  if (current)
     return {
       kind: "open",
-      closes: today.closes,
-      closingSoon: minuteOfDay(today.closes) - clock.minute <= CLOSING_SOON_MINUTES,
+      closes: dayTimeAt(current.end),
+      closingSoon: current.end - clock.minute <= CLOSING_SOON_MINUTES,
     };
 
-  let next: NextOpening | undefined;
-  if (today && clock.minute < minuteOfDay(today.opens))
-    next = { inDays: 0, date: clock.date, opens: today.opens };
+  const later = today.find((span) => span.start > clock.minute);
+  let next: NextOpening | undefined = later && {
+    inDays: 0,
+    date: clock.date,
+    opens: dayTimeAt(later.start),
+  };
   for (let inDays = 1; !next && inDays <= LOOK_AHEAD_DAYS; inDays++) {
     const date = addDays(clock.date, inDays);
-    const hours = hoursOn(venue, date, closed);
-    if (hours) next = { inDays, date, opens: hours.opens };
+    const first = openOnDate(venue, date, closed)[0];
+    if (first) next = { inDays, date, opens: dayTimeAt(first.start) };
   }
   const closedToday = closed.find((day) => day.date === clock.date);
   return closedToday
@@ -49,21 +66,28 @@ export function openStateAt(
     : { kind: "closed", next };
 }
 
-/** Weekdays in a row with the same hours, so a week reads "Mon–Fri 06:00–22:00, Sat–Sun …". */
-export type HoursGroup = { from: number; to: number; opens: string; closes: string };
+/** A weekday's Open Stretches as times: [["08:00", "12:00"], ["15:00", "23:00"]]. */
+export const stretchTimes = (openingHours: OpenStretch[], weekday: number) =>
+  stretchesOf(openingHours, weekday).map((span) => [dayTimeAt(span.start), dayTimeAt(span.end)]);
 
-export function hoursGroups(openingHours: OpeningHours[]): HoursGroup[] {
+/** Where a stretch sits on a bar running from 04:00 to 04:00, as fractions of it. */
+export const onDayBar = (span: MinuteSpan) => ({
+  from: (span.start - DAY_STARTS_AT_MINUTE) / MINUTES_PER_DAY,
+  to: (span.end - DAY_STARTS_AT_MINUTE) / MINUTES_PER_DAY,
+});
+
+/** Weekdays in a row with the same hours, so a week reads "Mon–Fri 06:00–22:00, Sat–Sun …". */
+export type HoursGroup = { from: number; to: number; stretches: string[][] };
+
+export function hoursGroups(openingHours: OpenStretch[]): HoursGroup[] {
   const groups: HoursGroup[] = [];
-  for (const day of [...openingHours].sort((a, b) => a.weekday - b.weekday)) {
+  for (let weekday = 1; weekday <= 7; weekday++) {
+    const stretches = stretchTimes(openingHours, weekday);
+    if (stretches.length === 0) continue;
     const last = groups.at(-1);
-    if (
-      last &&
-      last.to === day.weekday - 1 &&
-      last.opens === day.opens &&
-      last.closes === day.closes
-    )
-      last.to = day.weekday;
-    else groups.push({ from: day.weekday, to: day.weekday, opens: day.opens, closes: day.closes });
+    if (last && last.to === weekday - 1 && String(last.stretches) === String(stretches))
+      last.to = weekday;
+    else groups.push({ from: weekday, to: weekday, stretches });
   }
   return groups;
 }

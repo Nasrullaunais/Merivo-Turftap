@@ -18,3 +18,4 @@ One file per decision that is hard to undo, would surprise a newcomer, and had r
 | [0012](0012-files-in-cloudflare-r2.md) | Files are kept in Cloudflare R2 | accepted |
 | [0013](0013-history-in-one-locked-table.md) | History lives in one locked table, written in the same transaction as the change | accepted |
 | [0014](0014-gemini-relay.md) | The Assistant reaches Gemini through a small relay that asks it to think less | accepted |
+| [0015](0015-opening-hours-as-open-stretches.md) | Opening hours are open stretches on a day that runs from 04:00 to 04:00 | accepted |

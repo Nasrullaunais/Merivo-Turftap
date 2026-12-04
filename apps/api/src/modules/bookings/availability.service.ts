@@ -2,9 +2,13 @@ import {
   type AvailabilityFilters,
   BOOKING_HORIZON_DAYS,
   CENTS_PER_RUPEE,
+  dayMinuteOf,
+  type MinuteSpan,
   minuteOfDay,
   type Money,
+  openOn,
   type Page,
+  type PriceRule,
   type Resource,
   type Slot,
   type Venue,
@@ -25,6 +29,7 @@ type AvailabilitySort = "startsAt";
 type Window = { startsAt: Date; endsAt: Date };
 
 const MINUTES_PER_DAY = 24 * 60;
+const DAYS_PER_WEEK = 7;
 
 /** Everything that decides which times one resource can be booked on one of the venue's dates. */
 export type Day = {
@@ -33,13 +38,15 @@ export type Day = {
   timeZone: string;
   /** The resource and its venue are both active. */
   bookable: boolean;
-  /** Minutes into the day. Missing when the venue doesn't open on this weekday. */
-  hours?: { opens: number; closes: number };
+  /** ADR 0015: minutes from the date's midnight; the last may run past the next midnight. */
+  open: MinuteSpan[];
   slotMinutes: number;
   intervalMinutes: number;
   defaultPrice: Money;
+  /** On the same clock as `open`, so a booking across midnight pays the next day's rules. */
   rules: { startMinute: number; endMinute: number; price: Money }[];
-  closed: boolean;
+  /** Closed Dates a booking starting on `date` could run into: that date and the next. */
+  closed: Window[];
   blocked: Window[];
   /** Bookings that hold their slots. */
   booked: Window[];
@@ -58,6 +65,25 @@ const overlaps = (a: Window, b: Window) => a.startsAt < b.endsAt && a.endsAt > b
 const byResource = <T extends { resourceId: number }>(rows: T[], resourceId: number) =>
   rows.filter((row) => row.resourceId === resourceId);
 
+const wholeDayOf = (date: string, timeZone: string): Window => ({
+  startsAt: instantAt(date, 0, timeZone),
+  endsAt: instantAt(date, MINUTES_PER_DAY, timeZone),
+});
+
+/** The resource's rules on the date's clock: the night before's, its own and the next day's. */
+function rulesOn(rules: PriceRule[], weekday: number): Day["rules"] {
+  return [-1, 0, 1].flatMap((offset) => {
+    const ruleDay = ((weekday - 1 + offset + DAYS_PER_WEEK) % DAYS_PER_WEEK) + 1;
+    return rules
+      .filter((rule) => rule.weekdays.includes(ruleDay))
+      .map((rule) => ({
+        startMinute: dayMinuteOf(rule.startTime) + offset * MINUTES_PER_DAY,
+        endMinute: dayMinuteOf(rule.endTime, "end") + offset * MINUTES_PER_DAY,
+        price: rule.price,
+      }));
+  });
+}
+
 /** One query per kind of data for all the resources together, however many there are. */
 async function daysOf(
   auth: AuthContext,
@@ -66,61 +92,64 @@ async function daysOf(
 ): Promise<Day[]> {
   if (pairs.length === 0) return [];
   const resources = pairs.map((pair) => pair.resource);
-  const wholeDayOf = (venue: Venue): Window => ({
+  const nextDate = addDays(date, 1);
+  // A booking starting on `date` ends by the second midnight after it (`openOn`).
+  const reachOf = (venue: Venue): Window => ({
     startsAt: instantAt(date, 0, venue.timeZone),
-    endsAt: instantAt(date, MINUTES_PER_DAY, venue.timeZone),
+    endsAt: instantAt(nextDate, MINUTES_PER_DAY, venue.timeZone),
   });
-  const wholeDays = pairs.map(({ venue }) => wholeDayOf(venue));
-  const everyWholeDay = {
-    startsAt: new Date(Math.min(...wholeDays.map((day) => day.startsAt.getTime()))),
-    endsAt: new Date(Math.max(...wholeDays.map((day) => day.endsAt.getTime()))),
+  const reaches = pairs.map(({ venue }) => reachOf(venue));
+  const everyReach = {
+    startsAt: new Date(Math.min(...reaches.map((reach) => reach.startsAt.getTime()))),
+    endsAt: new Date(Math.max(...reaches.map((reach) => reach.endsAt.getTime()))),
   };
   const resourceIds = resources.map((resource) => resource.id);
   const venues = [...new Map(pairs.map(({ venue }) => [venue.id, venue])).values()];
-  const [rules, closedVenues, blocks, bookings] = await Promise.all([
+  const [rules, closedDates, blocks, bookings] = await Promise.all([
     priceRulesService.forResources(auth, resources),
-    closedDatesService.venuesClosedOn(auth, venues, date),
-    blockedTimesService.overlappingAny(auth, resources, everyWholeDay),
-    bookingsRepository.listHolding(auth.tenantId, resourceIds, everyWholeDay),
+    closedDatesService.closedOn(auth, venues, [date, nextDate]),
+    blockedTimesService.overlappingAny(auth, resources, everyReach),
+    bookingsRepository.listHolding(auth.tenantId, resourceIds, everyReach),
   ]);
   const weekday = weekdayOf(date);
   return pairs.map(({ resource, venue }, index) => {
-    const wholeDay = wholeDays[index]!;
-    const inDay = (taken: Window) => overlaps(taken, wholeDay);
-    const opening = venue.openingHours.find((day) => day.weekday === weekday);
+    const inReach = (taken: Window) => overlaps(taken, reaches[index]!);
     return {
       resourceId: resource.id,
       date,
       timeZone: venue.timeZone,
       bookable: resource.active && venue.active,
-      hours: opening && { opens: minuteOfDay(opening.opens), closes: minuteOfDay(opening.closes) },
+      open: openOn(venue.openingHours, weekday),
       slotMinutes: resource.slotMinutes,
       intervalMinutes: resource.startIntervalMinutes,
       defaultPrice: resource.price,
-      rules: byResource(rules, resource.id)
-        .filter((rule) => rule.weekdays.includes(weekday))
-        .map((rule) => ({
-          startMinute: minuteOfDay(rule.startTime),
-          endMinute: minuteOfDay(rule.endTime),
-          price: rule.price,
-        })),
-      closed: closedVenues.has(venue.id),
-      blocked: byResource(blocks, resource.id).filter(inDay),
-      booked: byResource(bookings, resource.id).filter(inDay),
+      rules: rulesOn(byResource(rules, resource.id), weekday),
+      closed: closedDates
+        .filter((closed) => closed.venueId === venue.id)
+        .map((closed) => wholeDayOf(closed.date, venue.timeZone)),
+      blocked: byResource(blocks, resource.id).filter(inReach),
+      booked: byResource(bookings, resource.id).filter(inReach),
       limitedToHorizon: auth.actor !== "staff",
     };
   });
 }
 
-/** D-05, D-20: on the clock every Start Interval, from opening time, while `length` fits before closing. */
+/**
+ * D-05, D-20: on the clock every Start Interval from each opening, while `length` fits before
+ * that stretch closes. Only starts on the day's own date (D-112).
+ */
 export function startMinutes(day: Day, length = day.slotMinutes): number[] {
-  if (!day.hours) return [];
-  const { opens, closes } = day.hours;
-  const starts: number[] = [];
-  const first = Math.ceil(opens / day.intervalMinutes) * day.intervalMinutes;
-  for (let start = first; start + length <= closes; start += day.intervalMinutes)
-    starts.push(start);
-  return starts;
+  return day.open.flatMap(({ start: opens, end: closes }) => {
+    const starts: number[] = [];
+    const first = Math.ceil(opens / day.intervalMinutes) * day.intervalMinutes;
+    for (
+      let start = first;
+      start < MINUTES_PER_DAY && start + length <= closes;
+      start += day.intervalMinutes
+    )
+      starts.push(start);
+    return starts;
+  });
 }
 
 /** D-05: each Start Interval part costs its share of the slot price in force then. */
@@ -145,16 +174,15 @@ export function quote(day: Day, start: number, end: number, now = new Date()): S
     startMinutes(day).includes(start) &&
     end > start &&
     (end - start) % day.slotMinutes === 0 &&
-    end <= day.hours!.closes;
+    day.open.some((span) => span.start <= start && end <= span.end);
   const lastBookableDate = addDays(todayIn(day.timeZone, now), BOOKING_HORIZON_DAYS);
   const free =
     fits &&
     day.bookable &&
-    !day.closed &&
     startsAt > now &&
     (!day.limitedToHorizon || day.date <= lastBookableDate) &&
-    ![...day.blocked, ...day.booked].some(
-      (taken) => taken.startsAt < endsAt && taken.endsAt > startsAt,
+    ![...day.closed, ...day.blocked, ...day.booked].some((taken) =>
+      overlaps(taken, { startsAt, endsAt }),
     );
   return { resourceId: day.resourceId, startsAt, endsAt, price: priceOf(day, start, end), free };
 }

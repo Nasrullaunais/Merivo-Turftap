@@ -1,5 +1,5 @@
 import type { Money, PriceRule } from "@turftap/contract/client";
-import { minuteOfDay } from "@turftap/contract";
+import { dayMinuteOf } from "@turftap/contract";
 import { formatMoney, LoadingButton } from "@turftap/ui";
 import { AlertDialog, Button } from "@heroui/react";
 import { Tag, Trash2 } from "lucide-react";
@@ -99,7 +99,7 @@ export function PriceRuleCards({ rules, defaultPrice, amounts, canDelete, ...pro
                       {m.hours(rule.startTime, rule.endTime)}
                     </span>
                     <span className="text-xs text-muted tabular-nums">
-                      {m.length(minuteOfDay(rule.endTime) - minuteOfDay(rule.startTime))}
+                      {m.length(dayMinuteOf(rule.endTime, "end") - dayMinuteOf(rule.startTime))}
                     </span>
                   </span>
                 </div>

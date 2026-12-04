@@ -1,5 +1,5 @@
 import { Skeleton } from "@heroui/react";
-import { BOOKING_HORIZON_DAYS } from "@turftap/contract";
+import { BOOKING_HORIZON_DAYS, openOn } from "@turftap/contract";
 import type { Resource, Venue } from "@turftap/contract/client";
 import { addDays, onVenueClock, PlainLoadingButton, weekdayOf } from "@turftap/ui";
 import { CalendarOff, CalendarX2, Clock, RotateCw, WifiOff } from "lucide-react";
@@ -50,9 +50,12 @@ export function SlotPicker({ resource, venue, date: asked, onDateChange, onBook 
   useSlots(resource.id, date, count + 2, canGrow && count + 1 < longest);
   const [blockSeen, setBlockSeen] = useState(true);
 
-  const openDays = new Set(venue.openingHours.map((day) => day.weekday));
   const stateOf = (day: string): DayState =>
-    closed.data?.has(day) ? "closed" : openDays.has(weekdayOf(day)) ? "open" : "notOpen";
+    closed.data?.has(day)
+      ? "closed"
+      : openOn(venue.openingHours, weekdayOf(day)).length > 0
+        ? "open"
+        : "notOpen";
 
   const [cameFrom, setCameFrom] = useState<"next" | "previous">();
   const changeDate = (day: string) => {

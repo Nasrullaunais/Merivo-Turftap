@@ -3,6 +3,8 @@
 ## VEN-01 Add a venue
 As an **Owner**, I want to add a venue with its address, phone number and opening hours, so that customers can book there.
 - Opening hours are set per weekday and can differ each day. A day can be closed.
+- A day can have more than one **Open Stretch**, with a break between (08:00 to 12:00, then 15:00 to 23:00), and a stretch can run past midnight up to 04:00 the next morning (18:00 to 02:00), D-111. A venue's day runs from 04:00 to 04:00 (ADR 0015).
+- The Owner paints the hours on a week grid, never types them, and can copy one day to every day.
 - Given a venue name already used in my tenant (ignoring case), when I save, then I'm told it's taken.
 - Later, the Owner can change the name, address, phone number and opening hours. Bookings already made are kept when the hours change (open question OQ-05).
 
@@ -12,6 +14,7 @@ As a **Manager**, I want to mark a date as closed (a holiday), so that nobody ca
 - Given a date before today in the venue's time zone, when I save, then I'm told it must be today or later.
 - Given the venue is already closed that day, when I save, then I'm told so.
 - Given I reopen a Closed Date, then the venue follows its opening hours that day again.
+- A Closed Date closes its calendar date only (D-112): the hours after midnight of the night before are closed too, and the hours after its own midnight aren't.
 - Given bookings that hold slots on that date (waiting for payment, waiting for a check, or confirmed), when I close it, then I see the list of affected bookings with each customer's name and phone before confirming. Closing still goes ahead; staff contact those customers themselves.
 
 ## VEN-03 Venue payment settings

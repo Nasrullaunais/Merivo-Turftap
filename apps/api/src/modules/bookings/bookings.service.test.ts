@@ -185,6 +185,35 @@ describe("BKG-02 book online", () => {
     });
   });
 
+  describe("D-111 across midnight", () => {
+    const lateNight = ALL_WEEKDAYS.map((weekday) => ({ weekday, opens: "18:00", closes: "02:00" }));
+
+    it("create_acrossMidnight_endsOnTheNextDate", async () => {
+      const { resourceId } = await setUp({ openingHours: lateNight });
+      const booking = await book(resourceId, at(inDays(2), "23:30"), 2);
+      expect(booking).toMatchObject({
+        startsAt: at(inDays(2), "23:30"),
+        endsAt: at(inDays(3), "01:30"),
+        price: rupees(4_000),
+      });
+    });
+
+    it("create_refusesRunningPastALateClose", async () => {
+      const { resourceId } = await setUp({ openingHours: lateNight });
+      await expect(book(resourceId, at(inDays(3), "01:30"))).rejects.toMatchObject({
+        code: "tt_bkg_004",
+      });
+    });
+
+    it("create_refusesRunningIntoAClosedDate", async () => {
+      const { venueId, resourceId } = await setUp({ openingHours: lateNight });
+      await closedDatesService.create(owner(), { venueId, date: inDays(3), reason: null });
+      await expect(book(resourceId, at(inDays(2), "23:30"))).rejects.toMatchObject({
+        code: "tt_bkg_004",
+      });
+    });
+  });
+
   describe("times that can't be booked", () => {
     it.each([
       ["off the Start Interval", "10:10"],

@@ -1,4 +1,4 @@
-import { type CreatePriceRule, localTimeAt, minuteOfDay } from "@turftap/contract";
+import { type CreatePriceRule, dayMinuteOf, dayTimeAt } from "@turftap/contract";
 import { and, eq, inArray, ne, type SQL, sql } from "drizzle-orm";
 
 import { db, pageOf, type PageRequest, sortBy } from "../../lib/db";
@@ -11,15 +11,15 @@ export type PriceRuleFields = Omit<CreatePriceRule, "resourceId">;
 
 const toColumns = ({ weekdays, startTime, endTime, price }: PriceRuleFields) => ({
   weekdays: weekdays.toSorted((a, b) => a - b),
-  startMinute: minuteOfDay(startTime),
-  endMinute: minuteOfDay(endTime),
+  startMinute: dayMinuteOf(startTime),
+  endMinute: dayMinuteOf(endTime, "end"),
   ...priceFields(price),
 });
 
 const toPriceRule = (row: PriceRuleRow) => ({
   ...row,
-  startTime: localTimeAt(row.startMinute),
-  endTime: localTimeAt(row.endMinute),
+  startTime: dayTimeAt(row.startMinute),
+  endTime: dayTimeAt(row.endMinute),
   price: priceOf(row),
 });
 

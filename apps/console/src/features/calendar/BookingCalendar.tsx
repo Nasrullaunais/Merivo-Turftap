@@ -13,6 +13,7 @@ import {
   countByState,
   datesShown,
   fullness,
+  isOpen,
   layOut,
   onVenueClock,
 } from "./calendarGrid";
@@ -128,7 +129,7 @@ function VenueCalendar({
       date: day,
       bookings: BOOKING_STATES.reduce((sum, state) => sum + (counts[state] ?? 0), 0),
       share: open === 0 ? 0 : taken / open,
-      isClosed: ofDay.columns.every((column) => !column.hours || column.closedDate),
+      isClosed: ofDay.columns.every((column) => !isOpen(column)),
     };
   });
 

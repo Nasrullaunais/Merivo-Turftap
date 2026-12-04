@@ -15,18 +15,24 @@ export default {
   phoneLabel: "Phone number",
   phoneInvalid: "Enter a phone number like 011 234 5678",
   hoursLabel: "Opening hours",
-  opensLabel: "Opens",
-  closesLabel: "Closes",
-  openOn: (day: string) => `Open on ${day}`,
-  opensOn: (day: string) => `${day} opens`,
-  closesOn: (day: string) => `${day} closes`,
-  sameEveryDay: "Same hours every day",
-  openDays: "Open on",
   copyHours: "Copy the hours of another venue",
   likeVenue: (name: string) => `Like ${name}`,
-  everyDay: "Every day",
-  noDaysOpen: "Pick at least one day it opens",
   closedDay: "Closed",
+  grid: {
+    label: "Opening hours, Monday to Sunday, from 04:00 to 04:00 the next morning",
+    hint: "Tap or drag to paint when it's open. Start on open hours to close them.",
+    keys: "Arrow keys move between half hours; Space opens or closes one.",
+    midnight: "00",
+    afterMidnight: "After midnight",
+    opening: (days: string, span: string) => `Open ${days}, ${span}`,
+    closing: (days: string, span: string) => `Close ${days}, ${span}`,
+    at: (day: string, time: string, open: boolean) =>
+      `${day} ${time} · ${open ? "open" : "closed"}`,
+    heard: (days: string, span: string, open: boolean) =>
+      `${days} ${span} ${open ? "open" : "closed"}`,
+    copyToEveryDay: (day: string) => `Copy ${day} to every day`,
+    copied: (day: string) => `Every day now has ${day}'s hours`,
+  },
   submit: "Add venue",
   flow: {
     answers: "Venue so far",
@@ -126,6 +132,8 @@ export default {
         ? SHORT_DAYS[from - 1]!
         : `${SHORT_DAYS[from - 1]}–${SHORT_DAYS[to - 1]}`,
   hoursSpan: (opens: string, closes: string) => `${opens}–${closes}`,
+  /** "08:00–12:00, 15:00–23:00": one day's Open Stretches. */
+  stretches: (times: string[][]) => times.map(([opens, closes]) => `${opens}–${closes}`).join(", "),
   hoursLength: (minutes: number) =>
     minutes % 60 === 0 ? `${minutes / 60} h` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`,
   weekLabel: "Opening hours this week",
