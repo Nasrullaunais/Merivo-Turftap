@@ -13,29 +13,29 @@ import {
   WORDMARK_TURF,
 } from "./brandShape";
 
-/* The start-up splash: the logo loops its bounce while the app loads, then settles and glides
-   into the page's own logo. It is plain HTML and CSS so it shows before any script runs. */
+/* The start-up splash: the logo loops its bounce while the app loads, then glides into the
+   page's own logo. It is plain HTML and CSS so it shows before any script runs. */
 
 const SPLASH_ID = "tt-splash";
 const LOGO_SIZE = 56;
 const SHOW_AFTER_MS = 300;
-const LOOP_MS = 1500;
-const KEYFRAME_STEPS = 50;
+export const LOOP_MS = 1500;
+const KEYFRAME_STEPS = 60;
 const BRAND_VIEW_NAME = "tt-brand";
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
-// One loop, as parts of LOOP_MS. It starts and ends on the still logo.
-const HOLD_END = 0.08;
-const ERASE_END = 0.34;
-const LOB_END = 0.4;
-const DROP_END = 0.6;
-const SQUASH_END = 0.65;
-const RISE_END = 0.92;
+// One loop, as parts of LOOP_MS: the ball lobs back to the start while the trail wipes away,
+// then drops and flies home as the trail draws behind it. It never stops along the way.
+const LOB_END = 0.44;
+const ERASE_END = 0.38;
+const SQUASH_SPAN = 0.07;
 
-const LOB_HEIGHT = 9;
-const TRAVEL_SCALE = 0.42;
-const LOW_SCALE = 0.55;
-const OVERSHOOT_SCALE = 1.06;
+const LOB_HEIGHT = 7;
+/** The ball's speed leaving the start and reaching home, as a part of its average speed. */
+const END_SPEED = 0.7;
+const START_SCALE = 0.55;
+const SQUASH_WIDEN = 0.3;
+const SQUASH_FLATTEN = 0.25;
 
 type Point = { x: number; y: number };
 
@@ -66,53 +66,46 @@ function bouncePath() {
     );
     return mixPoint(points[i - 1]!, points[i]!, part(distance, distances[i - 1]!, distances[i]!));
   };
-  return {
-    at,
-    lowest: distances[1 + 20]!,
-    trailEnd: distances[points.length - 2]!,
-    full: distances.at(-1)!,
-  };
+  const lowest = distances[1 + 20]!;
+  const full = distances.at(-1)!;
+  // Split so the ball leaves the low point exactly as fast as it arrived.
+  const lowAt = LOB_END + (1 - LOB_END) * (lowest / full);
+  return { at, lowest, lowAt, trailEnd: distances[points.length - 2]!, full };
 }
 type BouncePath = ReturnType<typeof bouncePath>;
 
-/** How far along the bounce line the ball is, from the start of its drop. */
+/** How far along the bounce line the ball is: speeding up as it drops, slowing as it flies home,
+ * but never to a stop, so it carries on into the next lob. */
 function travelled(f: number, path: BouncePath) {
-  if (f <= DROP_END) return path.lowest * part(f, LOB_END, DROP_END) ** 2;
-  if (f <= SQUASH_END) return path.lowest;
-  return mix(path.lowest, path.full, 1 - (1 - part(f, SQUASH_END, RISE_END)) ** 2);
+  const k = END_SPEED;
+  if (f <= path.lowAt) {
+    const u = part(f, LOB_END, path.lowAt);
+    return path.lowest * (k * u + (1 - k) * u * u);
+  }
+  const v = part(f, path.lowAt, 1);
+  return mix(path.lowest, path.full, (2 - k) * v - (1 - k) * v * v);
 }
 
 /** Where the ball is and how it is squashed, `f` of the way through one loop. */
 function ballAt(f: number, path: BouncePath) {
-  const home = { x: BALL.x, y: BALL.y };
-  if (f <= HOLD_END) return { ...home, sx: 1, sy: 1 };
   if (f <= LOB_END) {
-    const t = smooth(part(f, HOLD_END, LOB_END));
-    const p = mixPoint(home, BOUNCE.start, t);
-    const s = mix(1, TRAVEL_SCALE, t);
-    return { x: p.x, y: p.y - LOB_HEIGHT * 4 * t * (1 - t), sx: s, sy: s };
+    // Sideways it turns around at each end; up and down it keeps going, like a tossed ball.
+    const t = part(f, 0, LOB_END);
+    const y = mix(BALL.y, BOUNCE.start.y, t) - LOB_HEIGHT * 4 * t * (1 - t);
+    const s = mix(1, START_SCALE, smooth(t));
+    return { x: mix(BALL.x, BOUNCE.start.x, smooth(t)), y, sx: s, sy: s };
   }
-  const at = path.at(travelled(f, path));
-  if (f <= DROP_END) {
-    const s = mix(TRAVEL_SCALE, LOW_SCALE, part(f, LOB_END, DROP_END));
-    return { ...at, sx: s, sy: s };
-  }
-  if (f <= SQUASH_END) {
-    const squash = Math.sin(Math.PI * part(f, DROP_END, SQUASH_END));
-    return { ...at, sx: LOW_SCALE * (1 + 0.32 * squash), sy: LOW_SCALE * (1 - 0.28 * squash) };
-  }
-  if (f <= RISE_END) {
-    const s = mix(LOW_SCALE, OVERSHOOT_SCALE, part(f, SQUASH_END, RISE_END));
-    return { ...at, sx: s, sy: s };
-  }
-  const s = mix(OVERSHOOT_SCALE, 1, smooth(part(f, RISE_END, 1)));
-  return { ...home, sx: s, sy: s };
+  const distance = travelled(f, path);
+  const at = path.at(distance);
+  const s = mix(START_SCALE, 1, distance / path.full);
+  const fromLow = Math.abs(f - path.lowAt) / (SQUASH_SPAN / 2);
+  const squash = fromLow < 1 ? (1 + Math.cos(Math.PI * fromLow)) / 2 : 0;
+  return { ...at, sx: s * (1 + SQUASH_WIDEN * squash), sy: s * (1 - SQUASH_FLATTEN * squash) };
 }
 
 /** How much of the trail shows, as a dash offset on a "1 1" dash: 0 all, -1 none, -2 all again. */
 function revealAt(f: number, path: BouncePath) {
-  if (f <= HOLD_END) return 0;
-  if (f <= LOB_END) return -(part(f, HOLD_END, ERASE_END) ** 2);
+  if (f <= LOB_END) return -smooth(part(f, 0, ERASE_END));
   return -1 - Math.min(1, travelled(f, path) / path.trailEnd);
 }
 
@@ -134,12 +127,13 @@ function keyframes() {
 function css() {
   const loop = `${LOOP_MS}ms linear ${SHOW_AFTER_MS}ms infinite`;
   return `#${SPLASH_ID}{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#f7f7f7;color:#181818}
-#${SPLASH_ID} .tt-splash-logo{display:inline-flex;align-items:center;gap:${LOGO_SIZE * LOCKUP.gap}px;animation:tt-splash-in 500ms cubic-bezier(.2,.8,.2,1) ${SHOW_AFTER_MS}ms both}
+#${SPLASH_ID} .tt-splash-logo{view-transition-name:${BRAND_VIEW_NAME};display:inline-flex;align-items:center;gap:${LOGO_SIZE * LOCKUP.gap}px;animation:tt-splash-in 500ms cubic-bezier(.2,.8,.2,1) ${SHOW_AFTER_MS}ms both}
 #${SPLASH_ID} .tt-splash-ball{transform-box:fill-box;transform-origin:center;animation:tt-splash-ball ${loop}}
 #${SPLASH_ID} .tt-splash-reveal{stroke-dasharray:1 1;animation:tt-splash-reveal ${loop}}
 @keyframes tt-splash-in{from{opacity:0;transform:scale(.94)}}
 ${keyframes()}
 @media ${REDUCED_MOTION}{#${SPLASH_ID} *{animation:none!important}}
+html:has(#${SPLASH_ID}) #root *{view-transition-name:none!important}
 html:active-view-transition-type(tt-splash)::view-transition-group(${BRAND_VIEW_NAME}){animation-duration:700ms;animation-timing-function:cubic-bezier(.2,.8,.2,1);z-index:1}
 html:active-view-transition-type(tt-splash)::view-transition-old(root),html:active-view-transition-type(tt-splash)::view-transition-new(root){animation-duration:450ms}`;
 }
@@ -172,8 +166,8 @@ export function brandSplashPlugin({ label }: { label: string }) {
   };
 }
 
-/** Ends the splash once the app has drawn its first page: the loop finishes its bounce, then
- * the logo glides into the page's own logo. Before the splash shows, it just goes. */
+/** Ends the splash once the app's first page is ready underneath it: the logo finishes this
+ * bounce, then glides into the page's own logo. Before the splash shows, it just goes. */
 export async function dismissBrandSplash(): Promise<void> {
   const splash = document.getElementById(SPLASH_ID);
   const logo = splash?.querySelector<HTMLElement>(".tt-splash-logo");
@@ -184,14 +178,7 @@ export async function dismissBrandSplash(): Promise<void> {
     return;
   }
   await settle(splash);
-  const root = document.getElementById("root");
-  // The page's logo shares the view-transition name, and two at once would cancel the glide.
-  if (root) root.style.display = "none";
-  logo.style.viewTransitionName = BRAND_VIEW_NAME;
-  const update = () => {
-    splash.remove();
-    if (root) root.style.display = "";
-  };
+  const update = () => splash.remove();
   if (!document.startViewTransition) return update();
   try {
     await document.startViewTransition({ update, types: ["tt-splash"] }).finished;
@@ -200,18 +187,11 @@ export async function dismissBrandSplash(): Promise<void> {
   }
 }
 
-/** Lets the bounce run to the end of this loop, where it rests on the still logo. */
+/** Waits for the logo to fade all the way in and the ball to land home at the end of this loop. */
 async function settle(splash: HTMLElement) {
-  const loops = splash
-    .getAnimations({ subtree: true })
-    .filter((a) => a.effect?.getComputedTiming().iterations === Infinity);
-  const timing = loops[0]?.effect?.getComputedTiming();
-  if (!timing) return;
-  if ((timing.progress ?? 0) <= HOLD_END) {
-    loops.forEach((a) => a.cancel());
-    return;
-  }
-  const lastLoop = (timing.currentIteration ?? 0) + 1;
+  const animations = splash.getAnimations({ subtree: true });
+  const loops = animations.filter((a) => a.effect?.getComputedTiming().iterations === Infinity);
+  const lastLoop = (loops[0]?.effect?.getComputedTiming().currentIteration ?? 0) + 1;
   loops.forEach((a) => a.effect?.updateTiming({ iterations: lastLoop }));
-  await Promise.all(loops.map((a) => a.finished.catch(() => undefined)));
+  await Promise.all(animations.map((a) => a.finished.catch(() => undefined)));
 }
