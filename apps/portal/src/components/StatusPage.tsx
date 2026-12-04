@@ -78,7 +78,7 @@ export function StatusPage(props: Props) {
         className="tt-arrive absolute inset-x-0 bottom-8 z-10 flex items-center justify-center gap-2 text-sm text-white/60"
         style={delay(800)}
       >
-        <BrandMark size={20} />
+        <BrandMark size={20} look="dark" />
         {footer}
       </footer>
     </main>

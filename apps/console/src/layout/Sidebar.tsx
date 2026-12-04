@@ -5,7 +5,7 @@ import { ArrowLeftRight, ChevronsUpDown, LogOut } from "lucide-react";
 import { Fragment } from "react";
 import { Focusable } from "react-aria-components";
 
-import { BrandMark } from "@turftap/ui";
+import { BrandLogo, BrandMark } from "@turftap/ui";
 import { HUE_CLASS, type Hue } from "../components/look";
 import { TenantMark } from "../components/TenantMark";
 import { TopicTile } from "../components/TopicTile";
@@ -38,12 +38,9 @@ export function Sidebar({ tenant, canSwitchTenant, collapsed }: Props) {
         <Link
           to="/"
           aria-label={m.title}
-          className="flex items-center gap-2.5 rounded-lg outline-none [view-transition-name:tt-brand] focus-visible:ring-2 focus-visible:ring-focus"
+          className="flex items-center rounded-lg outline-none [view-transition-name:tt-brand] focus-visible:ring-2 focus-visible:ring-focus"
         >
-          <BrandMark />
-          {!collapsed && (
-            <span className="text-[17px] font-semibold tracking-tight">{m.brand}</span>
-          )}
+          {collapsed ? <BrandMark /> : <BrandLogo />}
         </Link>
       </div>
 

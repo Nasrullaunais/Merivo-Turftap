@@ -3,10 +3,19 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
+// A path, not the package name, so Vite bundles this TypeScript instead of handing it to Node.
+import { brandSplashPlugin } from "../../packages/ui/src/brand/splash";
+import shell from "./src/i18n/en/shell";
+
 const API_TARGET = process.env.TURFTAP_API_URL ?? "http://localhost:3000";
 
 export default defineConfig({
-  plugins: [tanstackRouter({ target: "react", autoCodeSplitting: true }), react(), tailwindcss()],
+  plugins: [
+    tanstackRouter({ target: "react", autoCodeSplitting: true }),
+    react(),
+    tailwindcss(),
+    brandSplashPlugin({ label: shell.loading }),
+  ],
   server: {
     port: 5174,
     strictPort: true,
