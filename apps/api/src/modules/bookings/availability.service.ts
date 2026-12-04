@@ -38,7 +38,7 @@ export type Day = {
   timeZone: string;
   /** The resource and its venue are both active. */
   bookable: boolean;
-  /** ADR 0014: minutes from the date's midnight; the last may run past the next midnight. */
+  /** ADR 0015: minutes from the date's midnight; the last may run past the next midnight. */
   open: MinuteSpan[];
   slotMinutes: number;
   intervalMinutes: number;

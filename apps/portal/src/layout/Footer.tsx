@@ -9,7 +9,7 @@ export function Footer({ name }: { name: string }) {
       <div className="relative z-10 mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-8 text-sm text-white/60">
         <span className="tt-display text-2xl tracking-wide text-white">{name}</span>
         <span className="flex items-center gap-2">
-          <BrandMark size={18} />
+          <BrandMark size={18} look="dark" />
           {m.poweredBy}
         </span>
       </div>

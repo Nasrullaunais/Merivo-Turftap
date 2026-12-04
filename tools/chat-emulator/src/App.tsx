@@ -18,6 +18,8 @@ const TOAST_MS = 2400;
 const NEAR_BOTTOM_PX = 160;
 // The first answer after n8n starts can take half a minute.
 const REPLY_WAIT_MS = 60_000;
+// Like WhatsApp, "typing…" goes away after 25 seconds if no reply has come.
+const TYPING_MS = 25_000;
 
 // `bun run demo` opens ?business=…&phone=…&name=Riders: set up, and shown like a business chat.
 const link = new URLSearchParams(location.search);
@@ -48,7 +50,7 @@ export default function App() {
   const firstMessages = () => (contactName ? [] : [greeting()]);
   const [messages, setMessages] = useState<ChatMessage[]>(firstMessages);
   const [draft, setDraft] = useState("");
-  const [waiting, setWaiting] = useState(false);
+  const [typing, setTyping] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const [openList, setOpenList] = useState<Choices>();
   const [toast, setToast] = useState("");
@@ -57,6 +59,8 @@ export default function App() {
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const waitTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const typingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const messagesRef = useRef(messages);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const live = settings.businessNumberId.trim() !== "" && settings.phone.trim() !== "";
   const name = contactName ?? "TurfTap Assistant";
@@ -67,8 +71,8 @@ export default function App() {
     return id;
   };
 
-  const mark = (id: string, status: Delivery) =>
-    setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, status } : m)));
+  const mark = (id: string, status: Delivery, messageId?: string) =>
+    setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, status, messageId } : m)));
 
   const showToast = (text: string) => {
     setToast(text);
@@ -83,7 +87,11 @@ export default function App() {
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   };
 
-  useEffect(scrollDown, [messages, waiting]);
+  useEffect(scrollDown, [messages, typing]);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
 
   // Pin to the visual viewport so the on-screen keyboard shrinks the layout instead of scrolling it.
   useEffect(() => {
@@ -107,17 +115,44 @@ export default function App() {
     const poll = async () => {
       if (document.hidden) return;
       try {
-        const fresh = await fetchInbox(settings, afterId ?? 0);
+        const unread = messagesRef.current.filter((m) => m.status === "delivered" && m.messageId);
+        const inbox = await fetchInbox(
+          settings,
+          afterId ?? 0,
+          unread.map((m) => m.messageId!),
+        );
+        if (stopped) return;
+        if (inbox.reads.length > 0) {
+          // As on WhatsApp, reading one message also marks the ones before it read.
+          const readIds = new Set(inbox.reads.map((r) => r.messageId));
+          setMessages((prev) => {
+            const lastRead = prev.findLastIndex((m) => readIds.has(m.messageId ?? ""));
+            return prev.map((m, i) =>
+              i <= lastRead && m.status === "delivered" ? { ...m, status: "read" as const } : m,
+            );
+          });
+          const typedAt = Math.max(
+            ...inbox.reads.filter((r) => r.typing).map((r) => Date.parse(r.readAt)),
+          );
+          const typingLeft = typedAt + TYPING_MS - Date.now();
+          if (typingLeft > 0) {
+            setTyping(true);
+            clearTimeout(typingTimer.current);
+            typingTimer.current = setTimeout(() => setTyping(false), typingLeft);
+          }
+        }
+        const fresh = inbox.messages;
         const last = fresh.at(-1);
-        if (stopped || !last) return;
+        if (!last) return;
         const caughtUp = afterId !== undefined;
         afterId = last.id;
         // Replies from before this page opened stay hidden; a chat starts empty.
         if (!caughtUp) return;
         clearTimeout(waitTimer.current);
-        setWaiting(false);
+        clearTimeout(typingTimer.current);
+        setTyping(false);
         setMessages((prev) => [
-          ...prev.map((m) => (m.status === "delivered" ? { ...m, status: "read" as const } : m)),
+          ...prev,
           ...fresh.map((m) => ({
             id: uid(),
             role: "rx" as const,
@@ -144,20 +179,18 @@ export default function App() {
   /** Shows what the customer sent, delivers it like Meta, and waits for the answer. */
   async function deliver(
     shown: Pick<ChatMessage, "text" | "attachment">,
-    delivery: () => Promise<{ ok: boolean; status: number }>,
+    delivery: () => Promise<{ ok: boolean; status: number; messageId?: string }>,
   ) {
     const id = push({ role: "tx", ...shown, status: "sending" });
     try {
       const res = await delivery();
-      mark(id, res.ok ? "delivered" : "failed");
+      mark(id, res.ok ? "delivered" : "failed", res.messageId);
       if (!res.ok) {
         push({ role: "err", text: `The Assistant refused the message (HTTP ${res.status}).` });
         return;
       }
-      setWaiting(true);
       clearTimeout(waitTimer.current);
       waitTimer.current = setTimeout(() => {
-        setWaiting(false);
         push({
           role: "sys",
           text: "No reply. A turned-off tenant or an unlinked number gets none; otherwise check the run in n8n.",
@@ -211,7 +244,7 @@ export default function App() {
       <Header
         name={name}
         live={live}
-        typing={waiting}
+        typing={typing}
         onOpenInfo={() => setInfoOpen(true)}
         onClearChat={clearChat}
         onUnsupported={unsupported}
@@ -236,7 +269,7 @@ export default function App() {
                 onOpenList={setOpenList}
               />
             ))}
-            {waiting && <TypingIndicator first={lastSide !== "rx"} />}
+            {typing && <TypingIndicator first={lastSide !== "rx"} />}
           </div>
         </main>
         <button

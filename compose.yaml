@@ -30,12 +30,22 @@ services:
       - seaweedfs-data:/data
       - ./infra/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
 
+  # Asks Gemini to think less, for quicker Assistant replies (docs/adr/0014-gemini-relay.md).
+  gemini-relay:
+    image: oven/bun:1.4.5-alpine
+    restart: unless-stopped
+    command: ["bun", "/turftap/gemini-relay.ts"]
+    volumes:
+      - ./n8n:/turftap:ro
+
   n8n:
     image: docker.n8n.io/n8nio/n8n:3.4.1
     restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
+      gemini-relay:
+        condition: service_started
     environment:
       DB_TYPE: postgresdb
       DB_POSTGRESDB_HOST: postgres

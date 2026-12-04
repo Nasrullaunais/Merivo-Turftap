@@ -15,6 +15,7 @@ Two servers, each running Docker Compose from [`compose.prod.yaml`](../../compos
 | `migrate` | The API image running `scripts/migrate.ts`. Started only by the release. |
 | `postgres` | Two databases: `turftap` (app) and `n8n`. Named volume. |
 | `n8n` | The Assistant, with pretend Meta in place of Meta ([assistant.md](assistant.md#on-the-demo-server)). In `demo` mode Caddy serves the chat emulator at `chat.<domain>` and passes only its three webhooks through to n8n. The editor is reached only by SSH tunnel. The release loads the Assistant's tables, credentials and workflows with `n8n/setup.sh`. The real WhatsApp connection replaces pretend Meta on the live server (T40). |
+| `gemini-relay` | Passes the Assistant's Gemini calls on to Google, asking Gemini to think less ([ADR 0014](../adr/0014-gemini-relay.md)). Runs [`n8n/gemini-relay.ts`](../../n8n/gemini-relay.ts) with Bun; publishes no port. |
 
 Both apps are served by the `(app)` block in [`infra/web/app.caddy`](../../infra/web/app.caddy), which the demo and live setups import. It sends these headers:
 
@@ -30,7 +31,7 @@ Uploaded files are not on the server: they live in a Cloudflare R2 bucket ([ADR 
 - Every volume is **named**, never anonymous, so recreating a container can't silently start an empty database.
 - `restart: unless-stopped` on every service, and logs are capped at 5 × 10 MB per service.
 - The production project is named `turftap-prod`, so it can never take over the local `turftap` containers.
-- `compose.yaml` in the repo is for local development: Postgres (`127.0.0.1:5433`, with `turftap`, `turftap_test` and `n8n` databases), SeaweedFS (`127.0.0.1:8334`) and n8n (`127.0.0.1:5679`). These ports avoid clashing with other projects on the default ones; each can be changed in `.env`.
+- `compose.yaml` in the repo is for local development: Postgres (`127.0.0.1:5433`, with `turftap`, `turftap_test` and `n8n` databases), SeaweedFS (`127.0.0.1:8334`), n8n (`127.0.0.1:5679`) and the Gemini relay, which n8n alone reaches. These ports avoid clashing with other projects on the default ones; each can be changed in `.env`.
 
 ### Hidden, demo and live
 
@@ -104,7 +105,7 @@ In v1 a Platform Admin creates tenants (`bun run tenant:create <slug> <name> <ow
 1. A pull request merges into `main` after CI passes (lint, type check, all tests).
 2. Tag the commit on `main` and push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
 3. [`release.yml`](../../.github/workflows/release.yml) checks that the tag is on `main`, runs the full check, builds the `api` and `web` images and pushes them to GHCR as `ghcr.io/nasrullaunais/turftap-<api|web>:<tag>`.
-4. It then copies the Assistant's files (`n8n/setup.sh`, the SQL files and the workflows) to `/opt/turftap/n8n`, connects to the server as the `deploy` user and runs [`infra/deploy/release.sh`](../../infra/deploy/release.sh): pull → start Postgres → back up (the last 10 backups stay in `/opt/turftap/backups`) → migrate → start the new version → wait up to 2 minutes for both services to be healthy (`/health/ready` for the API) → load the Assistant into n8n.
+4. It then copies the Assistant's files (`n8n/setup.sh`, the SQL files, the Gemini relay and the workflows) to `/opt/turftap/n8n`, connects to the server as the `deploy` user and runs [`infra/deploy/release.sh`](../../infra/deploy/release.sh): pull → start Postgres → back up (the last 10 backups stay in `/opt/turftap/backups`) → migrate → start the new version → wait up to 2 minutes for both services to be healthy (`/health/ready` for the API) → load the Assistant into n8n.
 5. If the new version isn't healthy, the script starts the previous one again and the run fails, so GitHub emails you. The migration stays: migrations only add, and removals take two releases (see [Database changes](#database-changes)).
 
 **Going back by hand:** in GitHub, open Actions → release → Run workflow, pick the older tag under "Use workflow from", and run it. It skips the build and releases that tag's images.

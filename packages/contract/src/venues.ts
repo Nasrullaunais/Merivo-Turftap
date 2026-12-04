@@ -30,7 +30,7 @@ export const Weekday = z.number().int().min(1).max(7);
 const MINUTES_PER_DAY = 24 * 60;
 const DAYS_IN_WEEK = 7;
 const MAX_STRETCHES_PER_DAY = 6;
-/** ADR 0014: a venue's day runs from 04:00 to 04:00 the next morning. */
+/** ADR 0015: a venue's day runs from 04:00 to 04:00 the next morning. */
 export const DAY_STARTS_AT_MINUTE = 4 * 60;
 
 /**

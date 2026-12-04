@@ -1,7 +1,7 @@
 import { DAY_STARTS_AT_MINUTE, dayTimeAt, type OpenStretch, stretchesOf } from "@turftap/contract";
 import { useState } from "react";
 
-/** Each weekday is 48 half hours from 04:00 to 04:00 the next morning (ADR 0014). */
+/** Each weekday is 48 half hours from 04:00 to 04:00 the next morning (ADR 0015). */
 export const CELL_MINUTES = 30;
 export const CELLS_PER_DAY = (24 * 60) / CELL_MINUTES;
 export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];

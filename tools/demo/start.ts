@@ -26,7 +26,7 @@ const ROOT = `${import.meta.dir}/../..`;
 const DEMO_DATABASE = "turftap_demo";
 const START_WAIT_MS = 60_000;
 const N8N_CHAT_TABLES =
-  "n8n_chat_histories, assistant_chat_offers, fake_meta_messages, fake_meta_media";
+  "n8n_chat_histories, assistant_chat_offers, assistant_inbox, fake_meta_messages, fake_meta_media, fake_meta_reads";
 
 const step = (text: string) => console.log(`• ${text}`);
 const env = process.env;

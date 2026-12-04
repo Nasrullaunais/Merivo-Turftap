@@ -19,7 +19,7 @@ if grep -qx 'SITE_MODE=demo' .env && ! grep -qE '^DEMO_KEY=[0-9a-f]{32,}$' .env;
 fi
 
 step "Pulling $version"
-compose pull api migrate web n8n
+compose pull api migrate web n8n gemini-relay
 
 step "Starting the database"
 compose up -d --wait postgres
@@ -39,6 +39,7 @@ if compose up -d --wait --wait-timeout "$WAIT_SECONDS" api web; then
   echo "$version" > .version
   docker image prune -f > /dev/null
   step "Loading the Assistant"
+  compose up -d --force-recreate gemini-relay
   compose up -d --wait --wait-timeout "$WAIT_SECONDS" n8n
   TURFTAP_VERSION="$version" n8n/setup.sh
   step "$version is live"

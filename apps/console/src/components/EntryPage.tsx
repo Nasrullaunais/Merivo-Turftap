@@ -1,4 +1,4 @@
-import { BrandMark } from "@turftap/ui";
+import { BrandLogo } from "@turftap/ui";
 import { type ReactNode, useEffect, useState } from "react";
 
 import m from "../i18n/en/entry";
@@ -40,9 +40,8 @@ export function EntryPage({ title, name, lead, footer, children }: Props) {
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="flex h-14 shrink-0 items-center gap-3 px-4">
-        <span className="flex items-center gap-2.5 [view-transition-name:tt-brand]">
-          <BrandMark />
-          <span className="text-[17px] font-semibold tracking-tight">{shell.brand}</span>
+        <span className="flex [view-transition-name:tt-brand]">
+          <BrandLogo label={shell.brand} />
         </span>
         <span
           className={`h-6 rounded-full bg-[var(--tt-field)] px-2.5 text-xs leading-6 font-medium text-muted ${arriving ? "animate-tt-fade [animation-delay:200ms]" : ""}`}

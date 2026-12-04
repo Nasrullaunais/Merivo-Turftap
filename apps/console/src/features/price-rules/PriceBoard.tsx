@@ -36,7 +36,7 @@ type Props = {
 /** VEN-05: the default price, the week shaded by price, each Price Rule, and adding one. */
 const MINUTES_PER_DAY = 24 * 60;
 
-/** Before 04:00 it is still the night before on the week (ADR 0014). */
+/** Before 04:00 it is still the night before on the week (ADR 0015). */
 const dayNow = ({ date, minute }: { date: string; minute: number }) =>
   minute < DAY_STARTS_AT_MINUTE
     ? { weekday: weekdayOf(addDays(date, -1)), minute: minute + MINUTES_PER_DAY }
