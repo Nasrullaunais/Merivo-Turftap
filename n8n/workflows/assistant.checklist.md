@@ -125,11 +125,26 @@ For the photo: any screenshot as `receipt.png` works, and any PDF as `receipt.pd
 | 47 | Make **Read Answer** get text with no JSON: in its code, put `const raw = 'I will call find_free_times';` in place of the line that reads the agent's output, run setup, send `hi`. Put it back and run setup | The fixed "Sorry, something went wrong" message with the venue's phone; the text itself is never sent |
 | 48 | New number: `say 94779990005 "I'm Nimal. Any court free tomorrow 6pm to 11pm, 5 hours?"`, then `say 94779990005 "2"` | Other free times as a numbered list "1.", "2.", …; the "2" gets a Chat Offer for the second one |
 
+### Messages in a row, repeats and long chats
+
+`say` sends each message with a new Meta id. For the same id twice, set it by hand: replace `wamid.test-%s` and its `"$(date +%s%N)"` with a fixed id like `wamid.test-twice`.
+
+| # | Do | Expect |
+|---|---|---|
+| 49 | New number: `say <it> hi; say <it> "i want to book futsal"; say <it> "tomorrow 7pm"`, one straight after the other | One reply, about futsal tomorrow at 7 pm, about 2 seconds later than a single message's |
+| 50 | Send the same message twice with one fixed id | One reply. The second delivery shows in n8n's Executions stopping at **First Delivery?** |
+| 51 | `say <it> "is pool free tomorrow 6pm"`, then 9 seconds later, before the reply, `say <it> "actually make that 8pm, and table tennis"` | The first reply, then a second about table tennis at 8 pm. The second is sent after the first, never before |
+| 52 | A known customer: 12 questions in a row, several of them about free times ("is court 2 free sunday 8am?", "and 9am?") | Every one answered; none gets "Sorry, something went wrong". The chat's rows in `n8n_chat_histories` stay at 30 or fewer and start with a `human` one |
+| 53 | New number: `say <it> "we are 20 people, need 2 courts tomorrow at 11pm. I'm Tharindu"` | One court offered now, and told the second can be booked once the first's receipt is sent, or by calling the venue. Never both offered at once |
+| 54 | Get a booking Chat Offer, then `photo <it> receipt.png` before saying yes | Nothing sent; asked to say yes to the booking first, with its Yes and No buttons and footer again |
+| 55 | In the chat emulator, send `hi` | Your message gets grey ticks, then blue ticks and "typing…" about 2 seconds later, then the reply, which ends "typing…". A tapped button turns blue at once |
+| 56 | As in row 18, write to a turned-off tenant's number, then look in `fake_meta_reads` | No row for that message: no blue ticks and no "typing…" when no answer follows |
+
 ## Afterwards
 
 Customers can't be deleted through the API, so either use new phone numbers each time or remove the test customers and what the Assistant remembers:
 
 ```bash
 docker compose exec postgres psql -U turftap -d turftap -c "delete from customers where phone like '+9477999000_'"
-docker compose exec postgres psql -U turftap -d n8n -c 'truncate n8n_chat_histories, fake_meta_messages, fake_meta_media, assistant_chat_offers'
+docker compose exec postgres psql -U turftap -d n8n -c 'truncate n8n_chat_histories, fake_meta_messages, fake_meta_media, fake_meta_reads, assistant_chat_offers, assistant_inbox'
 ```
