@@ -190,7 +190,7 @@ export function startRows(
 ) {
   if (!isOpen(column) || column.date < now.date) return new Set<number>();
   const { slotMinutes, startIntervalMinutes } = column.resource;
-  // A slot may run past midnight when its stretch does (ADR 0014).
+  // A slot may run past midnight when its stretch does (ADR 0015).
   const fits = (minute: number) =>
     column.open.some((span) => span.start <= minute && minute + slotMinutes <= span.end);
   const taken = new Set(

@@ -20,3 +20,12 @@ CREATE TABLE IF NOT EXISTS fake_meta_media (
   data text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Read receipts and "typing…": which customer messages the Assistant marked read, and whether it was typing.
+CREATE TABLE IF NOT EXISTS fake_meta_reads (
+  phone_number_id text NOT NULL,
+  message_id text NOT NULL,
+  typing boolean NOT NULL,
+  read_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (phone_number_id, message_id)
+);

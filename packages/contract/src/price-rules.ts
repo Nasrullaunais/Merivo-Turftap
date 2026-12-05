@@ -34,7 +34,7 @@ const priceRuleFields = {
   price: PriceInput,
 };
 
-/** ADR 0014: like an Open Stretch, a time before 04:00 is after midnight. */
+/** ADR 0015: like an Open Stretch, a time before 04:00 is after midnight. */
 export const priceRuleEndsAfterStart = (rule: { startTime?: string; endTime?: string }) =>
   rule.startTime === undefined ||
   rule.endTime === undefined ||

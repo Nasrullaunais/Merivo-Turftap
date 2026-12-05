@@ -1,4 +1,4 @@
--- ADR 0014: a venue's day runs from 04:00 to 04:00. Hours and Price Rules that started before 04:00
+-- ADR 0015: a venue's day runs from 04:00 to 04:00. Hours and Price Rules that started before 04:00
 -- move to the day before, where those times now mean after midnight; a part after 04:00 stays.
 UPDATE "venues" SET "opening_hours" = (
 	SELECT coalesce(jsonb_agg("stretch" ORDER BY ("stretch"->>'weekday')::int, "stretch"->>'opens' < '04:00', "stretch"->>'opens'), '[]'::jsonb)

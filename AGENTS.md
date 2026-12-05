@@ -30,6 +30,7 @@ bun run gen              # after a contract or resource change: openapi.json + f
 bun run db:generate      # after a *.tables.ts change: writes a migration to read and commit
 bun run assistant:setup  # load the Assistant into local n8n; bun run emulator to chat with it
 bun run assistant:export # after changing a workflow in the n8n editor
+bun run brand:export     # after changing the logo's shapes: rebuilds docs/brand/
 bun run demo             # a fresh "Riders" demo for venue owners (tools/demo/README.md)
 bun run format <files>   # format the files you touched
 cd apps/api && bun test venues.service -t "create_"   # one file, tests named like this

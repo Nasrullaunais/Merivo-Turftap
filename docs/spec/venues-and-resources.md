@@ -3,7 +3,7 @@
 ## VEN-01 Add a venue
 As an **Owner**, I want to add a venue with its address, phone number and opening hours, so that customers can book there.
 - Opening hours are set per weekday and can differ each day. A day can be closed.
-- A day can have more than one **Open Stretch**, with a break between (08:00 to 12:00, then 15:00 to 23:00), and a stretch can run past midnight up to 04:00 the next morning (18:00 to 02:00), D-111. A venue's day runs from 04:00 to 04:00 (ADR 0014).
+- A day can have more than one **Open Stretch**, with a break between (08:00 to 12:00, then 15:00 to 23:00), and a stretch can run past midnight up to 04:00 the next morning (18:00 to 02:00), D-111. A venue's day runs from 04:00 to 04:00 (ADR 0015).
 - The Owner paints the hours on a week grid, never types them, and can copy one day to every day.
 - Given a venue name already used in my tenant (ignoring case), when I save, then I'm told it's taken.
 - Later, the Owner can change the name, address, phone number and opening hours. Bookings already made are kept when the hours change (open question OQ-05).

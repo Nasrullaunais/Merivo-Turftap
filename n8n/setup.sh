@@ -59,7 +59,7 @@ quiet docker compose exec -T n8n n8n import:credentials --input=/dev/stdin <<JSO
     "id": "geminiApiKey0001",
     "name": "Gemini",
     "type": "googlePalmApi",
-    "data": { "host": "https://generativelanguage.googleapis.com", "apiKey": "$gemini_api_key" }
+    "data": { "host": "http://gemini-relay:8790", "apiKey": "$gemini_api_key" }
   },
   {
     "id": "n8nOwnDatabase01",

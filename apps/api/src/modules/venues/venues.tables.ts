@@ -162,7 +162,7 @@ export const priceRules = pgTable(
       foreignColumns: [resources.tenantId, resources.id],
     }),
     index("price_rules_resource_idx").on(table.resourceId),
-    // ADR 0014: one weekday's day runs from 04:00 to 04:00 the next morning.
+    // ADR 0015: one weekday's day runs from 04:00 to 04:00 the next morning.
     check(
       "price_rules_within_day",
       sql`${table.startMinute} >= ${sql.raw(String(DAY_STARTS_AT_MINUTE))} AND ${table.endMinute} > ${table.startMinute} AND ${table.endMinute} <= ${sql.raw(String(DAY_ENDS_AT_MINUTE))}`,

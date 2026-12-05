@@ -32,6 +32,7 @@
     "emulator": "bun run --filter '@turftap/chat-emulator' dev",
     "demo": "bun tools/demo/start.ts",
     "assistant:export": "bun n8n/export.ts",
+    "brand:export": "bun docs/brand/export.ts",
     "assistant:check": "bun n8n/check-prompt.ts",
     "e2e": "bun run --filter '@turftap/e2e' e2e"
   },
