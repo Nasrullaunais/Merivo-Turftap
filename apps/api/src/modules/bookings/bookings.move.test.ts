@@ -25,9 +25,11 @@ import * as availabilityService from "./availability.service";
 import * as bookingReminderService from "./booking-reminder.service";
 import * as bookingsRepository from "./bookings.repository";
 import * as bookingsService from "./bookings.service";
+import * as repeatSeriesService from "./repeat-series.service";
 
 const TIME_ZONE = "Asia/Colombo";
 const ALL_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
+const SERIES_WEEKS = 3;
 
 const date = addDays(todayIn(TIME_ZONE), 2);
 const at = (time: string, on = date) => instantAt(on, minuteOfDay(time), TIME_ZONE);
@@ -320,6 +322,36 @@ describe("BKG-11 move a booking", () => {
     expect(await queuedMessagesFor(customer.customerId)).toEqual([
       expect.objectContaining({ template: "booking_reminder" }),
     ]);
+  });
+
+  it("move_oneBookingOfASeries_movesOnItsOwn", async () => {
+    const { court } = await setUp();
+    const series = await repeatSeriesService.create(frontDesk(), {
+      resourceId: court,
+      startsAt: at("10:00"),
+      slots: 1,
+      weeks: SERIES_WEEKS,
+      customerName: "Kasun Silva",
+      customerPhone: uniquePhone(),
+      skipDates: [],
+    });
+    const seriesBookings = async () =>
+      (
+        await bookingsService.list(frontDesk(), {
+          filters: { repeatSeriesId: series.id },
+          page: { page: 0, size: SERIES_WEEKS, sort: { field: "startsAt", direction: "asc" } },
+        })
+      ).content;
+    const [first, ...rest] = await seriesBookings();
+
+    await move(frontDesk(), first!.id, court, "15:00");
+    expect(await seriesBookings()).toEqual([
+      expect.objectContaining({ id: first!.id, startsAt: at("15:00"), repeatSeriesId: series.id }),
+      ...rest.map((booking) => expect.objectContaining({ startsAt: booking.startsAt })),
+    ]);
+    expect(await repeatSeriesService.get(frontDesk(), series.id)).toMatchObject({
+      status: "ACTIVE",
+    });
   });
 
   it("availability_movingBookingId_countsTheBookingsOwnTimeAsFree_forStaffOnly", async () => {

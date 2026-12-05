@@ -85,6 +85,28 @@ describe("SIG-06 bookings for staff limited to some venues", () => {
     );
   });
 
+  it("move_onlyWithinTheirVenues", async () => {
+    const asManager = asStaff(tenant, tenant.manager);
+    const at = (minute: number) => instantAt(date, minute, "Asia/Colombo").toISOString();
+    const move = (bookingId: number, resourceId: number) =>
+      call("PATCH", `/v1/bookings/${bookingId}`, asManager, {
+        resourceId,
+        startsAt: at(TEN_O_CLOCK + 6 * 60),
+      });
+    expect(await move(bookingB, resourceB)).toMatchObject({
+      status: 404,
+      body: { code: "tt_bkg_001" },
+    });
+    expect(await move(bookingA, resourceB)).toMatchObject({
+      status: 404,
+      body: { code: "tt_ven_003" },
+    });
+    for (const id of [bookingA, bookingB])
+      expect((await call("GET", `/v1/bookings/${id}`, asStaff(tenant))).body.data.startsAt).toBe(
+        at(TEN_O_CLOCK),
+      );
+  });
+
   it("walkIn_onlyAtTheirVenues", async () => {
     const asManager = asStaff(tenant, tenant.manager);
     const walkIn = (resourceId: number) =>
