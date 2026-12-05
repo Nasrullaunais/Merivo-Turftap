@@ -1,8 +1,8 @@
 import { Skeleton } from "@heroui/react";
-import { BOOKING_HORIZON_DAYS } from "@turftap/contract";
+import { BOOKING_HORIZON_DAYS, openOn } from "@turftap/contract";
 import type { Resource, Venue } from "@turftap/contract/client";
-import { addDays, onVenueClock, weekdayOf } from "@turftap/ui";
-import { CalendarOff, CalendarX2, Clock } from "lucide-react";
+import { addDays, onVenueClock, PlainLoadingButton, weekdayOf } from "@turftap/ui";
+import { CalendarOff, CalendarX2, Clock, RotateCw, WifiOff } from "lucide-react";
 import { useState } from "react";
 
 import { TONE_CLASS } from "../../components/look";
@@ -12,7 +12,6 @@ import { DateStrip, type DayState } from "../../components/DateStrip";
 import { DayNotice } from "./DayNotice";
 import { withViewTransition } from "../../lib/motion/viewTransition";
 import { ChosenBlock, type Longer } from "./ChosenBlock";
-import { longestCount } from "./lengths";
 import { endOf, type Selection } from "./selection";
 import { SlotGrid } from "./SlotGrid";
 import { useClosedDates } from "./useClosedDates";
@@ -38,7 +37,7 @@ export function SlotPicker({ resource, venue, date: asked, onDateChange, onBook 
   const dates = Array.from({ length: BOOKING_HORIZON_DAYS + 1 }, (_, i) => addDays(today, i));
   const date = asked && dates.includes(asked) ? asked : today;
   const slotMs = resource.slotMinutes * MS_PER_MINUTE;
-  const longest = longestCount(resource);
+  const longest = resource.longestOnlineMinutes / resource.slotMinutes;
 
   const [picked, setPicked] = useState<Selection>();
   const count = picked?.count ?? 1;
@@ -51,9 +50,12 @@ export function SlotPicker({ resource, venue, date: asked, onDateChange, onBook 
   useSlots(resource.id, date, count + 2, canGrow && count + 1 < longest);
   const [blockSeen, setBlockSeen] = useState(true);
 
-  const openDays = new Set(venue.openingHours.map((day) => day.weekday));
   const stateOf = (day: string): DayState =>
-    closed.data?.has(day) ? "closed" : openDays.has(weekdayOf(day)) ? "open" : "notOpen";
+    closed.data?.has(day)
+      ? "closed"
+      : openOn(venue.openingHours, weekdayOf(day)).length > 0
+        ? "open"
+        : "notOpen";
 
   const [cameFrom, setCameFrom] = useState<"next" | "previous">();
   const changeDate = (day: string) => {
@@ -96,14 +98,30 @@ export function SlotPicker({ resource, venue, date: asked, onDateChange, onBook 
         <ul
           role="status"
           aria-label={m.loading}
-          className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6"
+          className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-6"
         >
           {Array.from({ length: SKELETON_SLOTS }, (_, i) => (
             <li key={i}>
-              <Skeleton className="h-16 rounded-xl" />
+              <Skeleton className="h-[4.75rem] rounded-[1.125rem]" />
             </li>
           ))}
         </ul>
+      );
+    }
+    if ((slots.isError && !slots.data) || (closed.isError && !closed.data)) {
+      const retry = () => Promise.all([slots.refetch(), closed.refetch()]);
+      return (
+        <DayNotice
+          tone="bad"
+          icon={WifiOff}
+          title={m.failed.title}
+          body={m.failed.body}
+          action={
+            <PlainLoadingButton icon={RotateCw} onPress={retry} className="tt-back-home mt-2">
+              {m.failed.retry}
+            </PlainLoadingButton>
+          }
+        />
       );
     }
     if (closed.data?.has(date)) {
@@ -125,7 +143,7 @@ export function SlotPicker({ resource, venue, date: asked, onDateChange, onBook 
       return <DayNotice tone="off" icon={Clock} title={m.noneLeft.title} body={m.noneLeft.body} />;
     }
     return (
-      <div className="grid gap-4">
+      <div className="grid gap-5">
         <p className="text-sm text-muted">{m.pickHint}</p>
         <SlotGrid
           slots={upcoming}
@@ -138,9 +156,10 @@ export function SlotPicker({ resource, venue, date: asked, onDateChange, onBook 
               <ChosenBlock
                 choice={choice}
                 endsAt={endOf(choice, slotMs)}
+                day={m.shortDate(date)}
                 timeZone={timeZone}
                 slotMinutes={resource.slotMinutes}
-                longestMinutes={longest * resource.slotMinutes}
+                longestMinutes={resource.longestOnlineMinutes}
                 total={total?.free ? total.price : undefined}
                 longer={longer}
                 onLength={setLength}
@@ -156,26 +175,31 @@ export function SlotPicker({ resource, venue, date: asked, onDateChange, onBook 
   };
 
   return (
-    <div className="grid grid-cols-1 gap-6 pb-28">
+    <div className="grid grid-cols-1 gap-8 pt-3 pb-28">
       <section
         aria-label={m.dayTitle}
         className="grid min-w-0 animate-tt-rise grid-cols-1 gap-3 [animation-delay:140ms]"
       >
-        <h2 className="text-lg font-semibold tracking-tight">{m.dayTitle}</h2>
+        <h2 className="tt-display text-[2.25rem] text-cobalt sm:text-5xl">{m.dayTitle}</h2>
         <DateStrip dates={dates} value={date} stateOf={stateOf} onChange={changeDate} />
       </section>
 
       <section
         aria-label={m.timeTitle}
-        className="grid min-w-0 animate-tt-rise grid-cols-1 gap-3 [animation-delay:200ms]"
+        className="grid min-w-0 animate-tt-rise grid-cols-1 gap-4 [animation-delay:200ms]"
       >
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <h2 className="text-lg font-semibold tracking-tight">
-            {m.timeTitle}{" "}
-            <span className="ml-2 text-sm font-normal text-muted">{m.fullDate(date)}</span>
+        <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
+          <h2 className="grid gap-1.5">
+            <span className="tt-display text-[2.25rem] text-cobalt sm:text-5xl">{m.timeTitle}</span>{" "}
+            <span key={date} className="animate-tt-fade text-sm font-semibold text-muted">
+              {m.fullDate(date)}
+            </span>
           </h2>
           {upcoming && upcoming.length > 0 && !closed.data?.has(date) && (
-            <span className={`${TONE_CLASS[freeCount ? "good" : "watch"]} tt-pill animate-tt-fade`}>
+            <span
+              key={`${date}-${freeCount > 0}`}
+              className={`${TONE_CLASS[freeCount ? "good" : "watch"]} tt-pill animate-tt-fade`}
+            >
               <span className="tt-dot" aria-hidden />
               {freeCount ? m.freeCount(freeCount) : m.fullyBooked}
             </span>

@@ -8,6 +8,9 @@ export default {
   paused: "Paused",
   noAccessTitle: "You don't have access to any venue yet",
   noAccessHint: "Ask the Owner of your venue to add your phone number as staff.",
+  /** SIG-04: an Owner removed them while the console was open. */
+  lostAccessTitle: (tenant: string) => `You no longer have access to ${tenant}`,
+  lostAccessHint: "If you still need it, ask an Owner there to add you again.",
   signedInAs: "Signed in as",
   checkAgain: "Check again",
   stillNoAccess: (time: string) => `Still no access at ${time}`,

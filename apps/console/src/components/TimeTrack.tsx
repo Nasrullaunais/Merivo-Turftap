@@ -1,4 +1,4 @@
-import { localTimeAt } from "@turftap/contract";
+import { dayTimeAt } from "@turftap/contract";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { Slider, SliderThumb, SliderTrack } from "react-aria-components";
 
@@ -84,7 +84,7 @@ export function TimeTrack({
               className="absolute -translate-x-1/2 first:translate-x-0 last:-translate-x-full"
               style={{ left: at(minute) }}
             >
-              {localTimeAt(minute).slice(0, 2)}
+              {dayTimeAt(minute).slice(0, 2)}
             </span>
           ))}
         </span>
@@ -105,7 +105,8 @@ function Thumb({
   large?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const time = localTimeAt(minute);
+  // Past 1440 is after midnight: 1500 reads "01:00".
+  const time = dayTimeAt(minute);
   // react-aria reads the value as a number of minutes; screen readers should hear "06:00".
   useLayoutEffect(() => input.current?.setAttribute("aria-valuetext", time));
   return (

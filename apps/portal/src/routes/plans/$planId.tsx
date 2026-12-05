@@ -1,22 +1,23 @@
-import { Skeleton } from "@heroui/react";
 import { createFileRoute, Navigate, redirect, useRouter } from "@tanstack/react-router";
-import { Id, LocalDate } from "@turftap/contract";
+import { LocalDate } from "@turftap/contract";
 
 import { BackLink } from "../../components/BackLink";
 import { NotFoundPanel } from "../../components/NotFoundPanel";
+import { BuySkeleton } from "../../features/plans/BuySkeleton";
 import { BuyStep } from "../../features/plans/BuyStep";
 import { usePlan } from "../../features/plans/usePlans";
 import { useVenue } from "../../features/venues/useVenue";
 import m from "../../i18n/en/memberships";
 import { isSignedIn } from "../../lib/auth/session";
 import { useMyCustomer } from "../../lib/customer/useMyCustomer";
+import { idParam, isMissing, throwIfFailed } from "../../lib/routing/addressRecord";
 
 type Search = { startsOn?: string };
 
 /** MEM-02, MEM-04: buying or renewing a membership. Only for signed-in customers (POR-03). */
 export const Route = createFileRoute("/plans/$planId")({
   params: {
-    parse: ({ planId }) => ({ planId: Id.parse(Number(planId)) }),
+    parse: ({ planId }) => ({ planId: idParam(planId) }),
     stringify: ({ planId }) => ({ planId: String(planId) }),
   },
   validateSearch: (search): Search => {
@@ -41,42 +42,37 @@ function PlanPage() {
   if (mine.data === null) {
     return <Navigate to="/sign-in" search={{ back: router.state.location.href }} replace />;
   }
-  if (plan.isError || venue.isError) return <NotFoundPanel {...m.planNotFound} />;
+  throwIfFailed(plan.error, venue.error);
+  if (isMissing(plan.error) || isMissing(venue.error)) {
+    return (
+      <BuySkeleton>
+        <NotFoundPanel {...m.planNotFound} />
+      </BuySkeleton>
+    );
+  }
+  if (!plan.data || !venue.data) return <BuySkeleton />;
   return (
-    <div className="mx-auto grid w-full max-w-lg grid-cols-[minmax(0,1fr)] gap-5 lg:max-w-4xl">
-      <div>
-        {plan.data ? (
-          <BackLink
-            to="/venues/$venueId"
-            params={{ venueId: plan.data.venueId }}
-            label={venue.data?.name}
-          />
-        ) : (
-          <BackLink to="/" />
-        )}
-      </div>
-      {plan.data && venue.data ? (
-        <BuyStep
-          plan={plan.data}
-          venue={venue.data}
-          customerName={mine.data?.name}
-          asked={startsOn}
-          onPickDay={(day) => void navigate({ search: { startsOn: day }, replace: true })}
-          onBought={(membershipId) =>
-            void navigate({
-              to: "/memberships/$membershipId",
-              params: { membershipId },
-              replace: true,
-            })
-          }
+    <BuyStep
+      plan={plan.data}
+      venue={venue.data}
+      customerName={mine.data?.name}
+      asked={startsOn}
+      back={
+        <BackLink
+          onBand
+          to="/venues/$venueId"
+          params={{ venueId: plan.data.venueId }}
+          label={venue.data.name}
         />
-      ) : (
-        <div role="status" aria-label={m.plans.loading} className="grid gap-5">
-          <Skeleton className="h-8 w-60 rounded-md" />
-          <Skeleton className="h-28 rounded-2xl" />
-          <Skeleton className="h-64 rounded-[1.25rem]" />
-        </div>
-      )}
-    </div>
+      }
+      onPickDay={(day) => void navigate({ search: { startsOn: day }, replace: true })}
+      onBought={(membershipId) =>
+        void navigate({
+          to: "/memberships/$membershipId",
+          params: { membershipId },
+          replace: true,
+        })
+      }
+    />
   );
 }

@@ -1,9 +1,11 @@
 import {
   type CreateMembership,
+  formatMoney,
   type HistoryAction,
   type Membership,
   type MembershipFilters,
   type MembershipPlan,
+  type Money,
   membershipLastDay,
   type UpdateMembership,
   type WalkIn,
@@ -259,10 +261,18 @@ export async function tellCustomer(
   });
 }
 
-const tellActive = (auth: AuthContext, membership: StoredMembership) =>
-  tellCustomer(auth, membership, WHATSAPP_TEMPLATES.membershipActive, [
-    describeDate(membership.endsOn),
-  ]);
+type ShortPayment = { received: Money; leftToPay: Money };
+
+const tellActive = (auth: AuthContext, membership: StoredMembership, short?: ShortPayment) =>
+  short
+    ? tellCustomer(auth, membership, WHATSAPP_TEMPLATES.membershipActivePartPaid, [
+        describeDate(membership.endsOn),
+        formatMoney(short.received),
+        formatMoney(short.leftToPay),
+      ])
+    : tellCustomer(auth, membership, WHATSAPP_TEMPLATES.membershipActive, [
+        describeDate(membership.endsOn),
+      ]);
 
 /** PAY-02: a Transfer Receipt arrived. Called by payments after locking the membership. */
 export async function receiptSent(auth: AuthContext, id: number) {
@@ -278,7 +288,7 @@ export async function receiptSent(auth: AuthContext, id: number) {
 }
 
 /** PAY-04: an accepted receipt makes the membership active; one cancelled meanwhile stays so. */
-export async function receiptAccepted(auth: AuthContext, id: number) {
+export async function receiptAccepted(auth: AuthContext, id: number, short?: ShortPayment) {
   const before = await lockedOf(auth, id);
   if (before?.status !== "AWAITING_CHECK") return;
   const active = (await membershipsRepository.setStatus(
@@ -288,7 +298,7 @@ export async function receiptAccepted(auth: AuthContext, id: number) {
     "ACTIVE",
   ))!;
   await recordChange(auth, "membership.activated", before, active);
-  await tellActive(auth, active);
+  await tellActive(auth, active, short);
 }
 
 /**

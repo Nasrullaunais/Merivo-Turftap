@@ -1,8 +1,8 @@
 import { Button } from "@heroui/react";
+import { LoadingButton } from "@turftap/ui";
 import { CalendarCheck, CalendarX } from "lucide-react";
 
 import { DateStub } from "../../components/DateStub";
-import { LoadingButton } from "../../components/LoadingButton";
 import m from "../../i18n/en/walkIns";
 
 type Props = {
@@ -10,13 +10,12 @@ type Props = {
   weeks: number;
   /** Weeks left out on an earlier try, which aren't booked either. */
   skippedBefore: number;
-  isSkipping: boolean;
-  onSkip: () => void;
+  onSkip: () => Promise<unknown>;
   onCancel: () => void;
 };
 
 /** BKG-09, D-10: nothing was booked; staff skip the weeks that clash or go back to the form. */
-export function SeriesClashes({ dates, weeks, skippedBefore, isSkipping, ...on }: Props) {
+export function SeriesClashes({ dates, weeks, skippedBefore, ...on }: Props) {
   const free = weeks - skippedBefore - dates.length;
   return (
     <section
@@ -47,7 +46,7 @@ export function SeriesClashes({ dates, weeks, skippedBefore, isSkipping, ...on }
       </ul>
       <div className="flex flex-wrap items-center gap-2 border-t border-[var(--tt-line)] pt-4">
         {free > 0 && (
-          <LoadingButton icon={CalendarCheck} isPending={isSkipping} onPress={on.onSkip}>
+          <LoadingButton icon={CalendarCheck} onPress={on.onSkip}>
             {m.skipAndBook(free)}
           </LoadingButton>
         )}

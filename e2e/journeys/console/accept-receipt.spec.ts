@@ -30,7 +30,10 @@ test.describe("PAY-04 PAY-07 Front Desk checks a receipt", () => {
     await expectAccessible(page);
 
     await receipt.getByRole("button", { name: "Accept" }).click();
-    await expect(page.getByText(`Accepted ${customer.name}`)).toBeVisible();
+    // Other runs' receipts may still wait (a note names this one) or not ("All caught up").
+    await expect(
+      page.getByText(`Accepted ${customer.name}`).or(page.getByText("1 accepted")).first(),
+    ).toBeVisible();
     await expect(row).toHaveCount(0);
     await expectAccessible(page);
 

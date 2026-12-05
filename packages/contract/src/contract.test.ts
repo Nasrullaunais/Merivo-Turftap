@@ -4,8 +4,9 @@ import { z } from "zod";
 import { checkInRefusal } from "./check-ins";
 import { PhoneInput, Timestamp } from "./common";
 import { membershipLastDay } from "./memberships";
+import { CreatePriceRule } from "./price-rules";
 import { CreateResource, UpdateResource } from "./resources";
-import { CreateVenue, UpdateVenue } from "./venues";
+import { CreateVenue, openOn, UpdateVenue } from "./venues";
 
 describe("SIG-01 phone numbers", () => {
   it.each(["0771234567", "077 123 4567", "+94 77 123 4567", "94771234567"])(
@@ -41,14 +42,68 @@ describe("VEN-01 venue schemas", () => {
     expect(UpdateVenue.parse({ description: null })).toEqual({ description: null });
   });
 
-  it("CreateVenue_refusesClosingBeforeOpening", () => {
-    const late = { ...venue, openingHours: [{ weekday: 1, opens: "22:00", closes: "10:00" }] };
-    expect(CreateVenue.safeParse(late).success).toBe(false);
+  const withHours = (...stretches: [number, string, string][]) => ({
+    ...venue,
+    openingHours: stretches.map(([weekday, opens, closes]) => ({ weekday, opens, closes })),
   });
 
-  it("CreateVenue_refusesTheSameWeekdayTwice", () => {
-    const twice = { ...venue, openingHours: [venue.openingHours[0], venue.openingHours[0]] };
-    expect(CreateVenue.safeParse(twice).success).toBe(false);
+  it.each([
+    ["a break", withHours([1, "08:00", "12:00"], [1, "15:00", "23:00"])],
+    ["a late night", withHours([5, "18:00", "02:00"])],
+    ["around the clock", withHours([5, "04:00", "04:00"])],
+    ["only after midnight", withHours([5, "00:30", "03:00"])],
+    ["stretches that touch", withHours([5, "18:00", "24:00"], [5, "00:00", "02:00"])],
+  ])("CreateVenue_acceptsOpenStretches %s", (_, input) => {
+    expect(CreateVenue.safeParse(input).success).toBe(true);
+  });
+
+  it.each([
+    ["closing before opening", withHours([1, "22:00", "10:00"])],
+    ["closing after 04:00 the next morning", withHours([5, "18:00", "05:00"])],
+    ["opening and closing at once", withHours([1, "10:00", "10:00"])],
+    ["overlapping stretches", withHours([1, "08:00", "12:00"], [1, "11:00", "13:00"])],
+    ["overlapping after midnight", withHours([5, "20:00", "03:00"], [5, "01:00", "02:00"])],
+  ])("CreateVenue_refuses %s", (_, input) => {
+    expect(CreateVenue.safeParse(input).success).toBe(false);
+  });
+
+  it("openOn_addsTheNightBeforeAndJoinsStretchesThatTouch", () => {
+    const hours = withHours([4, "20:00", "02:00"], [5, "04:00", "04:00"], [6, "09:00", "12:00"]);
+    expect(openOn(hours.openingHours, 5)).toEqual([
+      { start: 0, end: 120 },
+      { start: 240, end: 1680 },
+    ]);
+    expect(openOn(hours.openingHours, 6)).toEqual([
+      { start: 0, end: 240 },
+      { start: 540, end: 720 },
+    ]);
+    expect(openOn(hours.openingHours, 7)).toEqual([]);
+  });
+});
+
+describe("VEN-05 Price Rule schemas", () => {
+  const rule = (startTime: string, endTime: string) => ({
+    resourceId: 1,
+    weekdays: [5],
+    startTime,
+    endTime,
+    price: { amount: 300_000, currency: "LKR" },
+  });
+
+  it.each([
+    ["18:00", "24:00"],
+    ["22:00", "02:00"],
+    ["00:00", "04:00"],
+  ])("CreatePriceRule_accepts %s to %s", (startTime, endTime) => {
+    expect(CreatePriceRule.safeParse(rule(startTime, endTime)).success).toBe(true);
+  });
+
+  it.each([
+    ["22:00", "05:00"],
+    ["18:00", "18:00"],
+    ["02:00", "01:00"],
+  ])("CreatePriceRule_refuses %s to %s", (startTime, endTime) => {
+    expect(CreatePriceRule.safeParse(rule(startTime, endTime)).success).toBe(false);
   });
 });
 

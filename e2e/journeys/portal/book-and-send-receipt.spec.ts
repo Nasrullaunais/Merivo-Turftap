@@ -1,6 +1,10 @@
 import { RECEIPT_FILE } from "../../api";
 import { expect, expectAccessible, test } from "../../fixtures";
 
+const SMALL_PHONE_PX = 375;
+// The shapes fly in, float for 5 seconds, then rest.
+const RELICS_SETTLED_MS = 6_000;
+
 test.describe("POR-05 BKG-02 PAY-01 PAY-02 a customer on a phone", () => {
   test("browsesSignsInBooksAndSendsTheReceipt", async ({ page }) => {
     await page.goto("/?tenant=demo");
@@ -51,5 +55,15 @@ test.describe("POR-05 BKG-02 PAY-01 PAY-02 a customer on a phone", () => {
     await expect(page.getByRole("heading", { name: "Receipt sent" })).toBeVisible();
     await expect(page.getByRole("main")).toContainText("Waiting for receipt check");
     await expectAccessible(page);
+
+    // M27: the floating shapes on My bookings stay inside a 375px phone.
+    await page.setViewportSize({ width: SMALL_PHONE_PX, height: 800 });
+    await page.getByRole("link", { name: "My bookings" }).first().click();
+    await expect(page.getByRole("heading", { name: "My bookings" })).toBeVisible();
+    await page.waitForTimeout(RELICS_SETTLED_MS);
+    const sideways = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(sideways).toBe(0);
   });
 });

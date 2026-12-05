@@ -1,5 +1,5 @@
 -- Tables the Assistant keeps in n8n's own database; n8n never touches the app database (ADR 0006).
--- Applied by `bun run assistant:setup` locally, and by hand on the server.
+-- Applied by n8n/setup.sh: `bun run assistant:setup` locally, and every release on the demo server.
 
 -- T35's name step, replaced by the agent asking in its reply (D-44).
 DROP TABLE IF EXISTS assistant_name_asks;
@@ -25,3 +25,18 @@ CREATE TABLE IF NOT EXISTS assistant_chat_offers (
   message_id text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Every customer message once, by Meta's id, as Meta may deliver one again. Typed messages sent in a row
+-- (`batched`) are answered together, and each chat gets one answer at a time (`taken_at` to `done_at`).
+CREATE TABLE IF NOT EXISTS assistant_inbox (
+  id serial PRIMARY KEY,
+  chat text NOT NULL,
+  message_id text NOT NULL UNIQUE,
+  text text NOT NULL,
+  batched boolean NOT NULL,
+  received_at timestamptz NOT NULL DEFAULT now(),
+  taken_at timestamptz,
+  done_at timestamptz
+);
+
+CREATE INDEX IF NOT EXISTS assistant_inbox_chat ON assistant_inbox (chat, id);

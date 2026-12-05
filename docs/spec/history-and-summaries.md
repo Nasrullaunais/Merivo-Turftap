@@ -7,7 +7,8 @@ As an **Owner**, I want every change to my tenant's data recorded, so that I can
 - Every create, change, status change and delete is recorded: bookings, Repeat Series, payments, memberships, check-ins, customers, venues, resources, prices, Closed Dates, Blocked Times, photos, Membership Plans, staff and their roles.
 - Each entry says what happened ("booking cancelled", "receipt rejected"), the old and new value of each field that changed, the reason when there is one, who did it and when.
 - Who did it is a staff member, a customer on the portal, the Assistant acting for a customer, TurfTap itself (a booking expiring, a membership ending), or a Platform Admin. Later, an online payment provider joins this list.
-- Given a customer's name or phone number changes, then the entry says it changed but doesn't keep the old or new value.
+- A staff member is named as their tenant names them, or by their phone number while they have no name (D-102).
+- Given a customer's or staff member's name or phone number changes, then the entry says it changed but doesn't keep the old or new value.
 - Nobody can change or delete an entry, not even TurfTap's own code. Entries are kept forever.
 - Given a change fails, then nothing is recorded for it.
 
@@ -41,7 +42,7 @@ As an **Owner**, I want to see the money taken per day, week or month, so that I
 ## SUM-02 Bookings and how full
 As an **Owner**, I want to see how many bookings we had and how full each resource was, so that I can see busy and quiet times.
 - Bookings are counted by status, on the day they're played (D-77).
-- How full = time held by bookings ÷ time that could be sold. Time that could be sold is opening hours, minus Closed Dates and Blocked Times. Held means waiting for payment, waiting for a Receipt Check, or confirmed.
+- How full = time held by bookings ÷ time that could be sold. Time that could be sold is opening hours, minus Closed Dates and Blocked Times. Each date counts the time on its own calendar date, so a booking across midnight counts its two parts on their two dates. Held means waiting for payment, waiting for a Receipt Check, or confirmed.
 
 ## SUM-03 Memberships
 As an **Owner**, I want to see how memberships are going, per venue and plan, so that I know if the gym is growing.

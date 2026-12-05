@@ -1,4 +1,4 @@
-import { localTimeAt, type OpeningHours } from "@turftap/contract";
+import { dayTimeAt, type OpenStretch } from "@turftap/contract";
 import type { Money, PriceRule } from "@turftap/contract/client";
 import { formatMoney } from "@turftap/ui";
 import { Plus } from "lucide-react";
@@ -40,7 +40,7 @@ const DRAFT_ID = -1;
 type Props = {
   rules: PriceRule[];
   defaultPrice: Money;
-  openingHours: OpeningHours[];
+  openingHours: OpenStretch[];
   /** The Start Interval: prices change only on it. */
   step: number;
   /** Today's weekday and minute on the venue's clock: its row is marked, with a line at now. */
@@ -79,8 +79,8 @@ export function PriceMap(props: Props) {
         {
           id: DRAFT_ID,
           weekdays: draft.weekdays,
-          startTime: localTimeAt(draft.from),
-          endTime: localTimeAt(draft.to),
+          startTime: dayTimeAt(draft.from),
+          endTime: dayTimeAt(draft.to),
           price: draft.price ?? defaultPrice,
         },
       ]
@@ -185,7 +185,7 @@ function Ticks({
       className={`absolute text-[0.7rem] leading-4 text-muted tabular-nums ${minute === span.from ? "" : minute === span.to ? "-translate-x-full" : "-translate-x-1/2"}`}
       style={{ left: at(minute) }}
     >
-      {localTimeAt(minute).slice(0, 2)}
+      {dayTimeAt(minute).slice(0, 2)}
     </span>
   ));
 }
@@ -214,11 +214,7 @@ function DayRow(props: RowProps) {
   const spoken = m.map.day(
     props.isToday ? `${name} (${m.map.today})` : name,
     runs.map((run) =>
-      m.map.part(
-        localTimeAt(run.from),
-        localTimeAt(run.to),
-        run.price ? formatMoney(run.price) : null,
-      ),
+      m.map.part(dayTimeAt(run.from), dayTimeAt(run.to), run.price ? formatMoney(run.price) : null),
     ),
   );
   const widthOf = (from: number, to: number) => at(to - from + span.from);

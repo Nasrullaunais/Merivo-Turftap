@@ -1,12 +1,11 @@
 import { FieldError, Form, Input, Label, TextField } from "@heroui/react";
-import { localTimeAt, minuteOfDay } from "@turftap/contract";
+import { dayMinuteOf, dayTimeAt } from "@turftap/contract";
 import type { Money, PriceRule } from "@turftap/contract/client";
-import { formatMoney, lkr, rupeesOf } from "@turftap/ui";
+import { formatMoney, LoadingButton, lkr, rupeesOf } from "@turftap/ui";
 import { CalendarDays, Clock, Plus, Tag, TriangleAlert } from "lucide-react";
-import { type FormEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Checkbox, CheckboxGroup, Radio, RadioGroup } from "react-aria-components";
 
-import { LoadingButton } from "../../components/LoadingButton";
 import { NextForm } from "../../components/NextForm";
 import { PILL } from "../../components/Pills";
 import { type FlowStep, StepFlow } from "../../components/StepFlow";
@@ -68,8 +67,8 @@ export function AddPriceRuleFlow(props: Props) {
 
   const shapeOf = (picked: Span) => ({
     weekdays,
-    startTime: localTimeAt(picked.from),
-    endTime: localTimeAt(picked.to),
+    startTime: dayTimeAt(picked.from),
+    endTime: dayTimeAt(picked.to),
   });
   const usual = timePresets(span, interval);
   const free = weekdays.length ? freeStretch(weekdays, rules, span, interval) : undefined;
@@ -123,16 +122,15 @@ export function AddPriceRuleFlow(props: Props) {
     setOther(false);
     setTried(new Set());
   };
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const submit = () => {
     if (!isPriceValid || !hours) return tryStep("price");
-    addRule.mutate(
+    return addRule.mutateAsync(
       {
         body: {
           resourceId: props.resourceId,
           weekdays: weekdays.toSorted((a, b) => a - b),
-          startTime: localTimeAt(hours.from),
-          endTime: localTimeAt(hours.to),
+          startTime: dayTimeAt(hours.from),
+          endTime: dayTimeAt(hours.to),
           price: lkr(Number(price)),
         },
       },
@@ -185,7 +183,7 @@ export function AddPriceRuleFlow(props: Props) {
           ? {
               id: `${hours.from}-${hours.to}`,
               icon: Clock,
-              label: m.hours(localTimeAt(hours.from), localTimeAt(hours.to)),
+              label: m.hours(dayTimeAt(hours.from), dayTimeAt(hours.to)),
             }
           : undefined,
       body: () =>
@@ -212,7 +210,7 @@ export function AddPriceRuleFlow(props: Props) {
       key: "price",
       title: m.flow.steps.price,
       body: () => (
-        <Form validationBehavior="aria" onSubmit={submit} className="grid gap-5">
+        <Form validationBehavior="aria" className="grid gap-5">
           <PricePicker
             key={tried.has("price") ? "tried" : "fresh"}
             defaultPrice={props.defaultPrice}
@@ -223,12 +221,7 @@ export function AddPriceRuleFlow(props: Props) {
             onOther={setOther}
             isInvalid={tried.has("price") && !isPriceValid}
           />
-          <LoadingButton
-            type="submit"
-            icon={Plus}
-            isPending={addRule.isPending}
-            className="justify-self-start"
-          >
+          <LoadingButton type="submit" icon={Plus} onPress={submit} className="justify-self-start">
             {m.addRule}
           </LoadingButton>
         </Form>
@@ -355,7 +348,7 @@ function HoursPicker({
                 )}
               </span>
               <span className={`text-xs font-normal tabular-nums opacity-75`}>
-                {m.hours(localTimeAt(preset.span.from), localTimeAt(preset.span.to))}
+                {m.hours(dayTimeAt(preset.span.from), dayTimeAt(preset.span.to))}
               </span>
             </button>
           );
@@ -364,7 +357,7 @@ function HoursPicker({
       <div className="grid gap-1 rounded-2xl border border-[var(--tt-line)] bg-[var(--tt-panel)] p-3 pt-2">
         <p aria-live="polite" className="flex items-baseline gap-2">
           <span className="text-2xl font-semibold tracking-tight tabular-nums">
-            {m.hours(localTimeAt(value.from), localTimeAt(value.to))}
+            {m.hours(dayTimeAt(value.from), dayTimeAt(value.to))}
           </span>
           <span className="text-sm text-muted tabular-nums">{m.length(length)}</span>
         </p>
@@ -386,8 +379,8 @@ function HoursPicker({
               key={rule.id}
               className="absolute inset-y-0 bg-[color-mix(in_oklab,var(--tt-hue-money)_28%,transparent)]"
               style={{
-                left: at(minuteOfDay(rule.startTime)),
-                right: `calc(100% - ${at(minuteOfDay(rule.endTime))})`,
+                left: at(dayMinuteOf(rule.startTime)),
+                right: `calc(100% - ${at(dayMinuteOf(rule.endTime, "end"))})`,
               }}
             />
           ))}

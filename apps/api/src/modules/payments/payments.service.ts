@@ -9,7 +9,7 @@ import type {
   SendTransferReceipt,
   UpdatePayment,
 } from "@turftap/contract";
-import { REFUND_ROLES } from "@turftap/contract";
+import { phoneShown, REFUND_ROLES } from "@turftap/contract";
 
 import type { AuthContext } from "../../lib/auth/context";
 import { transaction } from "../../lib/db";
@@ -20,6 +20,7 @@ import * as bookingsService from "../bookings/bookings.service";
 import * as filesService from "../files/files.service";
 import * as membershipsService from "../memberships/memberships.service";
 import * as historyService from "../history/history.service";
+import * as usersService from "../platform/users.service";
 import * as venuesService from "../venues/venues.service";
 import { paymentErrors } from "./payments.errors";
 import { readReceiptJob } from "./payments.jobs";
@@ -81,20 +82,30 @@ const isInUse = ({ status }: Payable) =>
 const isCustomerSide = (auth: AuthContext) =>
   auth.actor === "customer" || auth.actor === "assistant";
 
-/** Whoever may see a payment sees its Receipt Reading and opens its receipt through a fresh link. */
+/**
+ * Whoever may see a payment sees its Receipt Reading, opens its receipt through a fresh link, and
+ * sees who decided it: their name, or their phone until staff have names (T65).
+ */
 async function withReceipts(auth: AuthContext, payments: StoredPayment[]) {
   const fileIds = payments.flatMap(({ fileId }) => (fileId === null ? [] : [fileId]));
-  const [urls, readings] = await Promise.all([
+  const deciderIds = payments.flatMap(({ decidedBy }) => (decidedBy === null ? [] : [decidedBy]));
+  const [urls, readings, deciders] = await Promise.all([
     filesService.receiptUrls(auth, fileIds),
     paymentsRepository.readingsOf(
       auth.tenantId,
       payments.map(({ id }) => id),
     ),
+    usersService.usersByIds([...new Set(deciderIds)]),
   ]);
+  const deciderNames = new Map(
+    deciders.map((user) => [user.id, user.name ?? phoneShown(user.phone)]),
+  );
   return payments.map(({ fileId, ...payment }) => ({
     ...payment,
     receiptUrl: fileId === null ? null : (urls.get(fileId) ?? null),
     receiptReading: readings.get(payment.id) ?? null,
+    decidedByName:
+      payment.decidedBy === null ? null : (deciderNames.get(payment.decidedBy) ?? null),
   }));
 }
 
@@ -205,6 +216,23 @@ async function record(auth: AuthContext, input: RecordPayment) {
   });
 }
 
+/**
+ * D-98, D-100: staff accept what really arrived, up to what is left of the full price. Returns what
+ * the customer is told when it is less than the amount due (D-101).
+ */
+async function checkReceived(auth: AuthContext, payment: StoredPayment, received: Money) {
+  const payable = await payableOf(auth, {
+    bookingId: payment.bookingId ?? undefined,
+    membershipId: payment.membershipId ?? undefined,
+  });
+  if (received.currency !== payable.price.currency) throw paymentErrors.wrongCurrency(payable.what);
+  const leftOfPrice = payable.price.amount - payable.paid.amount;
+  if (received.amount > leftOfPrice) throw paymentErrors.moreThanPrice(payable.what);
+  if (received.amount >= payable.amountDue.amount) return undefined;
+  const leftToPay = { amount: leftOfPrice - received.amount, currency: received.currency };
+  return { received, leftToPay };
+}
+
 /** PAY-04, PAY-05: the Receipt Check. What it paid for moves forward or back in the same transaction. */
 export async function update(auth: AuthContext, id: number, input: UpdatePayment) {
   const payment = await paymentsRepository.findById(auth.tenantId, id, auth.venueIds);
@@ -216,24 +244,31 @@ export async function update(auth: AuthContext, id: number, input: UpdatePayment
   return transaction(async () => {
     const before = await paymentsRepository.findById(auth.tenantId, id, auth.venueIds, "update");
     if (before?.status !== payment.status) throw statusChangedMeanwhile();
+    const received = rejectReason === undefined ? input.amount : undefined;
+    const short = received && (await checkReceived(auth, before, received));
     const checked = await paymentsRepository.setStatus(
       auth.tenantId,
       id,
       payment.status,
       input.status,
-      { rejectReason: rejectReason ?? null, decidedAt: new Date(), decidedBy: auth.userId ?? null },
+      {
+        rejectReason: rejectReason ?? null,
+        decidedAt: new Date(),
+        decidedBy: auth.userId ?? null,
+        ...(received && { amount: received.amount }),
+      },
     );
     if (!checked) throw statusChangedMeanwhile();
     const action = rejectReason === undefined ? "payment.accepted" : "payment.rejected";
     await recordChange(auth, action, before, checked, rejectReason);
     if (checked.bookingId !== null) {
       if (rejectReason === undefined)
-        await bookingsService.receiptAccepted(auth, checked.bookingId);
+        await bookingsService.receiptAccepted(auth, checked.bookingId, short);
       else await bookingsService.receiptRejected(auth, checked.bookingId, rejectReason);
     }
     if (checked.membershipId !== null) {
       if (rejectReason === undefined)
-        await membershipsService.receiptAccepted(auth, checked.membershipId);
+        await membershipsService.receiptAccepted(auth, checked.membershipId, short);
       else await membershipsService.receiptRejected(auth, checked.membershipId, rejectReason);
     }
     const [withUrl] = await withReceipts(auth, [checked]);

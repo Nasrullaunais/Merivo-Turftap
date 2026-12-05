@@ -7,7 +7,11 @@ import { isSignedIn } from "../lib/auth/session";
 export const Route = createFileRoute("/_signedIn")({
   beforeLoad: async ({ context }) => {
     if (!isSignedIn()) throw redirect({ to: "/sign-in" });
-    const reply = await context.queryClient.ensureQueryData(getMeOptions());
+    // A failure here opens the error page, which says it, so no toast as well.
+    const reply = await context.queryClient.ensureQueryData({
+      ...getMeOptions(),
+      meta: { silent: true },
+    });
     rememberPerson(reply.data);
     return { me: reply.data };
   },

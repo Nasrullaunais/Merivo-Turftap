@@ -47,6 +47,7 @@ const court = {
   type: "FUTSAL_COURT",
   slotMinutes: 60,
   startIntervalMinutes: 30,
+  longestOnlineMinutes: 180,
   price: lkr(4_500),
   active: true,
   ...times,
@@ -129,18 +130,54 @@ const transfer = (
   createdBy: null,
   decidedAt: null,
   decidedBy: null,
+  decidedByName: null,
   createdAt,
   updatedAt: createdAt,
 });
 
-type Fake = { patches: { id: number; body: unknown }[] };
+type Fake = {
+  patches: { id: number; body: unknown }[];
+  /** Live update streams the console opened, as GET /v1/events. */
+  streams: ReturnType<typeof openStream>[];
+};
+
+/** A stream the test writes events into, as GET /v1/events would send them. */
+function openStream() {
+  const encoder = new TextEncoder();
+  let controller!: ReadableStreamDefaultController<Uint8Array>;
+  const body = new ReadableStream<Uint8Array>({ start: (c) => void (controller = c) });
+  return {
+    response: new Response(body, { headers: { "Content-Type": "text/event-stream" } }),
+    send: (event: object) =>
+      controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`)),
+  };
+}
+
+const OTHER_STAFF = { id: 5, name: "Chamari" };
+
+/** Another staff member decides a receipt elsewhere, and the server says so on the live stream. */
+function decideElsewhere(
+  fake: Fake,
+  payment: Payment,
+  status: "ACCEPTED" | "REJECTED",
+  decidedByName = OTHER_STAFF.name,
+) {
+  Object.assign(payment, {
+    status,
+    rejectReason: status === "REJECTED" ? "The receipt is unclear" : null,
+    decidedAt: NOW,
+    decidedBy: OTHER_STAFF.id,
+    decidedByName,
+  });
+  for (const stream of fake.streams) stream.send({ type: "payment.changed", id: payment.id });
+}
 
 /**
  * Lists payments the way the API does: filtered by status and booking, sorted by `sort` (newest first when
  * none is given), cut to `size`, with the full count. `checkedMeanwhile` payments refuse a check.
  */
 function mockReceiptApi(payments: Payment[], { checkedMeanwhile = [] as number[] } = {}): Fake {
-  const fake: Fake = { patches: [] };
+  const fake: Fake = { patches: [], streams: [] };
   const bookings = new Map(
     [
       bookingFor(21, "Nimal Perera", "AWAITING_CHECK"),
@@ -159,7 +196,11 @@ function mockReceiptApi(payments: Payment[], { checkedMeanwhile = [] as number[]
       isPlatformAdmin: false,
       tenants: [myTenant({ id: 1, slug: "demo", name: "Demo Sports", role: "FRONT_DESK" })],
     },
-    "GET /v1/events": () => new Response(new ReadableStream(), { status: 200 }),
+    "GET /v1/events": () => {
+      const stream = openStream();
+      fake.streams.push(stream);
+      return stream.response;
+    },
     "GET /v1/history": (request: Request) => {
       const query = new URL(request.url).searchParams;
       const id = Number(query.get("subjectId"));
@@ -192,13 +233,20 @@ function mockReceiptApi(payments: Payment[], { checkedMeanwhile = [] as number[]
     ),
     "GET /v1/memberships/41": gymMonthly,
     ...Object.fromEntries(
+      payments.map((payment) => [`GET /v1/payments/${payment.id}`, () => ok(payment)]),
+    ),
+    ...Object.fromEntries(
       payments.map((payment) => [
         `PATCH /v1/payments/${payment.id}`,
         async (request: Request) => {
           const body = (await request.json()) as { status: Payment["status"] };
           fake.patches.push({ id: payment.id, body });
           if (checkedMeanwhile.includes(payment.id)) {
-            payment.status = "ACCEPTED";
+            Object.assign(payment, {
+              status: "ACCEPTED",
+              decidedBy: OTHER_STAFF.id,
+              decidedByName: OTHER_STAFF.name,
+            });
             return apiError(
               409,
               "tt_sts_002",
@@ -229,6 +277,7 @@ const receiptSent = (payment: Payment) => ({
   reason: null,
   actorType: "assistant",
   actorName: null,
+  actorPhone: null,
   createdAt: payment.createdAt,
 });
 
@@ -461,7 +510,7 @@ describe("PAY-03 to PAY-07 receipt checks", () => {
     ]);
   });
 
-  it("accept_checkedMeanwhile_saysSo_andMovesOn", async () => {
+  it("accept_checkedMeanwhile_keepsTheReceiptMarked_insteadOfMovingOn", async () => {
     mockReceiptApi([transfer(31, 21, OLDEST), transfer(32, 22, NEWEST)], {
       checkedMeanwhile: [31],
     });
@@ -470,10 +519,132 @@ describe("PAY-03 to PAY-07 receipt checks", () => {
 
     fireEvent.click(check.getByRole("button", { name: "Accept" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("changed by someone else");
+    expect(await check.findByText("Already accepted by Chamari")).toBeInTheDocument();
+    expect(check.getByRole("heading", { name: "Nimal Perera", level: 2 })).toBeInTheDocument();
+    expect(check.queryByRole("button", { name: "Accept" })).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("decidedElsewhere_keepsTheOpenReceipt_marked_withNextReceiptInsteadOfDecisions", async () => {
+    const nimals = transfer(31, 21, OLDEST);
+    const fake = mockReceiptApi([nimals, transfer(32, 22, NEWEST)]);
+    const check = await openQueue();
+    await check.findByRole("heading", { name: "Nimal Perera" });
+    await waitFor(() => expect(fake.streams).toHaveLength(1));
+
+    decideElsewhere(fake, nimals, "ACCEPTED");
+
+    expect(await check.findByText("Already accepted by Chamari")).toBeInTheDocument();
+    await waitFor(() => expect(waitingRows()).toHaveLength(1));
+    expect(check.getByRole("heading", { name: "Nimal Perera", level: 2 })).toBeInTheDocument();
+    expect(check.queryByRole("button", { name: "Accept" })).toBeNull();
+    expect(check.queryByRole("button", { name: "Reject" })).toBeNull();
+    fireEvent.keyDown(window, { key: "a" });
+    expect(fake.patches).toEqual([]);
+
+    fireEvent.click(check.getByRole("button", { name: "Next receipt" }));
+
     expect(
       await screen.findByRole("heading", { name: "Kamal Silva", level: 2 }),
     ).toBeInTheDocument();
+    expect(screen.queryByText("Already accepted by Chamari")).toBeNull();
+  });
+
+  it("decidedElsewhere_pickingAnotherFromTheList_opensIt", async () => {
+    const nimals = transfer(31, 21, OLDEST);
+    const fake = mockReceiptApi([nimals, transfer(32, 22, MIDDLE), transfer(33, 23, NEWEST)]);
+    const check = await openQueue();
+    await check.findByRole("heading", { name: "Nimal Perera" });
+    await waitFor(() => expect(fake.streams).toHaveLength(1));
+    decideElsewhere(fake, nimals, "ACCEPTED");
+    await check.findByText("Already accepted by Chamari");
+
+    fireEvent.click(screen.getByRole("button", { name: "Sunil Fernando" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Sunil Fernando", level: 2 }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Already accepted by Chamari")).toBeNull();
+  });
+
+  it("narrowScreen_decidedElsewhere_backReturnsToTheList", async () => {
+    onNarrowScreen();
+    const nimals = transfer(31, 21, OLDEST);
+    const fake = mockReceiptApi([nimals, transfer(32, 22, NEWEST)]);
+    renderApp("/receipt-checks");
+    fireEvent.click(await screen.findByRole("button", { name: "Nimal Perera" }));
+    const check = within(await screen.findByRole("article", { name: "Transfer Receipt" }));
+    await waitFor(() => expect(fake.streams.length).toBeGreaterThan(0));
+    decideElsewhere(fake, nimals, "ACCEPTED");
+    await check.findByText("Already accepted by Chamari");
+
+    fireEvent.click(screen.getByRole("link", { name: "Back to the list" }));
+
+    await waitFor(() => expect(waitingRows()).toHaveLength(1));
+    expect(screen.queryByRole("article", { name: "Transfer Receipt" })).toBeNull();
+  });
+
+  it("decidedElsewhere_lastOne_nextReceiptSaysAllCaughtUp", async () => {
+    const nimals = transfer(31, 21, OLDEST);
+    const fake = mockReceiptApi([nimals]);
+    const check = await openQueue();
+    await check.findByRole("heading", { name: "Nimal Perera" });
+    await waitFor(() => expect(fake.streams).toHaveLength(1));
+
+    decideElsewhere(fake, nimals, "REJECTED");
+
+    expect(await check.findByText("Already rejected by Chamari")).toBeInTheDocument();
+    expect(check.getByText("The receipt is unclear")).toBeInTheDocument();
+    fireEvent.click(check.getByRole("button", { name: "Next receipt" }));
+
+    expect(await screen.findByRole("heading", { name: "All caught up" })).toBeInTheDocument();
+  });
+
+  it("narrowScreen_decidedElsewhere_staysOpen_namingStaffByPhone", async () => {
+    onNarrowScreen();
+    const kamals = transfer(32, 22, NEWEST);
+    const fake = mockReceiptApi([transfer(31, 21, OLDEST), kamals]);
+    renderApp("/receipt-checks");
+    fireEvent.click(await screen.findByRole("button", { name: "Kamal Silva" }));
+    const check = within(await screen.findByRole("article", { name: "Transfer Receipt" }));
+    await check.findByRole("heading", { name: "Kamal Silva" });
+    await waitFor(() => expect(fake.streams.length).toBeGreaterThan(0));
+
+    decideElsewhere(fake, kamals, "REJECTED", "077 123 4567");
+
+    expect(await check.findByText("Already rejected by 077 123 4567")).toBeInTheDocument();
+    expect(check.getByRole("heading", { name: "Kamal Silva", level: 2 })).toBeInTheDocument();
+    fireEvent.click(check.getByRole("button", { name: "Next receipt" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Nimal Perera", level: 2 }),
+    ).toBeInTheDocument();
+  });
+
+  it("accept_thenPressingAgainAtOnce_doesNotDecideTheNextReceipt", async () => {
+    const fake = mockReceiptApi([transfer(31, 21, OLDEST), transfer(32, 22, NEWEST)]);
+    const check = await openQueue();
+    await check.findByRole("heading", { name: "Nimal Perera" });
+
+    fireEvent.click(check.getByRole("button", { name: "Accept" }));
+    await screen.findByRole("heading", { name: "Kamal Silva", level: 2 });
+    const next = within(screen.getByRole("article", { name: "Transfer Receipt" }));
+    fireEvent.click(next.getByRole("button", { name: "Accept" }));
+    fireEvent.keyDown(window, { key: "a" });
+
+    expect(next.getByRole("button", { name: "Accept" })).toBeDisabled();
+    await waitFor(() => expect(next.getByRole("button", { name: "Accept" })).toBeEnabled(), {
+      timeout: 2_000,
+    });
+    // By now a wrongly sent accept would have reached the API.
+    expect(fake.patches).toEqual([{ id: 31, body: { status: "ACCEPTED" } }]);
+    fireEvent.click(next.getByRole("button", { name: "Accept" }));
+    await waitFor(() =>
+      expect(fake.patches).toEqual([
+        { id: 31, body: { status: "ACCEPTED" } },
+        { id: 32, body: { status: "ACCEPTED" } },
+      ]),
+    );
   });
 
   it("queue_splitsEarlierDaysFromToday_earlierFirst", async () => {
@@ -688,5 +859,120 @@ describe("PAY-03 to PAY-07 receipt checks", () => {
     expect(await screen.findByRole("heading", { name: "All caught up" })).toBeInTheDocument();
     expect(screen.getByText("You checked 1 receipt")).toBeInTheDocument();
     expect(screen.getByText("1 accepted")).toBeInTheDocument();
+  });
+});
+
+describe("PAY-04 accept the amount really received (D-98 to D-100)", () => {
+  const short: ReceiptReading = { ...readWell, amount: lkr(2_000), amountMatches: false };
+  const unreadable: ReceiptReading = {
+    ...readWell,
+    unreadable: true,
+    amount: null,
+    paidOn: null,
+    bank: null,
+    reference: null,
+    amountMatches: null,
+    dateRecent: null,
+    referenceNew: null,
+  };
+
+  it("acceptShort_startsWithWhatTheAiRead_andSendsIt", async () => {
+    const fake = mockReceiptApi([transfer(31, 21, OLDEST, short)]);
+    const check = await openQueue();
+    const asked = within(await check.findByRole("radiogroup", { name: "How much was received?" }));
+
+    expect(asked.getByRole("radio", { name: /^LKR.2,000 as read$/ })).toBeChecked();
+    expect(check.getByText("LKR 2,500 left to pay at the venue")).toBeInTheDocument();
+    fireEvent.click(check.getByRole("button", { name: "Accept" }));
+
+    await waitFor(() =>
+      expect(fake.patches).toEqual([{ id: 31, body: { status: "ACCEPTED", amount: lkr(2_000) } }]),
+    );
+  });
+
+  it("acceptShort_pickTheAmountDue_sendsThat", async () => {
+    const fake = mockReceiptApi([transfer(31, 21, OLDEST, short)]);
+    const check = await openQueue();
+    const asked = within(await check.findByRole("radiogroup", { name: "How much was received?" }));
+
+    fireEvent.click(asked.getByRole("radio", { name: /^LKR.2,250 due$/ }));
+    fireEvent.click(check.getByRole("button", { name: "Accept" }));
+
+    await waitFor(() =>
+      expect(fake.patches).toEqual([{ id: 31, body: { status: "ACCEPTED", amount: lkr(2_250) } }]),
+    );
+  });
+
+  it("acceptUnreadable_startsWithTheAmountDue", async () => {
+    mockReceiptApi([transfer(31, 21, OLDEST, unreadable)]);
+    const check = await openQueue();
+    const asked = within(await check.findByRole("radiogroup", { name: "How much was received?" }));
+
+    expect(asked.getByRole("radio", { name: /^LKR.2,250 due$/ })).toBeChecked();
+    expect(asked.queryByRole("radio", { name: /as read/ })).toBeNull();
+  });
+
+  it("acceptMatching_asksNothing", async () => {
+    const fake = mockReceiptApi([transfer(31, 21, OLDEST)]);
+    const check = await openQueue();
+    await check.findByRole("heading", { name: "Nimal Perera" });
+
+    expect(check.queryByRole("radiogroup", { name: "How much was received?" })).toBeNull();
+    fireEvent.click(check.getByRole("button", { name: "Accept" }));
+
+    await waitFor(() => expect(fake.patches).toEqual([{ id: 31, body: { status: "ACCEPTED" } }]));
+  });
+
+  it("acceptOtherAmount_overThePrice_cantBeAccepted_untilItFits", async () => {
+    const fake = mockReceiptApi([transfer(31, 21, OLDEST, short)]);
+    const check = await openQueue();
+    const asked = within(await check.findByRole("radiogroup", { name: "How much was received?" }));
+
+    fireEvent.click(asked.getByRole("radio", { name: "Other amount" }));
+    const typed = check.getByRole("textbox", { name: "Amount received (LKR)" });
+    fireEvent.change(typed, { target: { value: "4600" } });
+
+    expect(await check.findAllByText("At most LKR 4,500, what's left of the price")).not.toEqual(
+      [],
+    );
+    expect(check.getByRole("button", { name: "Accept" })).toBeDisabled();
+    fireEvent.change(typed, { target: { value: "4500" } });
+    expect(await check.findByText("Fully paid")).toBeInTheDocument();
+    fireEvent.click(check.getByRole("button", { name: "Accept" }));
+
+    await waitFor(() =>
+      expect(fake.patches).toEqual([{ id: 31, body: { status: "ACCEPTED", amount: lkr(4_500) } }]),
+    );
+  });
+});
+
+describe("PAY-07 the queue fails to load", () => {
+  it("loadFails_showsTheErrorAndTryAgain_neverAllCaughtUp", async () => {
+    let down = true;
+    mockApi({
+      "GET /v1/me": {
+        id: 1,
+        phone: PHONE,
+        name: "Staff",
+        isPlatformAdmin: false,
+        tenants: [myTenant({ id: 1, slug: "demo", name: "Demo Sports", role: "FRONT_DESK" })],
+      },
+      "GET /v1/payments": (request: Request) => {
+        const size = Number(new URL(request.url).searchParams.get("size"));
+        if (down && size > 1) return apiError(503, "tt_htt_503", "Service unavailable");
+        return ok({ content: [], page: 0, size, totalElements: 25, totalPages: 25 });
+      },
+    });
+    signInForTesting(PHONE);
+    renderApp("/receipt-checks");
+
+    expect(
+      await screen.findByRole("heading", { name: "Couldn't load the receipts" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "All caught up" })).not.toBeInTheDocument();
+
+    down = false;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: "All caught up" })).toBeInTheDocument();
   });
 });

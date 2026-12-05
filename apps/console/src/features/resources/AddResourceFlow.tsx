@@ -1,16 +1,16 @@
 import { FieldError, Form, Input, Label, TextField } from "@heroui/react";
 import {
+  DEFAULT_LONGEST_ONLINE_MINUTES,
   DEFAULT_START_INTERVAL_MINUTES,
   RESOURCE_MINUTES,
   RESOURCE_TYPES,
   type ResourceType,
 } from "@turftap/contract";
 import type { Resource } from "@turftap/contract/client";
-import { formatMoney, lkr } from "@turftap/ui";
+import { formatMoney, LoadingButton, lkr } from "@turftap/ui";
 import { CopyPlus } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 
-import { LoadingButton } from "../../components/LoadingButton";
 import { sweepIndex } from "../../components/look";
 import { ChoicePills } from "../../components/Pills";
 import { PriceField } from "../../components/PriceField";
@@ -18,6 +18,7 @@ import { TYPE_ICONS } from "../../components/resourceLook";
 import { SkeletonRows } from "../../components/SkeletonRows";
 import { type FlowStep, StepFlow } from "../../components/StepFlow";
 import m from "../../i18n/en/resources";
+import { LongestOnlineTrack } from "./LongestOnlineTrack";
 import { nextName } from "./nextName";
 import { useAddResource } from "./useChangeResources";
 import { useResources } from "./useResources";
@@ -33,8 +34,13 @@ type Details = {
   name: string;
   slotMinutes: Minutes;
   startIntervalMinutes: Minutes;
+  longestOnlineMinutes: number;
   rupees: string;
 };
+
+/** The most whole slots that fit in what was picked, and never less than one slot. */
+const fitLongest = (minutes: number, slotMinutes: number) =>
+  Math.max(slotMinutes, Math.floor(minutes / slotMinutes) * slotMinutes);
 
 /** A new resource takes its settings from the latest one of its type, so most adds are two presses. */
 function detailsFor(type: ResourceType, resources: Resource[], like?: Resource): Details {
@@ -48,6 +54,7 @@ function detailsFor(type: ResourceType, resources: Resource[], like?: Resource):
     slotMinutes: (model?.slotMinutes as Minutes | undefined) ?? DEFAULT_SLOT_MINUTES,
     startIntervalMinutes:
       (model?.startIntervalMinutes as Minutes | undefined) ?? DEFAULT_START_INTERVAL_MINUTES,
+    longestOnlineMinutes: model?.longestOnlineMinutes ?? DEFAULT_LONGEST_ONLINE_MINUTES[type],
     rupees: model ? String(model.price.amount / CENTS_PER_RUPEE) : "",
   };
 }
@@ -67,7 +74,7 @@ function setUpsOf(resources: Resource[]) {
   return [...resources]
     .reverse()
     .filter((resource) => {
-      const setUp = `${resource.slotMinutes}/${resource.startIntervalMinutes}/${resource.price.amount}`;
+      const setUp = `${resource.slotMinutes}/${resource.startIntervalMinutes}/${resource.longestOnlineMinutes}/${resource.price.amount}`;
       if (seen.has(setUp)) return false;
       seen.add(setUp);
       return true;
@@ -103,10 +110,9 @@ function Flow({ venueId, resources, onAdded }: Props & { resources: Resource[] }
   const change = (fields: Partial<Details>) =>
     setDetails((current) => ({ ...current!, ...fields }));
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const submit = () => {
     if (!type || !details) return;
-    addResource.mutate(
+    return addResource.mutateAsync(
       {
         body: {
           venueId,
@@ -114,6 +120,7 @@ function Flow({ venueId, resources, onAdded }: Props & { resources: Resource[] }
           type,
           slotMinutes: details.slotMinutes,
           startIntervalMinutes: details.startIntervalMinutes,
+          longestOnlineMinutes: details.longestOnlineMinutes,
           price: lkr(Number(details.rupees)),
         },
       },
@@ -137,7 +144,7 @@ function Flow({ venueId, resources, onAdded }: Props & { resources: Resource[] }
         // The form starts from the newest; one chip per other way they are set up.
         const picked = like ?? sameType[0]?.id;
         return (
-          <Form className="grid gap-5" onSubmit={submit}>
+          <Form className="grid gap-5">
             {sameType.length > 1 && (
               <div role="group" aria-label={m.flow.copyLabel} className="flex flex-wrap gap-1.5">
                 {sameType.map((resource) => (
@@ -182,6 +189,7 @@ function Flow({ venueId, resources, onAdded }: Props & { resources: Resource[] }
                       details.startIntervalMinutes,
                       slotMinutes,
                     ) as Minutes,
+                    longestOnlineMinutes: fitLongest(details.longestOnlineMinutes, slotMinutes),
                   })
                 }
               />
@@ -193,6 +201,11 @@ function Flow({ venueId, resources, onAdded }: Props & { resources: Resource[] }
                 onChange={(startIntervalMinutes) => change({ startIntervalMinutes })}
                 longest={details.slotMinutes}
               />
+              <LongestOnlineTrack
+                slotMinutes={details.slotMinutes}
+                value={details.longestOnlineMinutes}
+                onChange={(longestOnlineMinutes) => change({ longestOnlineMinutes })}
+              />
               <div className="sm:w-64">
                 <PriceField
                   label={m.priceLabel}
@@ -201,11 +214,7 @@ function Flow({ venueId, resources, onAdded }: Props & { resources: Resource[] }
                 />
               </div>
             </div>
-            <LoadingButton
-              type="submit"
-              isPending={addResource.isPending}
-              className="justify-self-start"
-            >
+            <LoadingButton type="submit" onPress={submit} className="justify-self-start">
               {m.submit}
             </LoadingButton>
           </Form>

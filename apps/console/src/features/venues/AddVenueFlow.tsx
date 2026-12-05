@@ -1,11 +1,10 @@
 import { FieldError, Input, Label, TextField } from "@heroui/react";
 import { PhoneInput, phoneShown } from "@turftap/contract";
 import type { Venue } from "@turftap/contract/client";
-import { ApiError } from "@turftap/ui";
+import { ApiError, LoadingButton } from "@turftap/ui";
 import { Clock, MapPin, Phone, Type } from "lucide-react";
 import { useState } from "react";
 
-import { LoadingButton } from "../../components/LoadingButton";
 import { NextForm } from "../../components/NextForm";
 import { HUE_CLASS, sweepIndex } from "../../components/look";
 import { type FlowStep, StepFlow } from "../../components/StepFlow";
@@ -51,7 +50,7 @@ export function AddVenueFlow({ venues, onAdded }: Props) {
   const phoneError = PhoneInput.safeParse(phone).success ? undefined : m.phoneInvalid;
 
   const submit = () =>
-    addVenue.mutate(
+    addVenue.mutateAsync(
       { body: { name, address, phone, openingHours: hours.openingHours } },
       {
         onSuccess: (reply) => onAdded(reply.data),
@@ -156,7 +155,6 @@ export function AddVenueFlow({ venues, onAdded }: Props) {
               .map(({ name: venueName, openingHours }) => ({ name: venueName, openingHours }))}
           />
           <LoadingButton
-            isPending={addVenue.isPending}
             isDisabled={hours.openingHours.length === 0}
             onPress={submit}
             className="justify-self-start"

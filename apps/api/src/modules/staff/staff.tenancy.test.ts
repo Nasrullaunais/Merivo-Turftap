@@ -19,6 +19,7 @@ describe("staff tenant isolation", () => {
     tenantB = await createTenant();
     const added = await call("POST", "/v1/staff", asStaff(tenantB), {
       phone: uniquePhone(),
+      name: "Nadeesha",
       role: "MANAGER",
     });
     staffOfB = added.body.data.id;
@@ -45,9 +46,20 @@ describe("staff tenant isolation", () => {
 
   it("create_addsToTheCallersOwnTenantOnly", async () => {
     const phone = uniquePhone();
-    await call("POST", "/v1/staff", asStaff(tenantA), { phone, role: "OWNER" });
+    await call("POST", "/v1/staff", asStaff(tenantA), { phone, name: "Nadeesha", role: "OWNER" });
     const me = await call("GET", "/v1/me", { phone });
     expect(me.body.data.tenants.map((tenant: { id: number }) => tenant.id)).toEqual([tenantA.id]);
+  });
+
+  it("create_keepsEachTenantsOwnNameForTheSamePerson", async () => {
+    const phone = uniquePhone();
+    await call("POST", "/v1/staff", asStaff(tenantA), { phone, name: "Nimal", role: "MANAGER" });
+    await call("POST", "/v1/staff", asStaff(tenantB), { phone, name: "Mr Silva", role: "MANAGER" });
+    const nameAt = async (tenant: TestTenant) =>
+      (await call("GET", "/v1/staff?size=100", asStaff(tenant))).body.data.content.find(
+        (row: { phone: string }) => row.phone === phone,
+      ).name;
+    expect([await nameAt(tenantA), await nameAt(tenantB)]).toEqual(["Nimal", "Mr Silva"]);
   });
 
   it("createAndUpdate_cannotGiveSomeoneAnotherTenantsVenue", async () => {
@@ -56,6 +68,7 @@ describe("staff tenant isolation", () => {
     const limit = { allVenues: false, venueIds: [venueOfB] };
     const created = await call("POST", "/v1/staff", asStaff(tenantA), {
       phone: uniquePhone(),
+      name: "Nadeesha",
       role: "MANAGER",
       ...limit,
     });

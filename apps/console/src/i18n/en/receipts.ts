@@ -46,6 +46,8 @@ export default {
   zoomIn: "Zoom in",
   zoomOut: "Zoom out",
   allDone: "All caught up",
+  /** Read as "Couldn't load the receipts". */
+  theReceipts: "the receipts",
   checkedThisVisit: (count: number) =>
     `You checked ${count} ${plural(count, "receipt", "receipts")}`,
   checkNext: "Check next",
@@ -64,6 +66,11 @@ export default {
     checksPass: "Checks pass",
   },
   decided: { ACCEPTED: "Accepted", REJECTED: "Rejected" },
+  /** Someone else decided the receipt this person has open; the name may not be known. */
+  decidedElsewhere: {
+    ACCEPTED: (by: string | null) => (by ? `Already accepted by ${by}` : "Already accepted"),
+    REJECTED: (by: string | null) => (by ? `Already rejected by ${by}` : "Already rejected"),
+  },
   rejectReason: "Reason for rejecting",
   loading: "Loading receipts",
   empty: "No receipts waiting.",
@@ -87,6 +94,7 @@ export default {
   short: (money: string) => `${money} short`,
   over: (money: string) => `${money} over`,
   amountDue: "Amount due",
+  amountAccepted: "Amount accepted",
   amountRead: "Amount read",
   paidOn: "Paid on",
   bank: "Bank",
@@ -122,4 +130,14 @@ export default {
   /** Over the preview of what the customer is sent. */
   whatsAppTo: (name: string) => `WhatsApp to ${name.split(/\s+/)[0]}`,
   decisions: "Decision",
+  howMuchReceived: "How much was received?",
+  /** After an amount on its choice: "LKR 2,000 as read". */
+  asRead: "as read",
+  due: "due",
+  fullPrice: "full price",
+  otherAmount: "Other amount",
+  amountReceived: "Amount received (LKR)",
+  atMost: (money: string) => `At most ${money}, what's left of the price`,
+  leftToPay: (money: string) => `${money} left to pay at the venue`,
+  fullyPaid: "Fully paid",
 };

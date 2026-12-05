@@ -49,7 +49,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        220,
+        440,
         0
       ]
     },
@@ -66,7 +66,7 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        440,
+        660,
         -100
       ],
       "credentials": {
@@ -87,7 +87,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        660,
+        880,
         -100
       ]
     },
@@ -104,7 +104,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        440,
+        660,
         100
       ]
     },
@@ -128,9 +128,9 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT id::int AS id, message_id AS \"messageId\", body AS text, interactive, sent_at AS \"sentAt\"\nFROM fake_meta_messages\nWHERE phone_number_id = $1 AND to_wa_id = $2 AND id > $3\nORDER BY id\nLIMIT 100;",
+        "query": "SELECT\n  coalesce((\n    SELECT json_agg(m ORDER BY m.id) FROM (\n      SELECT id::int AS id, message_id AS \"messageId\", body AS text, interactive, sent_at AS \"sentAt\"\n      FROM fake_meta_messages\n      WHERE phone_number_id = $1 AND to_wa_id = $2 AND id > $3\n      ORDER BY id\n      LIMIT 100\n    ) AS m\n  ), '[]') AS messages,\n  -- Which of the customer's own messages the Assistant read, and whether it showed \"typing…\" then.\n  coalesce((\n    SELECT json_agg(json_build_object('messageId', message_id, 'typing', typing, 'readAt', read_at))\n    FROM fake_meta_reads\n    WHERE phone_number_id = $1 AND message_id = ANY($4::text[])\n  ), '[]') AS reads;",
         "options": {
-          "queryReplacement": "={{ [String($json.body.phoneNumberId ?? ''), String($json.body.to ?? ''), Number($json.body.afterId ?? 0)] }}"
+          "queryReplacement": "={{ [String($json.body.phoneNumberId ?? ''), String($json.body.to ?? ''), Number($json.body.afterId ?? 0), ($json.body.sentIds ?? []).map(String)] }}"
         }
       },
       "id": "db000000-0000-4000-8000-00000000002e",
@@ -152,7 +152,7 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ { messages: $input.all().map((i) => i.json).filter((m) => m.messageId) } }}",
+        "responseBody": "={{ { messages: $json.messages, reads: $json.reads } }}",
         "options": {}
       },
       "id": "5e5d0000-0000-4000-8000-00000000002f",
@@ -261,7 +261,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Like Meta's GET /<media id>: where to download it, for a caller with the access token.\nconst PRETEND_META_TOKEN = 'pretend-meta-token'; // n8n/setup.ts gives the Assistant this token\nconst signedIn = $('Media Info In').item.json.headers?.authorization === 'Bearer ' + PRETEND_META_TOKEN;\nif (!signedIn) return { json: { status: 401, body: { error: { message: 'Invalid OAuth access token', type: 'OAuthException', code: 190 } } } };\nif (!$json.id) return { json: { status: 404, body: { error: { message: 'Unsupported get request', type: 'OAuthException', code: 100 } } } };\nconst url = $env.WHATSAPP_GRAPH_URL + '/' + $json.id + '/file';\nreturn {\n  json: {\n    status: 200,\n    body: { messaging_product: 'whatsapp', url, mime_type: $json.mime_type, sha256: $json.sha256, file_size: String($json.file_size), id: $json.id },\n  },\n};"
+        "jsCode": "// Like Meta's GET /<media id>: where to download it, for a caller with the access token.\nconst PRETEND_META_TOKEN = 'pretend-meta-token'; // n8n/setup.sh gives the Assistant this token\nconst signedIn = $('Media Info In').item.json.headers?.authorization === 'Bearer ' + PRETEND_META_TOKEN;\nif (!signedIn) return { json: { status: 401, body: { error: { message: 'Invalid OAuth access token', type: 'OAuthException', code: 190 } } } };\nif (!$json.id) return { json: { status: 404, body: { error: { message: 'Unsupported get request', type: 'OAuthException', code: 100 } } } };\nconst url = $env.WHATSAPP_GRAPH_URL + '/' + $json.id + '/file';\nreturn {\n  json: {\n    status: 200,\n    body: { messaging_product: 'whatsapp', url, mime_type: $json.mime_type, sha256: $json.sha256, file_size: String($json.file_size), id: $json.id },\n  },\n};"
       },
       "id": "db380000-0000-4000-8000-000000000007",
       "name": "Media Reply",
@@ -331,7 +331,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Like Meta's media download: the bytes, for a caller with the access token.\nconst PRETEND_META_TOKEN = 'pretend-meta-token'; // n8n/setup.ts gives the Assistant this token\nconst signedIn = $('File In').item.json.headers?.authorization === 'Bearer ' + PRETEND_META_TOKEN;\nif (!signedIn) return { json: { status: 401, body: { error: { message: 'Invalid OAuth access token', type: 'OAuthException', code: 190 } } } };\nif (!$json.id) return { json: { status: 404, body: { error: { message: 'Media not found', type: 'OAuthException', code: 100 } } } };\nconst binary = await this.helpers.prepareBinaryData(Buffer.from($json.data, 'base64'), 'media', $json.mime_type);\nreturn { json: { status: 200 }, binary: { data: binary } };"
+        "jsCode": "// Like Meta's media download: the bytes, for a caller with the access token.\nconst PRETEND_META_TOKEN = 'pretend-meta-token'; // n8n/setup.sh gives the Assistant this token\nconst signedIn = $('File In').item.json.headers?.authorization === 'Bearer ' + PRETEND_META_TOKEN;\nif (!signedIn) return { json: { status: 401, body: { error: { message: 'Invalid OAuth access token', type: 'OAuthException', code: 190 } } } };\nif (!$json.id) return { json: { status: 404, body: { error: { message: 'Media not found', type: 'OAuthException', code: 100 } } } };\nconst binary = await this.helpers.prepareBinaryData(Buffer.from($json.data, 'base64'), 'media', $json.mime_type);\nreturn { json: { status: 200 }, binary: { data: binary } };"
       },
       "id": "db380000-0000-4000-8000-000000000011",
       "name": "File Reply",
@@ -406,6 +406,78 @@
         880,
         1100
       ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fe7a0000-0000-4000-8000-000000000001",
+              "leftValue": "={{ $json.body?.status === 'read' && typeof $json.body?.message_id === 'string' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "fe7a0000-0000-4000-8000-000000000001",
+      "name": "Read Receipt?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        220,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Like Meta: the customer's message turns blue, and with typing_indicator they see \"typing…\".\nINSERT INTO fake_meta_reads (phone_number_id, message_id, typing)\nVALUES ($1, $2, $3::boolean)\nON CONFLICT (phone_number_id, message_id) DO UPDATE SET typing = EXCLUDED.typing, read_at = now();",
+        "options": {
+          "queryReplacement": "={{ [$json.params.phoneNumberId, $json.body.message_id, String($json.body.typing_indicator?.type === 'text')] }}"
+        }
+      },
+      "id": "fe7a0000-0000-4000-8000-000000000002",
+      "name": "Keep Read",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        440,
+        -360
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "n8nOwnDatabase01",
+          "name": "n8n database"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { success: true } }}",
+        "options": {}
+      },
+      "id": "fe7a0000-0000-4000-8000-000000000003",
+      "name": "Answer Read",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        660,
+        -360
+      ]
     }
   ],
   "connections": {
@@ -413,7 +485,7 @@
       "main": [
         [
           {
-            "node": "Can Send?",
+            "node": "Read Receipt?",
             "type": "main",
             "index": 0
           }
@@ -571,6 +643,35 @@
         [
           {
             "node": "Refuse File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Receipt?": {
+      "main": [
+        [
+          {
+            "node": "Keep Read",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Can Send?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep Read": {
+      "main": [
+        [
+          {
+            "node": "Answer Read",
             "type": "main",
             "index": 0
           }

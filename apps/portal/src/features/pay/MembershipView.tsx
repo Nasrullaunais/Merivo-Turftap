@@ -5,17 +5,19 @@ import { getMembershipQueryKey } from "@turftap/contract/client/react-query";
 import { ArrowRight } from "lucide-react";
 import { useEffect } from "react";
 
-import { TONE_CLASS } from "../../components/look";
+import { GlassPill } from "../../components/GlassPill";
+import { Journey } from "../../components/Journey";
 import { MEMBERSHIP_ICONS, MEMBERSHIP_TONES } from "../../components/membershipLook";
 import { MembershipTicket } from "../../components/MembershipTicket";
-import { Journey } from "../../components/Journey";
+import type { Offer } from "../../components/sportLook";
 import m from "../../i18n/en/memberships";
 import slots from "../../i18n/en/slots";
 import { useNow } from "../../lib/time/useNow";
 import { Outcome } from "./Outcome";
-import { PaySteps } from "./PaySteps";
+import { WaitingForPayment } from "./WaitingForPayment";
 
 const TICK_MS = 1000;
+const OFFERS: Offer[] = ["GYM"];
 
 type Props = { membership: Membership; venue: Venue };
 
@@ -34,7 +36,6 @@ export function MembershipView({ membership, venue }: Props) {
       });
   }, [timedOut, membership.id, queryClient]);
 
-  const Stamp = MEMBERSHIP_ICONS[view];
   const ticket = (
     <MembershipTicket
       planName={membership.planName}
@@ -43,28 +44,24 @@ export function MembershipView({ membership, venue }: Props) {
       endsOn={membership.endsOn}
       holder={membership.customerName}
       stamp={
-        <span key={view} className={`${TONE_CLASS[MEMBERSHIP_TONES[view]]} tt-pill animate-tt-pop`}>
-          <Stamp size={13} aria-hidden />
+        <GlassPill key={view} tone={MEMBERSHIP_TONES[view]} live={view === "AWAITING_PAYMENT"}>
           {m.status[view]}
-        </span>
+        </GlassPill>
       }
     />
   );
 
   if (view === "AWAITING_PAYMENT") {
     return (
-      <div className="mx-auto grid w-full max-w-lg gap-6 lg:max-w-5xl lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-8">
-        <PaySteps
-          payable={membership}
-          paysFor={{ membershipId: membership.id }}
-          leftMs={leftMs}
-          venuePhone={venue.phone}
-          timeZone={venue.timeZone}
-        />
-        <aside className="animate-tt-card-in [animation-delay:280ms] lg:sticky lg:top-20">
-          {ticket}
-        </aside>
-      </div>
+      <WaitingForPayment
+        key={view}
+        offers={OFFERS}
+        payable={membership}
+        paysFor={{ membershipId: membership.id }}
+        leftMs={leftMs}
+        venue={venue}
+        ticket={ticket}
+      />
     );
   }
 
@@ -72,14 +69,11 @@ export function MembershipView({ membership, venue }: Props) {
     <Link
       to="/plans/$planId"
       params={{ planId: membership.planId }}
-      className="tt-t1 group inline-flex h-10 items-center gap-1.5 rounded-full bg-accent px-5 text-sm font-medium text-accent-foreground hover:bg-[var(--accent-hover)] active:scale-[0.97]"
+      className="tt-volt-button tt-volt-arrive text-lg"
+      style={{ "--tt-arrive-delay": "520ms" } as React.CSSProperties}
     >
       {m.done.again}
-      <ArrowRight
-        size={16}
-        aria-hidden
-        className="transition-transform group-hover:translate-x-0.5"
-      />
+      <ArrowRight size={20} aria-hidden />
     </Link>
   );
   const outcome = {
@@ -113,14 +107,18 @@ export function MembershipView({ membership, venue }: Props) {
         ? 4
         : undefined;
   return (
-    <div key={view} className="mx-auto grid w-full max-w-lg gap-5">
-      <Outcome tone={MEMBERSHIP_TONES[view]} icon={MEMBERSHIP_ICONS[view]} {...outcome} />
-      {journeyAt !== undefined && (
-        <div className="tt-panel animate-tt-rise p-5 [animation-delay:260ms]">
+    <Outcome
+      key={view}
+      offers={OFFERS}
+      tone={MEMBERSHIP_TONES[view]}
+      icon={MEMBERSHIP_ICONS[view]}
+      {...outcome}
+      journey={
+        journeyAt !== undefined && (
           <Journey online at={journeyAt} checking={view === "AWAITING_CHECK"} what="membership" />
-        </div>
-      )}
-      <div className="animate-tt-card-in [animation-delay:320ms]">{ticket}</div>
-    </div>
+        )
+      }
+      ticket={ticket}
+    />
   );
 }

@@ -2,6 +2,19 @@ import { CENTS_PER_RUPEE, type Money } from "@turftap/contract";
 
 import { BadRequest, constraintErrors, Conflict, NotFound } from "../../lib/errors";
 
+const MINUTES_PER_HOUR = 60;
+
+/** "3 hours", "1 hour 30 minutes", "45 minutes". */
+function lengthOf(minutes: number) {
+  const hours = Math.floor(minutes / MINUTES_PER_HOUR);
+  const rest = minutes % MINUTES_PER_HOUR;
+  const parts = [
+    hours > 0 && `${hours} hour${hours === 1 ? "" : "s"}`,
+    rest > 0 && `${rest} minutes`,
+  ];
+  return parts.filter(Boolean).join(" ");
+}
+
 export const bookingErrors = {
   notFound: (id: number) => new NotFound("tt_bkg_001", `Booking ${id} was not found`),
   slotTaken: () => new Conflict("tt_bkg_002", "That slot was just taken. Please pick another time"),
@@ -38,6 +51,15 @@ export const bookingErrors = {
     new Conflict(
       "tt_bkg_012",
       `The price is now ${price.currency} ${(price.amount / CENTS_PER_RUPEE).toLocaleString("en-US")}. Please confirm the new price`,
+    ),
+  longerThanOnline: (
+    resource: { name: string; longestOnlineMinutes: number },
+    venue: { name: string; phone: string },
+  ) =>
+    new BadRequest(
+      "tt_bkg_013",
+      `Online bookings of ${resource.name} can be up to ${lengthOf(resource.longestOnlineMinutes)}. For longer, please call ${venue.name} on ${venue.phone}`,
+      [{ field: "slots", message: `At most ${lengthOf(resource.longestOnlineMinutes)}` }],
     ),
   seriesAllSkipped: () =>
     new BadRequest("tt_bkg_011", "Every week is skipped, so there is nothing to book", [

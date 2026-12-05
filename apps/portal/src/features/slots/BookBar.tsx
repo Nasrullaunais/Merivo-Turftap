@@ -1,4 +1,4 @@
-import { Button, Skeleton } from "@heroui/react";
+import { Skeleton } from "@heroui/react";
 import type { Money } from "@turftap/contract";
 import { formatMoney } from "@turftap/ui";
 import { ArrowRight, X } from "lucide-react";
@@ -18,8 +18,8 @@ type Props = {
 };
 
 /**
- * Rises from the bottom while the chosen block is scrolled away, with the total the server will charge.
- * It keeps showing the last values while it slides away or a new price loads, so nothing blinks.
+ * A cobalt bar floating above the phone dock while the chosen ticket is scrolled away, with the
+ * server's total. It keeps the last values while it slides away or a new price loads, so nothing blinks.
  */
 export function BookBar({ open, times, day, price, onBook, onClear }: Props) {
   const [kept, setKept] = useState({ times, day, price });
@@ -33,45 +33,43 @@ export function BookBar({ open, times, day, price, onBook, onClear }: Props) {
       inert={!open}
       data-open={open}
       style={{ viewTransitionName: "tt-book-bar" }}
-      className="fixed inset-x-0 bottom-[var(--tt-nav-space)] z-20 translate-y-full px-3 pb-3 sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] opacity-0 transition-[translate,opacity] duration-300 ease-[var(--tt-ease)] data-[open=true]:translate-y-0 data-[open=true]:opacity-100"
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--tt-nav-space)+0.5rem)] z-30 translate-y-[calc(100%+1.5rem)] scale-95 px-3 opacity-0 transition-[translate,opacity,scale] duration-400 ease-[var(--tt-ease)] data-[open=true]:pointer-events-auto data-[open=true]:translate-y-0 data-[open=true]:scale-100 data-[open=true]:opacity-100 sm:bottom-[max(1rem,env(safe-area-inset-bottom))]"
     >
       <div
         role="region"
         aria-label={m.book}
-        className="tt-glass mx-auto flex max-w-xl items-center gap-3 rounded-2xl border border-[var(--tt-line)] p-3 pl-4 shadow-[var(--tt-shadow-raised)]"
+        className="tt-book-bar mx-auto flex max-w-xl items-center gap-3 p-2 pl-2.5"
       >
-        <button
-          type="button"
-          aria-label={m.clear}
-          onClick={onClear}
-          className="tt-t1 grid size-8 shrink-0 place-items-center rounded-full text-muted hover:bg-[var(--tt-hover)] hover:text-foreground active:scale-95"
-        >
+        <button type="button" aria-label={m.clear} onClick={onClear} className="tt-clear shrink-0">
           <X size={18} aria-hidden />
         </button>
-        <div className="grid min-w-0 flex-1">
-          <span key={shown.times} className="animate-tt-fade truncate font-semibold tabular-nums">
+        <div className="grid min-w-0 flex-1 gap-1">
+          <span
+            key={shown.times}
+            className="tt-display animate-tt-fade truncate text-[1.375rem] sm:text-2xl"
+          >
             {shown.times}
           </span>
-          <span className="flex items-center gap-1.5 text-sm text-muted">
-            {shown.day}
+          <span className="flex items-center gap-1.5 text-xs text-white/70">
+            <span className="font-semibold text-sky">{shown.day}</span>
             <span aria-hidden>·</span>
             {shown.price ? (
               <span
                 key={shown.price.amount}
                 data-loading={open && !price}
-                className="tt-t1 animate-tt-pop font-semibold text-foreground tabular-nums data-[loading=true]:opacity-50"
+                className="tt-t1 animate-tt-pop font-semibold text-white tabular-nums data-[loading=true]:opacity-50"
               >
                 {formatMoney(shown.price)}
               </span>
             ) : (
-              <Skeleton className="h-4 w-16 rounded-md" />
+              <Skeleton className="h-3.5 w-16 rounded-md bg-white/15" />
             )}
           </span>
         </div>
-        <Button onPress={onBook} className="shrink-0">
+        <button type="button" onClick={onBook} className="tt-volt-button !min-h-12 shrink-0 !px-5">
           {m.book}
-          <ArrowRight size={16} aria-hidden />
-        </Button>
+          <ArrowRight size={18} aria-hidden />
+        </button>
       </div>
     </div>
   );

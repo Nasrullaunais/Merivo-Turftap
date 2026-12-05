@@ -1,14 +1,13 @@
 import { Button, Skeleton } from "@heroui/react";
 import type { HistoryEntry, Venue } from "@turftap/contract/client";
-import { onVenueClock } from "@turftap/ui";
+import { LoadingButton, onVenueClock } from "@turftap/ui";
 import { ChevronDown, CircleDot, History, SearchX, X } from "lucide-react";
 import { useState } from "react";
 
 import { Avatar } from "../../components/Avatar";
 import { EmptyState } from "../../components/EmptyState";
-import { ACTOR_ICONS } from "../../components/historyLook";
+import { ACTOR_ICONS, actorShown } from "../../components/historyLook";
 import { HistoryEntries } from "../../components/HistoryTimeline";
-import { LoadingButton } from "../../components/LoadingButton";
 import { sweepIndex } from "../../components/look";
 import { SmoothHeight } from "../../components/SmoothHeight";
 import { dayHeading, type HistoryDay, useHistoryDays } from "../../components/useHistoryDays";
@@ -157,7 +156,7 @@ function DayPage({ date, isToday }: { date: string; isToday: boolean }) {
       aria-hidden
       className={`grid w-11 shrink-0 justify-items-center rounded-xl py-1 leading-none ${isToday ? "bg-accent text-accent-foreground shadow-[0_6px_14px_-6px_var(--accent)]" : "border border-[var(--tt-line)] bg-[var(--tt-field)]"}`}
     >
-      <span className={`text-[0.6875rem] font-medium ${isToday ? "opacity-85" : "text-muted"}`}>
+      <span className={`text-[0.6875rem] font-medium ${isToday ? "opacity-90" : "text-muted"}`}>
         {m.weekday(date)}
       </span>
       <span className="pt-0.5 text-lg font-semibold tabular-nums">{Number(day)}</span>
@@ -169,22 +168,22 @@ function DayPage({ date, isToday }: { date: string; isToday: boolean }) {
 function Faces({ entries }: { entries: HistoryEntry[] }) {
   const who = new Map<string, HistoryEntry>();
   for (const entry of entries) {
-    const key = entry.actorName ?? entry.actorType;
+    const key = actorShown(entry);
     if (!who.has(key)) who.set(key, entry);
   }
   const all = [...who.values()];
   const shown = all.slice(0, FACES_SHOWN);
   const more = all.length - shown.length;
-  const names = all.map((entry) => entry.actorName ?? m.actors[entry.actorType]);
+  const names = all.map(actorShown);
   return (
     <div className="flex shrink-0 items-center ps-1.5">
       <span className="sr-only">{m.whoThatDay(names)}</span>
       {shown.map((entry, index) => {
         const Icon = ACTOR_ICONS[entry.actorType];
-        const name = entry.actorName ?? m.actors[entry.actorType];
+        const name = actorShown(entry);
         return (
           <span
-            key={entry.actorName ?? entry.actorType}
+            key={name}
             title={name}
             style={sweepIndex(index)}
             className="-ms-1.5 grid animate-tt-pop rounded-full [animation-delay:calc(var(--i)*60ms+150ms)] transition-transform duration-(--tt-dur-2) ease-(--tt-ease-pop) hover:z-10 hover:-translate-y-0.5"

@@ -17,7 +17,7 @@ import m from "../../i18n/en/blockedTimes";
 import dates from "../../i18n/en/dates";
 import { useResourceVenue } from "../../lib/resources/useResourceVenue";
 import { useNow } from "../../lib/time/useNow";
-import { openSpan, partsOn, type Span, weekSpan } from "./blockModel";
+import { openParts, openSpan, partsOn, type Span, weekSpan } from "./blockModel";
 import { useBlockedTimes, useClosedDays } from "./useBlockedTimes";
 import { useUnblockTime } from "./useChangeBlockedTimes";
 
@@ -123,6 +123,7 @@ function TwoWeeks({ venue, blocks, onBlock, onShow }: TwoWeeksProps) {
       >
         {days.map((date, index) => {
           const open = closedDays?.has(date) ? undefined : openSpan(venue.openingHours, date);
+          const stretches = open ? openParts(venue.openingHours, date) : [];
           const parts = partsOn(blocks, date, venue.timeZone);
           const count = new Set(parts.map((part) => part.item.id)).size;
           return (
@@ -132,6 +133,7 @@ function TwoWeeks({ venue, blocks, onBlock, onShow }: TwoWeeksProps) {
                 isToday={index === 0}
                 nowMinute={index === 0 ? clock.minute : undefined}
                 open={open}
+                stretches={stretches}
                 scale={scale}
                 parts={parts}
                 label={!open && !count ? m.timeline.closed(date) : m.timeline.day(date, count)}
@@ -172,6 +174,7 @@ type ColumnProps = {
   isToday: boolean;
   nowMinute?: number;
   open?: Span;
+  stretches: Span[];
   scale: Span;
   parts: Span[];
   label: string;
@@ -184,6 +187,7 @@ function DayColumn({
   isToday,
   nowMinute,
   open,
+  stretches,
   scale,
   parts,
   label,
@@ -215,12 +219,13 @@ function DayColumn({
         aria-hidden
         className={`relative h-20 w-full overflow-hidden rounded-lg border transition-[border-color,background-color,box-shadow] duration-(--tt-dur-1) ${open ? "border-[var(--tt-line)] bg-[var(--tt-field)]" : "border-transparent bg-[var(--tt-field)] tt-striped tt-tone-off"} ${isFree ? "group-hover:border-dashed group-hover:border-accent group-hover:bg-accent-soft group-focus-visible:border-accent" : ""} ${isToday && open ? "ring-1 ring-accent/45" : ""}`}
       >
-        {open && (
+        {stretches.map((stretch) => (
           <span
+            key={stretch.from}
             className={`absolute inset-x-0 bg-[var(--tt-panel)] transition-opacity duration-(--tt-dur-1) ${isFree ? "group-hover:opacity-0" : ""}`}
-            style={{ top: top(open.from), height: height(open.from, open.to) }}
+            style={{ top: top(stretch.from), height: height(stretch.from, stretch.to) }}
           />
-        )}
+        ))}
         {showNow && (
           <span
             className="absolute inset-x-0 top-0 bg-[var(--tt-hover)]"
@@ -347,8 +352,7 @@ function BlockRows({ blocks, venue, canUnblock, pointed }: RowsProps) {
                   icon={LockOpen}
                   label={m.unblockFor(window)}
                   hint={m.unblock}
-                  isPending={unblock.isPending && unblock.variables?.path.id === block.id}
-                  onPress={() => unblock.mutate({ path: { id: block.id } })}
+                  onPress={() => unblock.mutateAsync({ path: { id: block.id } })}
                 />
               )
             }

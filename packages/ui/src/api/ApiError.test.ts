@@ -20,6 +20,10 @@ describe("toApiError", () => {
 
   it("handlesANetworkFailureWithNoReply", () => {
     const error = toApiError(new TypeError("Failed to fetch"), undefined);
-    expect(error).toMatchObject({ status: 0, message: "Failed to fetch", fieldErrors: [] });
+    expect(error).toMatchObject({
+      status: 0,
+      message: "Can't reach TurfTap. Check your internet connection.",
+      fieldErrors: [],
+    });
   });
 });

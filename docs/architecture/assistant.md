@@ -7,10 +7,14 @@ The Assistant is an n8n workflow ([ADR 0006](../adr/0006-n8n-receives-chats.md))
 ```mermaid
 flowchart TD
   wa[Meta webhook: message to a tenant's number] --> norm[Normalise: phone in +94 format, text, photo or PDF]
-  norm --> tenant[GET /v1/whatsapp-numbers?phoneNumberId= → tenant]
+  norm --> once{First delivery<br/>of this message?}
+  once -- no --> drop[No reply]
+  once -- yes --> turn[Wait 2 s for more typed messages,<br/>and for this chat's answer in progress]
+  turn --> tenant[GET /v1/whatsapp-numbers?phoneNumberId= → tenant]
   tenant --> off{Tenant on?}
   off -- no --> stop[No reply]
-  off -- yes --> cust[GET /v1/customers?phone= → known or new]
+  off -- yes --> typing[Mark read, show typing…]
+  typing --> cust[GET /v1/customers?phone= → known or new]
   cust --> photo{Photo or PDF?}
   photo -- yes --> waiting{How many bookings or<br/>memberships await payment?}
   waiting -- one --> pick[Save a receipt Chat Offer:<br/>is it for this one?]
@@ -32,7 +36,10 @@ flowchart TD
 - **The AI only reads (D-47).** Its tools call `GET` routes; the two offer tools also save a Chat Offer in n8n's database. Booking and cancelling happen in a fixed n8n step, only when a later message says yes to that exact Chat Offer (see [Booking and cancelling](#booking-and-cancelling)). Receipts are sent by a fixed step too (see [Receipts](#receipts)).
 - **Every API call** sends the assistant key plus `X-Tenant-Id` and `X-Customer-Phone` ([tenancy.md](tenancy.md)). The API applies the same rules as the portal. The Assistant gets no extra powers.
 - **Chat memory** uses n8n's Postgres chat memory in the **n8n database**, keyed by `tenantId:phone`, in `n8n_chat_histories` from [`n8n/schema.sql`](../../n8n/schema.sql). n8n's own table has no time, so ours adds `created_at`; before each answer, **Forget Old Chats** deletes every chat whose newest message is over 30 minutes old, so 30 minutes of silence starts a fresh chat. n8n never connects to the app database.
-- **AI model:** Gemini (the newest stable Flash), through the `Gemini` credential. The model name lives only in the workflow, so changing it is an n8n change only.
+- **Whole turns in memory.** The memory keeps each answer's tool calls and tool answers too, and reads only the last 30 messages (twice its `contextWindowLength` of 15). Cut in the middle of an answer, the history starts with a tool call, which Gemini refuses, so every later message would get the sorry reply. **Forget Old Chats** therefore also deletes the chat's oldest whole turns, keeping at most 30 messages that start with a customer message.
+- **Each message once, one answer at a time.** **Note Message** keeps every message's Meta id in `assistant_inbox`; Meta may deliver a message again, and a second delivery stops there. People often type a few short messages in a row ("hi", "futsal", "tomorrow 7?"): a typed message, or a tap on a plain choice, waits 2 seconds (**Wait For More**), and only the newest of a run of them goes on, with all their words, one per line. A tap on an offer button and a photo or file go on alone, at once. **Take Turn** also holds a message while the same chat's previous answer is still being worked on (**Wait For Earlier Answer**, up to 90 seconds), so the answer to a quick follow-up sees the one before it. **End Turn** marks the messages answered after the reply is sent.
+- **Blue ticks and "typing…" at once.** Once the tenant is known to be on, **Show Typing** tells Meta the newest message was read and shows "typing…" ([Meta's typing indicator](https://developers.facebook.com/docs/whatsapp/cloud-api/typing-indicators)), so the customer knows an answer is coming while Gemini works. Meta drops it when the reply is sent, or after 25 seconds. A turned-off tenant never shows it, since no answer follows, and a failure of this step never stops the answer.
+- **AI model:** Gemini (the newest stable Flash), through the `Gemini` credential. The model name lives only in the workflow, so changing it is an n8n change only. Calls go through the **Gemini relay** ([`n8n/gemini-relay.ts`](../../n8n/gemini-relay.ts)), which asks Gemini to think less, since n8n's Gemini step can't: it halves the typical reply time ([ADR 0014](../adr/0014-gemini-relay.md)). If the relay is down, every customer gets the sorry reply.
 - **Language (D-45):** the agent replies the way the customer wrote: English, Sinhala or Tamil, and in English letters when they typed Sinhala or Tamil in English letters.
 - **Only TurfTap data.** The prompt says to answer only from what it was given and from tool answers; when unsure, it says so and gives the venue's phone.
 - **Unknown or stuck:** the reply includes the venue's phone number (`AST-06`). One active venue: its name and phone in one sentence. Several: a list of each with its phone.
@@ -48,7 +55,7 @@ flowchart TD
 
 | Tool | API call |
 |---|---|
-| `find_free_times` | `GET /v1/availability?date=&free=true`, with `venueId`, `type`, `from`, `to` when the AI gives them |
+| `find_free_times` | `GET /v1/availability?date=&free=true` for each date the AI gives, up to 7 in one call, with `venueId`, `type`, `from`, `to` when the AI gives them. A question about several days takes one tool call, not one per day |
 | `my_bookings` | `GET /v1/bookings?from=<now>`: the customer's upcoming bookings, each with its `bookingId` |
 | `my_memberships` | `GET /v1/memberships`: the customer's memberships, newest first |
 | `offer_booking` | `GET /v1/availability` for that one start time (free? exact price?) and `GET /v1/bookings?status=AWAITING_PAYMENT` (D-07), then saves a `book` Chat Offer. A new customer's name is required |
@@ -70,7 +77,7 @@ flowchart TD
 
 Stories `AST-02`, `AST-04`; decisions D-47, D-48. The agent never books or cancels. It makes a **Chat Offer**, the customer says yes in a later message, and a fixed step does it.
 
-**The offer.** `offer_booking` or `offer_cancel` checks what it can first (free, price, D-07, cancellable) and, if all is well, saves one row in `assistant_chat_offers` ([`n8n/schema.sql`](../../n8n/schema.sql)):
+**The offer.** A Chat Offer is one booking of one resource, and D-07 lets one booking wait for payment at a time, so a customer wanting two courts at once gets the first offered and is told the next can be booked once its receipt is sent, or to call the venue. `offer_booking` or `offer_cancel` checks what it can first (free, price, D-07, cancellable) and, if all is well, saves one row in `assistant_chat_offers` ([`n8n/schema.sql`](../../n8n/schema.sql)):
 
 | Column | What |
 |---|---|
@@ -112,6 +119,7 @@ Story `AST-03`. A customer pays by bank transfer and sends the Transfer Receipt 
 | Waiting | What happens |
 |---|---|
 | None | Nothing is sent. The agent checks the customer's bookings and memberships and says why, for example that the venue is already checking their receipt |
+| None, while a booking Chat Offer waits for their yes | Nothing is sent. The agent asks them to say yes to the booking first, with its Yes and No again, and then to send the receipt |
 | One | **Save Receipt Offer** saves a `receipt` Chat Offer with the photo's Meta media id and the one thing waiting. The agent asks if the photo is the receipt for it, with Yes and No (`offer-yes-<id>`, `offer-no-<id>`), read like a booking's (D-49). Yes sends it, through **Take Offer** as for bookings |
 | Several | The same Chat Offer, with each thing waiting. The agent asks which one; the reply's choices are those things, with ids `offer-pick-<offer id>-<n>`. A tap is exact; typed words ("the gym one", "2") go to **Offer Check**, which answers with the number, `NO` or `OTHER`. A pick sends it |
 
@@ -149,7 +157,7 @@ Secrets live in n8n, never in the export. HTTP steps use n8n **credentials**; Co
 |---|---|---|
 | `TurfTap API (Assistant key)` | Header credential | `Authorization: Assistant <ASSISTANT_API_KEY>` |
 | `WhatsApp Cloud API` | Header credential | `Authorization: Bearer <Meta access token>` |
-| `Gemini` | Google Gemini credential | `GEMINI_API_KEY`, the AI model's key |
+| `Gemini` | Google Gemini credential | `GEMINI_API_KEY`, the AI model's key; its host is the Gemini relay, `http://gemini-relay:8790` |
 | `n8n database` | Postgres credential | n8n's own database, for chat memory and the other tables in [`n8n/schema.sql`](../../n8n/schema.sql) |
 | `TURFTAP_API_URL` | Environment | Where the API is |
 | `WHATSAPP_GRAPH_URL` | Environment | Meta's Graph API with its version, like `https://graph.facebook.com/v23.0` |
@@ -160,13 +168,22 @@ The Code steps also need `NODE_FUNCTION_ALLOW_BUILTIN=crypto` for the signature 
 
 ## Running it locally
 
-There's no Meta locally, so another workflow, **pretend Meta** ([`n8n/workflows/fake-meta.json`](../../n8n/workflows/fake-meta.json)), stands in for Meta's Graph API: `WHATSAPP_GRAPH_URL` points at it, it keeps every message the Assistant sends in `fake_meta_messages` (text, reply buttons and lists) and hands them back from `POST /webhook/fake-meta/inbox`. For receipts it also keeps the photos and files a customer "sent" in `fake_meta_media`: `POST /webhook/fake-meta/media` with `{ mimeType, data }` (base64) stores one and answers its id, and the Assistant fetches it like Meta's media, with the access token. The Assistant itself runs exactly as it will live; only that address changes.
+There's no Meta locally, so another workflow, **pretend Meta** ([`n8n/workflows/fake-meta.json`](../../n8n/workflows/fake-meta.json)), stands in for Meta's Graph API: `WHATSAPP_GRAPH_URL` points at it, it keeps every message the Assistant sends in `fake_meta_messages` (text, reply buttons and lists) and hands them back from `POST /webhook/fake-meta/inbox`. It also keeps the Assistant's read receipts, with or without "typing…", in `fake_meta_reads`; the inbox returns them for the customer message ids given in `sentIds`. For receipts it also keeps the photos and files a customer "sent" in `fake_meta_media`: `POST /webhook/fake-meta/media` with `{ mimeType, data }` (base64) stores one and answers its id, and the Assistant fetches it like Meta's media, with the access token. The Assistant itself runs exactly as it will live; only that address changes.
 
 ```bash
 bun run assistant:setup   # n8n tables, credentials made from .env, the workflows; run again after pulling changes
 bun run emulator          # WhatsApp-style chat on http://localhost:5175
 ```
 
-The **chat emulator** ([`tools/chat-emulator`](../../tools/chat-emulator), adapted from GenexoAI's) sends each message the way Meta does, signed with the app secret from `.env`, to the business number picked in its settings, and shows the answers from pretend Meta's inbox, with their reply buttons and lists. Tapping one sends the tap the way Meta does. The paperclip sends a photo or file, with the typed text as its caption. It's a testing tool, so the portal and console rules don't apply to it. Opened with `?business=<Meta id>&phone=<customer phone>&name=<business>`, as `bun run demo` does, it starts with those settings and looks like the customer's chat with that business.
+The **chat emulator** ([`tools/chat-emulator`](../../tools/chat-emulator), adapted from GenexoAI's) sends each message the way Meta does, signed with the app secret from `.env`, to the business number picked in its settings (tap the business's name, as for contact info in WhatsApp), and shows the answers from pretend Meta's inbox, with their reply buttons and lists. Tapping one sends the tap the way Meta does. A message's ticks turn blue, and "typing…" shows, only when the Assistant says so through pretend Meta, as on a phone. The paperclip sends a file and the camera a photo, with the typed text as the caption. It copies WhatsApp's look, light or dark like the computer. It's a testing tool, so the portal and console rules don't apply to it. Opened with `?business=<Meta id>&phone=<customer phone>&name=<business>`, as `bun run demo` does, it starts with those settings and looks like the customer's chat with that business.
 
 n8n runs in Docker and reaches the API on your computer at `host.docker.internal`. If your computer runs the `ufw` firewall, let Docker's networks through to the API once: `sudo ufw allow in from 172.16.0.0/12 to any port 3000 proto tcp`.
+
+## On the demo server
+
+The dev and demo server runs the Assistant the same way, with pretend Meta, so venue owners can try it on their phones ([deployment.md](deployment.md#demo)):
+
+- n8n runs from `compose.prod.yaml` with the same settings as locally, except `TURFTAP_API_URL` is `http://api:3000`. Its app secret and verify token are made up for that server, never Meta's real ones.
+- Each release runs `n8n/setup.sh`, the same script as `bun run assistant:setup`, after the API is up.
+- Caddy serves the built emulator at `chat.<domain>`, behind the demo key like the other addresses. Only `/webhook/whatsapp`, `/webhook/fake-meta/inbox` and `/webhook/fake-meta/media` go through to n8n.
+- The emulator reads the app secret from `/emulator-settings.json` when it starts: Vite serves it from `.env` locally, and Caddy from the server's `.env`. Anyone with the demo link can sign messages, which only reach pretend Meta's chats.

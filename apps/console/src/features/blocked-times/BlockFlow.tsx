@@ -1,14 +1,13 @@
 import { Alert, Input, Label, TextField } from "@heroui/react";
 import { localTimeAt } from "@turftap/contract";
 import type { BlockedTime, Booking, Venue } from "@turftap/contract/client";
-import { addDays, ApiError, daysFrom, onVenueClock } from "@turftap/ui";
+import { addDays, ApiError, daysFrom, LoadingButton, onVenueClock } from "@turftap/ui";
 import { Ban, CalendarDays, CalendarSearch, Clock, MessageSquareText } from "lucide-react";
 import { useState } from "react";
 
 import { Avatar } from "../../components/Avatar";
 import { BOOKING_TONES } from "../../components/bookingLook";
 import { DateStub } from "../../components/DateStub";
-import { LoadingButton } from "../../components/LoadingButton";
 import { sweepIndex, TONE_COLOUR } from "../../components/look";
 import { NextForm } from "../../components/NextForm";
 import { ChoicePills, PILL } from "../../components/Pills";
@@ -133,7 +132,7 @@ function Flow({ resourceId, step: interval, venue, blocks, firstDate, onBlocked 
     setStep("time");
   };
   const submit = () =>
-    blockTime.mutate(
+    blockTime.mutateAsync(
       {
         body: {
           resourceId,
@@ -298,12 +297,7 @@ function Flow({ resourceId, step: interval, venue, blocks, firstDate, onBlocked 
               </Alert.Content>
             </Alert>
           )}
-          <LoadingButton
-            icon={Ban}
-            isPending={blockTime.isPending}
-            onPress={submit}
-            className="justify-self-start"
-          >
+          <LoadingButton icon={Ban} onPress={submit} className="justify-self-start">
             {m.flow.submit}
           </LoadingButton>
         </div>

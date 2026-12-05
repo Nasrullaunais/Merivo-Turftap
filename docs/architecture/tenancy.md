@@ -21,6 +21,8 @@ A **User** (one phone number) is platform-wide. Their link to a tenant is a `sta
 
 No Postgres Row Level Security in v1. Rules 2 and 5 are the safety net.
 
+**The database checks links too** (D-118). Each link between tenant tables is a foreign key on `(tenant_id, <parent>_id)` pointing at a unique `(tenant_id, id)` on the parent. A row can't point at another tenant's row, even if the code has a bug. The `venue_id` copies on bookings, repeat series, memberships, check-ins and payments are part of the link to their parent, `(tenant_id, venue_id, <parent>_id)`, so they always match the parent's venue. `src/tenant-links.test.ts` reads every link from the database and tries to break it.
+
 ## How each caller's tenant is found
 
 Every request ends up with one `AuthContext`, built once in the auth middleware:
@@ -55,7 +57,7 @@ Customers and the Assistant reach only the records of that one phone: another ph
 
 The Assistant may act for any customer phone in a tenant. That's acceptable because WhatsApp has already proved the customer owns that phone. The assistant key is therefore as sensitive as a database password.
 
-The user, tenant and role lookup is cached for a few minutes per token (`AUTH_CACHE_SECONDS`), so a removed staff member loses access within minutes (`SIG-04`). For customers and the Assistant, only the sign-in and the "tenant is on" check are cached; the customer record is looked up on every request, so it is there as soon as it is created.
+The user, tenant and role lookup is cached for a few minutes per token (`AUTH_CACHE_SECONDS`), so a removed staff member loses access within minutes (`SIG-04`). An open live-updates stream checks again on the same schedule and closes ([api.md](api.md#live-updates-events)). For customers and the Assistant, only the sign-in and the "tenant is on" check are cached; the customer record is looked up on every request, so it is there as soon as it is created.
 
 ## Staff limited to some venues
 

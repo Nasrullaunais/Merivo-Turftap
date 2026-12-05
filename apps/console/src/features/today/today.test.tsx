@@ -61,6 +61,7 @@ const resource = (fields: Partial<Resource> & Pick<Resource, "id" | "name">): Re
   type: "FUTSAL_COURT",
   slotMinutes: 60,
   startIntervalMinutes: 30,
+  longestOnlineMinutes: 180,
   price: lkr(4_500),
   active: true,
   ...times,
@@ -161,6 +162,7 @@ const receipt: Payment = {
   createdBy: null,
   decidedAt: null,
   decidedBy: null,
+  decidedByName: null,
   createdAt: "2026-12-02T04:20:00.000Z",
   updatedAt: "2026-12-02T04:20:00.000Z",
 };

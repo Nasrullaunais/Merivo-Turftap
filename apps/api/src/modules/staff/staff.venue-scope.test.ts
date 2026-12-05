@@ -26,7 +26,7 @@ describe("SIG-06 choose which venues staff work at", () => {
   });
 
   const add = (body: object) =>
-    call("POST", "/v1/staff", asStaff(tenant), { phone: uniquePhone(), ...body });
+    call("POST", "/v1/staff", asStaff(tenant), { phone: uniquePhone(), name: "Nadeesha", ...body });
   const patch = (id: number, body: object) =>
     call("PATCH", `/v1/staff/${id}`, asStaff(tenant), body);
   const fieldErrorOf = (reply: Awaited<ReturnType<typeof call>>) => ({
@@ -130,6 +130,7 @@ describe("SIG-06 a limited Manager's staff list", () => {
       (
         await call("POST", "/v1/staff", asStaff(tenant), {
           phone: uniquePhone(),
+          name: "Nadeesha",
           role: "FRONT_DESK",
           allVenues: false,
           venueIds,

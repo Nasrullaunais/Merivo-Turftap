@@ -49,6 +49,7 @@ const resource = (id: number, name: string) => ({
   type: "FUTSAL_COURT",
   slotMinutes: 60,
   startIntervalMinutes: 30,
+  longestOnlineMinutes: 180,
   price: { amount: 450_000, currency: "LKR" },
   active: true,
   ...times,
@@ -100,7 +101,13 @@ function openStream() {
   };
 }
 
-type Api = { bookings: object[]; blocks?: object[]; closedDates?: object[]; pageSize?: number };
+type Api = {
+  bookings: object[];
+  blocks?: object[];
+  closedDates?: object[];
+  pageSize?: number;
+  venue?: object;
+};
 
 /** The page the request asks for, `pageSize` items long. */
 function pageOf(items: object[], request: Request, pageSize = items.length || 1) {
@@ -125,7 +132,7 @@ function mockVenueApi(api: Api) {
       isPlatformAdmin: false,
       tenants: [myTenant({ id: 1, slug: "demo", name: "Demo Sports", role: "FRONT_DESK" })],
     },
-    "GET /v1/venues": page([arena]),
+    "GET /v1/venues": page([api.venue ?? arena]),
     "GET /v1/resources": page([court1, court2]),
     "GET /v1/bookings": (request: Request) => pageOf(api.bookings, request, api.pageSize),
     "GET /v1/blocked-times": () => ok(page(api.blocks ?? [])),
@@ -348,6 +355,36 @@ describe("BKG-05 finding a day on the calendar", () => {
     expect(await screen.findByRole("heading", { name: "Thu, 24 Dec 2026" })).toBeInTheDocument();
     fireEvent.keyDown(window, { key: "t" });
     expect(await screen.findByRole("heading", { name: "Fri, 25 Dec 2026" })).toBeInTheDocument();
+  });
+
+  it("lateNight_showsABookingAcrossMidnightOnBothDays_andABreakAsClosed", async () => {
+    const weekday = 5;
+    const lateFriday = {
+      ...arena,
+      openingHours: [
+        { weekday, opens: "08:00", closes: "12:00" },
+        { weekday, opens: "18:00", closes: "02:00" },
+      ],
+    };
+    mockVenueApi({
+      venue: lateFriday,
+      bookings: [
+        booking(1, { startsAt: "2026-12-25T17:30:00.000Z", endsAt: "2026-12-25T19:30:00.000Z" }),
+      ],
+    });
+    renderApp("/calendar");
+
+    const friday = (await screen.findByText(/continues to/)).closest("button")!;
+    expect(within(friday).getByText("23:00, continues to 01:00")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Free: Court 2, Fri 25 Dec, 23:30" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Free: Court 2, Fri 25 Dec, 13:00" })).toBeNull();
+
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    await screen.findByRole("heading", { name: "Sat, 26 Dec 2026" });
+    const saturday = (await screen.findByText(/^From Fri/)).closest("button")!;
+    expect(within(saturday).getByText("From Fri 23:00 to 01:00")).toBeInTheDocument();
+    expect(within(saturday).queryByText(/continues/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Free: Court 2, Sat 26 Dec, 00:30" })).toBeVisible();
   });
 
   it("stateTiles_countTheDaysBookingsInEachState", async () => {

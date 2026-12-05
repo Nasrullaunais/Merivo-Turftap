@@ -3,6 +3,11 @@ const clock = (instant: string, timeZone: string) =>
   new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit", hour12: true })
     .format(new Date(instant))
     .replace(/\s/u, "\u00a0");
+/** "6:30" and "PM" apart, so the time can be big and the half of the day small. */
+const clockParts = (instant: string, timeZone: string) => {
+  const [time = "", period = ""] = clock(instant, timeZone).split("\u00a0");
+  return { time, period };
+};
 /** A LocalDate is the venue's own date, so it is read as UTC to keep the day it names. */
 const onDate = (options: Intl.DateTimeFormatOptions) => (date: string) =>
   new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", ...options }).format(
@@ -24,6 +29,7 @@ export default {
   earlier: "Earlier days",
   later: "Later days",
   clock,
+  clockParts,
   /** "6:00 PM – 8:00 PM" on the venue's clock. */
   range: (startsAt: string, endsAt: string, timeZone: string) =>
     `${clock(startsAt, timeZone)} – ${clock(endsAt, timeZone)}`,
@@ -39,6 +45,11 @@ export default {
   notOpen: {
     title: "Not open on this day",
     body: "Pick another day to see free times.",
+  },
+  failed: {
+    title: "Couldn't load times",
+    body: "Check your internet connection and try again.",
+    retry: "Try again",
   },
   noneLeft: {
     title: "No more times today",

@@ -1,12 +1,11 @@
 import { Alert, Form, Label, NumberField, Switch } from "@heroui/react";
 import { MAX_SERIES_WEEKS, MIN_SERIES_WEEKS, type WalkInPayment } from "@turftap/contract";
 import type { Resource } from "@turftap/contract/client";
-import { addDays, ApiError, onVenueClock } from "@turftap/ui";
+import { addDays, ApiError, LoadingButton, onVenueClock } from "@turftap/ui";
 import { CalendarCheck } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 
 import { Collapse } from "../../components/Collapse";
-import { LoadingButton } from "../../components/LoadingButton";
 import m from "../../i18n/en/walkIns";
 import { ChoicePills } from "../../components/Pills";
 import { CustomerPicker } from "../../components/CustomerPicker";
@@ -114,17 +113,16 @@ function WalkInFields(props: FieldsProps) {
   const bookSeries = (skipDates: string[]) => {
     setSkipped(skipDates);
     const body = { resourceId: resource.id, startsAt, slots, weeks, skipDates };
-    series.mutate(
+    return series.mutateAsync(
       { body: { ...body, ...customer! } },
       { onError: (error) => setClashes(error instanceof ApiError ? error.clashingDates : []) },
     );
   };
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const submit = () => {
     if (!customer) return;
     if (repeat) return bookSeries(skipped);
-    book.mutate({
+    return book.mutateAsync({
       body: {
         resourceId: resource.id,
         startsAt,
@@ -135,7 +133,7 @@ function WalkInFields(props: FieldsProps) {
   };
 
   return (
-    <Form className="grid gap-5" onSubmit={submit}>
+    <Form className="grid gap-5" onSubmit={(event) => event.preventDefault()}>
       <ChoicePills
         name="slots"
         label={m.lengthLabel}
@@ -196,7 +194,6 @@ function WalkInFields(props: FieldsProps) {
           dates={clashes}
           weeks={weeks}
           skippedBefore={skipped.length}
-          isSkipping={series.isPending}
           onSkip={() => bookSeries([...skipped, ...clashes])}
           onCancel={() => changeSeries(() => undefined)}
         />
@@ -213,8 +210,8 @@ function WalkInFields(props: FieldsProps) {
           <LoadingButton
             type="submit"
             icon={CalendarCheck}
-            isPending={book.isPending || series.isPending}
             isDisabled={!customer}
+            onPress={submit}
             className="justify-self-start"
           >
             {repeat ? m.bookWeeks(weeks) : m.submit}

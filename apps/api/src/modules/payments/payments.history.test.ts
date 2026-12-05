@@ -124,6 +124,21 @@ describe("HIS-01 payment changes are recorded", () => {
     });
   });
 
+  it("acceptLess_recordsTheAmountAccepted", async () => {
+    const { paymentId } = await waitingForCheck();
+    const received = { ...PRICE, amount: PRICE.amount - 100_000 };
+    await call("PATCH", `/v1/payments/${paymentId}`, asStaff(tenant, tenant.frontDesk), {
+      status: "ACCEPTED",
+      amount: received,
+    });
+
+    const [, accepted] = await historyOf("payment", paymentId);
+    expect(accepted).toMatchObject({
+      action: "payment.accepted",
+      changes: { status: ["PENDING_CHECK", "ACCEPTED"], amount: [PRICE, received] },
+    });
+  });
+
   it("reject_recordsTheReasonOnThePaymentAndTheReopenedBooking", async () => {
     const { bookingId, paymentId } = await waitingForCheck();
     await call("PATCH", `/v1/payments/${paymentId}`, asStaff(tenant, tenant.manager), {

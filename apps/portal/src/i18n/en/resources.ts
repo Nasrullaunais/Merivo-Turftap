@@ -6,7 +6,12 @@ const MINUTES_PER_HOUR = 60;
 
 export default {
   loading: "Loading what you can book",
-  empty: "Nothing here can be booked online yet.",
+  /** A venue with no courts, tables or gym on its page. */
+  nothingHere: {
+    title: "Nothing to book yet",
+    body: "Nothing here can be booked online yet.",
+    home: "See all venues",
+  },
   types: {
     FUTSAL_COURT: "Futsal court",
     TABLE_TENNIS_TABLE: "Table tennis table",

@@ -3,6 +3,7 @@ import type { StaffRole } from "@turftap/contract";
 import { describe, expect, it } from "vitest";
 
 import { signInForTesting } from "../../lib/auth/session";
+import { paintHours } from "../../test/hoursGrid";
 import { apiError, mockApi } from "../../test/mockApi";
 import { renderApp } from "../../test/renderApp";
 import { myTenant } from "../../test/tenants";
@@ -61,11 +62,6 @@ function fillVenue(fields: { name: string; address: string; phone: string }) {
   fireEvent.change(screen.getByLabelText(/^Phone number/), { target: { value: fields.phone } });
   next();
 }
-/** Moves a slider thumb the way arrow keys or a drag would: the value is minutes after midnight. */
-const slide = (name: string, minute: number) =>
-  fireEvent.change(screen.getByRole("slider", { name: new RegExp(`^${name}`) }), {
-    target: { value: String(minute) },
-  });
 const save = () => fireEvent.click(screen.getByRole("button", { name: "Add venue" }));
 const postsOf = (fetch: ReturnType<typeof mockApi>) =>
   fetch.mock.calls
@@ -96,9 +92,8 @@ describe("VEN-01 add a venue from the Staff Console", () => {
     await openAddForm();
 
     fillVenue({ name: "City Arena", address: "12 Galle Road, Colombo", phone: "011 234 5678" });
-    fireEvent.click(screen.getByRole("switch", { name: "Same hours every day" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Open on Sunday" }));
-    slide("Saturday closes", 23 * 60 + 30);
+    paintHours(7, 7, "06:00", "22:00");
+    paintHours(6, 6, "22:00", "23:30");
     save();
 
     expect(
@@ -116,7 +111,7 @@ describe("VEN-01 add a venue from the Staff Console", () => {
     expect(body.openingHours.find((day) => day.weekday === 5)?.closes).toBe("22:00");
   });
 
-  it("owner_movesEveryDayTogetherWhenTheHoursAreTheSame", async () => {
+  it("owner_paintsALateNightAndABreak_andCopiesADayToEveryDay", async () => {
     signInForTesting(PHONE);
     const fetch = mockApi({
       "GET /v1/me": meAs("OWNER"),
@@ -126,17 +121,22 @@ describe("VEN-01 add a venue from the Staff Console", () => {
     renderApp("/venues");
     await openAddForm();
     fillVenue({ name: "Night Court", address: "Kandy", phone: "011 234 5678" });
-    slide("Opens", 8 * 60);
-    expect(screen.getByRole("slider", { name: /^Opens/ })).toHaveAttribute(
-      "aria-valuetext",
-      "08:00",
-    );
+    paintHours(1, 1, "12:00", "15:00");
+    fireEvent.click(screen.getByRole("button", { name: "Copy Monday to every day" }));
+    paintHours(5, 6, "22:00", "02:00");
+    expect(screen.getByText("Friday: 06:00–12:00, 15:00–02:00")).toBeInTheDocument();
     save();
-    const body = (await sentBody(fetch)) as { openingHours: { opens: string; closes: string }[] };
-    expect(body.openingHours).toHaveLength(7);
-    expect(new Set(body.openingHours.map((day) => `${day.opens}-${day.closes}`))).toEqual(
-      new Set(["08:00-22:00"]),
-    );
+    const body = (await sentBody(fetch)) as { openingHours: object[] };
+    const day = (weekday: number, closes: string) => [
+      { weekday, opens: "06:00", closes: "12:00" },
+      { weekday, opens: "15:00", closes },
+    ];
+    expect(body.openingHours).toEqual([
+      ...[1, 2, 3, 4].flatMap((weekday) => day(weekday, "22:00")),
+      ...day(5, "02:00"),
+      ...day(6, "02:00"),
+      ...day(7, "22:00"),
+    ]);
   });
 
   it("owner_copiesThePhoneAndHoursOfAnotherVenue", async () => {
@@ -256,17 +256,8 @@ describe("VEN-01 add a venue from the Staff Console", () => {
     renderApp("/venues");
     await openAddForm();
     fillVenue({ name: "Night Court", address: "Kandy", phone: "011 234 5678" });
-    for (const day of [
-      "Monday",
-      "Tuesday",
-      "Wednesday",
-      "Thursday",
-      "Friday",
-      "Saturday",
-      "Sunday",
-    ])
-      fireEvent.click(screen.getByRole("checkbox", { name: `Open on ${day}` }));
-    expect(screen.getByText("Pick at least one day it opens")).toBeInTheDocument();
+    paintHours(1, 7, "06:00", "22:00");
+    expect(screen.getByText("Sunday: closed")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add venue" })).toBeDisabled();
   });
 

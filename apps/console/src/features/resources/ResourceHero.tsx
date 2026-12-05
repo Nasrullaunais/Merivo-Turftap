@@ -24,6 +24,7 @@ import blockedText from "../../i18n/en/blockedTimes";
 import m from "../../i18n/en/resources";
 import { useResourceVenue } from "../../lib/resources/useResourceVenue";
 import { useNow } from "../../lib/time/useNow";
+import { LongestOnlinePill } from "./LongestOnlinePill";
 import { useResources } from "./useResources";
 
 /** The parts of a resource page the header's tiles lead to. */
@@ -36,6 +37,8 @@ type Props = {
   /** A tile was pressed: bring that part into view. */
   onGo: (part: ResourcePart) => void;
   onBlock?: () => void;
+  /** May change the resource's settings, such as its Longest online booking. */
+  canChange?: boolean;
 };
 
 const BUTTON =
@@ -44,7 +47,7 @@ const SOLID = `${BUTTON} bg-accent text-accent-foreground shadow-[0_6px_14px_-6p
 const SOFT = `${BUTTON} bg-[var(--tt-field)] text-foreground hover:bg-[var(--tt-hover)]`;
 
 /** The top of a resource's page: what it is, its neighbours at the venue, and each part at a glance. */
-export function ResourceHero({ resourceId, onGo, onBlock }: Props) {
+export function ResourceHero({ resourceId, onGo, onBlock, canChange = false }: Props) {
   const { resource, venue } = useResourceVenue(resourceId);
   const Icon = resource ? TYPE_ICONS[resource.type] : undefined;
   return (
@@ -95,6 +98,7 @@ export function ResourceHero({ resourceId, onGo, onBlock }: Props) {
                   <Repeat aria-hidden size={14} />
                   {m.startsEvery(resource.startIntervalMinutes)}
                 </span>
+                <LongestOnlinePill resource={resource} canChange={canChange} />
               </>
             )}
           </div>

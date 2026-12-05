@@ -1,6 +1,7 @@
 export default {
   title: "TurfTap Staff Console",
   brand: "TurfTap",
+  loading: "Loading TurfTap",
   switchTenant: "Switch tenant",
   signOut: "Sign out",
   platformAdmin: "Platform Admin",

@@ -1,6 +1,7 @@
 import { Button, FieldError, Form, Input, Label, Skeleton, TextField } from "@heroui/react";
 import { BankAccountInput, CreateVenue, FULL_AMOUNT_PERCENT } from "@turftap/contract";
 import type { Venue } from "@turftap/contract/client";
+import { LoadingButton } from "@turftap/ui";
 import {
   ArrowRight,
   CalendarX2,
@@ -17,12 +18,11 @@ import {
   Timer,
   Wallet,
 } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 import { Radio, RadioGroup } from "react-aria-components";
 
 import { Collapse } from "../../components/Collapse";
 import { IconAction } from "../../components/IconAction";
-import { LoadingButton } from "../../components/LoadingButton";
 import { NextForm } from "../../components/NextForm";
 import { HUE_CLASS, sweepIndex } from "../../components/look";
 import { PILL } from "../../components/Pills";
@@ -366,14 +366,12 @@ function usePaymentDraft(venue: Venue, onDone: (saved: boolean) => void) {
     setValues((current) => ({ ...valuesOf(other), cutOff: current.cutOff }));
     setCopyRound((count) => count + 1);
   };
-  const save = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    changeVenue.mutate(
+  const save = () =>
+    changeVenue.mutateAsync(
       { path: { id: venue.id }, body: bodyOf(values) },
       { onSuccess: () => onDone(true) },
     );
-  };
-  return { values, set, copyRound, copies, copyFrom, save, isSaving: changeVenue.isPending };
+  return { values, set, copyRound, copies, copyFrom, save };
 }
 
 type SetupStep = "way" | "bank" | "rules";
@@ -479,11 +477,11 @@ function PaymentSetup({ venue, onDone }: { venue: Venue; onDone: (saved: boolean
       key: "rules",
       title: isTransfer ? m.setup.rules : m.setup.cutOff,
       body: () => (
-        <Form key={draft.copyRound} className="grid gap-6" onSubmit={draft.save}>
+        <Form key={draft.copyRound} className="grid gap-6">
           {isTransfer && <RuleFields values={values} set={set} />}
           <CutOffField values={values} set={set} />
           <div className="flex flex-wrap items-center gap-2">
-            <LoadingButton type="submit" isPending={draft.isSaving}>
+            <LoadingButton type="submit" onPress={draft.save}>
               {m.save}
             </LoadingButton>
             {cancel}
@@ -514,7 +512,7 @@ function PaymentForm({ venue, onDone }: { venue: Venue; onDone: (saved: boolean)
   const isChanged = JSON.stringify(bodyOf(values)) !== JSON.stringify(bodyOf(valuesOf(venue)));
 
   return (
-    <Form className="grid gap-6 p-4" onSubmit={draft.save}>
+    <Form className="grid gap-6 p-4">
       <RadioGroup
         name="way"
         value={values.way}
@@ -552,7 +550,7 @@ function PaymentForm({ venue, onDone }: { venue: Venue; onDone: (saved: boolean)
       </div>
 
       <div className="flex flex-wrap items-center gap-2 border-t border-[var(--tt-line)] pt-4">
-        <LoadingButton type="submit" isPending={draft.isSaving}>
+        <LoadingButton type="submit" onPress={draft.save}>
           {m.save}
         </LoadingButton>
         <Button variant="secondary" onPress={() => onDone(false)}>

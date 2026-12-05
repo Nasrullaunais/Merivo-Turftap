@@ -1,5 +1,8 @@
 export type Role = "tx" | "rx" | "sys" | "err";
 
+/** WhatsApp's ticks: a clock while sending, grey ticks once delivered, blue once the Assistant read it. */
+export type Delivery = "sending" | "delivered" | "read" | "failed";
+
 export interface ChatMessage {
   id: string;
   role: Role;
@@ -11,6 +14,10 @@ export interface ChatMessage {
   footer?: string;
   /** A photo or file the customer sent; `previewUrl` shows a photo in the chat. */
   attachment?: { name: string; previewUrl?: string };
+  /** Only on the customer's own messages. */
+  status?: Delivery;
+  /** Meta's id of a customer message, once sent. */
+  messageId?: string;
 }
 
 export interface Choice {
@@ -53,4 +60,16 @@ export interface InboxMessage {
   text: string;
   interactive: Interactive | null;
   sentAt: string;
+}
+
+/** The Assistant marked a customer message read, and was typing an answer if `typing`. */
+export interface InboxRead {
+  messageId: string;
+  typing: boolean;
+  readAt: string;
+}
+
+export interface Inbox {
+  messages: InboxMessage[];
+  reads: InboxRead[];
 }

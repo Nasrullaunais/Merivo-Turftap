@@ -50,6 +50,20 @@ export default {
   intervalLabel: "Bookings start every",
   intervalHint: "On the clock: every 30 minutes means 17:00, 17:30, 18:00 …",
   minutes: (minutes: number) => `${minutes} minutes`,
+  /** D-104: the Longest online booking. */
+  longest: {
+    label: "Longest online booking",
+    upTo: (length: string) => `Up to ${length}`,
+    /** Under the track, at each whole hour. */
+    mark: (hours: number) => `${hours} h`,
+    hint: "Customers and the Assistant can book up to this. Staff can book any length.",
+    /** The pill on the resource's page. */
+    pill: (length: string) => `Online up to ${length}`,
+    change: "Change the longest online booking",
+    save: "Save",
+    cancel: "Cancel",
+    saved: "Saved",
+  },
   submit: "Add resource",
   /** What a new resource of each type is called when nothing is there to follow. */
   baseNames: {

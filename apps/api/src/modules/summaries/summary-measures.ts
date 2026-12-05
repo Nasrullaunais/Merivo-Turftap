@@ -1,7 +1,7 @@
 import {
   type Currency,
   ENDING_SOON_DAYS,
-  minuteOfDay,
+  openOn,
   type SummaryGrouping,
   type SummaryMeasure,
   type Venue,
@@ -19,6 +19,7 @@ import * as resourcesService from "../venues/resources.service";
 import { datesBetween, type Group, measuredOn } from "./summary-periods";
 
 const MS_PER_MINUTE = 60 * 1000;
+const MINUTES_PER_DAY = 24 * 60;
 
 /** What a measure works on: one venue, the period, and the groups it is split into. */
 export type Scope = {
@@ -93,16 +94,16 @@ async function fill({ auth, venue, from, to }: Scope): Promise<Part[]> {
     const bookings = holding.filter((booking) => booking.resourceId === resource.id);
     let next = 0;
     for (const date of datesBetween(from, to)) {
-      const hours = venue.openingHours.find((day) => day.weekday === weekdayOf(date));
-      if (!hours || closedDates.has(date)) continue;
-      const open = {
-        startsAt: instantAt(date, minuteOfDay(hours.opens), venue.timeZone),
-        endsAt: instantAt(date, minuteOfDay(hours.closes), venue.timeZone),
-      };
-      const free = freeParts(open, blocks);
-      while (next < bookings.length && bookings[next]!.endsAt <= open.startsAt) next++;
+      // D-112: each date counts the time it is open on its own calendar date.
+      const open = openOn(venue.openingHours, weekdayOf(date)).map((span) => ({
+        startsAt: instantAt(date, span.start, venue.timeZone),
+        endsAt: instantAt(date, Math.min(span.end, MINUTES_PER_DAY), venue.timeZone),
+      }));
+      if (open.length === 0 || closedDates.has(date)) continue;
+      const free = open.flatMap((span) => freeParts(span, blocks));
+      while (next < bookings.length && bookings[next]!.endsAt <= open[0]!.startsAt) next++;
       let held = 0;
-      for (let i = next; i < bookings.length && bookings[i]!.startsAt < open.endsAt; i++)
+      for (let i = next; i < bookings.length && bookings[i]!.startsAt < open.at(-1)!.endsAt; i++)
         for (const part of free) held += overlapMinutes(part, bookings[i]!);
       const sellable = free.reduce(
         (sum, part) => sum + minutesBetween(part.startsAt, part.endsAt),

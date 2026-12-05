@@ -1,11 +1,10 @@
-import { Alert, FieldError, Input, Label, TextField } from "@heroui/react";
-import { PhoneInput, phoneShown, type StaffRole } from "@turftap/contract";
+import { Alert, Description, FieldError, Input, Label, TextField } from "@heroui/react";
+import { PhoneInput, phoneShown, StaffName, type StaffRole } from "@turftap/contract";
 import type { Staff, Venue } from "@turftap/contract/client";
-import { ApiError } from "@turftap/ui";
-import { Layers, MapPin, Phone, UserPlus } from "lucide-react";
+import { ApiError, LoadingButton } from "@turftap/ui";
+import { Layers, MapPin, Phone, UserPlus, UserRound } from "lucide-react";
 import { useState } from "react";
 
-import { LoadingButton } from "../../components/LoadingButton";
 import { NextForm } from "../../components/NextForm";
 import { SmoothHeight } from "../../components/SmoothHeight";
 import { type FlowStep, StepFlow } from "../../components/StepFlow";
@@ -23,7 +22,7 @@ import { EVERY_VENUE, NO_VENUE, type VenueAccess } from "./venueAccess";
 import { VenueAccessFields } from "./VenueAccessFields";
 import { VenueChips } from "./VenueChips";
 
-type Step = "phone" | "role" | "venues" | "check";
+type Step = "phone" | "name" | "role" | "venues" | "check";
 
 type Props = {
   tenantName: string;
@@ -36,7 +35,8 @@ type Props = {
 };
 
 /**
- * SIG-03, SIG-06: who, what they will do, where, then add them and hand over the sign-in link.
+ * SIG-03, SIG-06: their number and name, what they will do, where, then add them and hand over
+ * the sign-in link.
  * The venue question is asked only when there is more than one venue to choose from.
  */
 export function AddStaffFlow({ tenantName, staff, venues, onAdded, onDone }: Props) {
@@ -44,6 +44,7 @@ export function AddStaffFlow({ tenantName, staff, venues, onAdded, onDone }: Pro
   const [round, setRound] = useState(0);
   const [step, setStep] = useState<Step>("phone");
   const [phone, setPhone] = useState("");
+  const [name, setName] = useState("");
   const [role, setRole] = useState<StaffRole>();
   const [access, setAccess] = useState<VenueAccess>(NO_VENUE);
   const [done, setDone] = useState<Set<Step>>(new Set());
@@ -56,13 +57,14 @@ export function AddStaffFlow({ tenantName, staff, venues, onAdded, onDone }: Pro
   const phoneError = !PhoneInput.safeParse(phone).success
     ? m.phoneInvalid
     : already && m.alreadyStaff(whoIs(already), tenants.roles[already.role]);
+  const nameOk = StaffName.safeParse(name).success;
   const sentAccess = role === "OWNER" || !asksVenues ? EVERY_VENUE : access;
 
   // After an answer, the first question still open; once all are answered, the check.
   const finish = (key: Step, withVenues = asksVenues) => {
     const answered = new Set(done).add(key);
     setDone(answered);
-    const open: Step[] = ["phone", "role", ...(withVenues ? (["venues"] as const) : [])];
+    const open: Step[] = ["phone", "name", "role", ...(withVenues ? (["venues"] as const) : [])];
     setStep(open.find((each) => !answered.has(each)) ?? "check");
   };
   const pickRole = (picked: StaffRole) => {
@@ -74,6 +76,7 @@ export function AddStaffFlow({ tenantName, staff, venues, onAdded, onDone }: Pro
     addStaff.reset();
     setAdded(undefined);
     setPhone("");
+    setName("");
     setRole(undefined);
     setAccess(NO_VENUE);
     setDone(new Set());
@@ -83,8 +86,8 @@ export function AddStaffFlow({ tenantName, staff, venues, onAdded, onDone }: Pro
   };
 
   const submit = () =>
-    addStaff.mutate(
-      { body: { phone, role: role!, ...sentAccess } },
+    addStaff.mutateAsync(
+      { body: { phone, name, role: role!, ...sentAccess } },
       {
         onSuccess: (reply) => {
           setAdded(reply.data);
@@ -122,6 +125,39 @@ export function AddStaffFlow({ tenantName, staff, venues, onAdded, onDone }: Pro
             <Input placeholder="077 123 4567" inputMode="tel" className="text-lg tabular-nums" />
             <FieldError>{phoneError}</FieldError>
           </TextField>
+        </NextForm>
+      ),
+    },
+    {
+      key: "name",
+      title: m.flow.steps.name,
+      answer: done.has("name") ? { id: name, icon: UserRound, label: name.trim() } : undefined,
+      body: () => (
+        <NextForm
+          isValid={nameOk}
+          onTried={() => setTried((current) => new Set(current).add("name"))}
+          onNext={() => finish("name")}
+        >
+          <div className="flex items-start gap-3">
+            <span className="mt-7 grid">
+              <StaffFace key={nameOk ? "named" : "unnamed"} name={nameOk ? name : null} size={40} />
+            </span>
+            <TextField
+              name="name"
+              isRequired
+              autoFocus
+              autoComplete="off"
+              value={name}
+              onChange={setName}
+              isInvalid={tried.has("name") && !nameOk}
+              className="min-w-0 flex-1 sm:max-w-80"
+            >
+              <Label>{m.nameLabel}</Label>
+              <Input placeholder="Nadeesha Perera" className="text-lg" />
+              <Description>{m.nameHint}</Description>
+              <FieldError>{m.nameMissing}</FieldError>
+            </TextField>
+          </div>
         </NextForm>
       ),
     },
@@ -177,7 +213,13 @@ export function AddStaffFlow({ tenantName, staff, venues, onAdded, onDone }: Pro
       body: () =>
         role ? (
           <div className="grid gap-5">
-            <NewStaffCard phone={phone} role={role} access={sentAccess} venues={venues} />
+            <NewStaffCard
+              phone={phone}
+              name={name.trim()}
+              role={role}
+              access={sentAccess}
+              venues={venues}
+            />
             {addStaff.error instanceof ApiError && (
               <Alert status="danger" role="alert" className="animate-tt-rise">
                 <Alert.Indicator />
@@ -187,7 +229,7 @@ export function AddStaffFlow({ tenantName, staff, venues, onAdded, onDone }: Pro
               </Alert>
             )}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <LoadingButton icon={UserPlus} isPending={addStaff.isPending} onPress={submit}>
+              <LoadingButton icon={UserPlus} onPress={submit}>
                 {m.submit}
               </LoadingButton>
               <span className="text-sm text-muted">{m.flow.thenTell}</span>
@@ -223,16 +265,17 @@ export function AddStaffFlow({ tenantName, staff, venues, onAdded, onDone }: Pro
 
 type CardProps = {
   phone: string;
+  name: string;
   role: StaffRole;
   access: VenueAccess;
   venues: Venue[] | undefined;
 };
 
 /** Their card as it will land on the Staff page, before they are added. */
-function NewStaffCard({ phone, role, access, venues }: CardProps) {
+function NewStaffCard({ phone, name, role, access, venues }: CardProps) {
   return (
     <section
-      aria-label={phoneShown(phone)}
+      aria-label={name}
       className="relative isolate grid overflow-hidden rounded-[20px] border border-[var(--tt-line)] bg-[var(--tt-panel)] shadow-[var(--tt-shadow-card)]"
     >
       <span
@@ -240,12 +283,13 @@ function NewStaffCard({ phone, role, access, venues }: CardProps) {
         className="pointer-events-none absolute inset-0 -z-10 tt-glow tt-hue-people"
       />
       <div className="flex items-center gap-3 p-4 pb-3">
-        <StaffFace name={null} size={48} />
+        <StaffFace name={name} size={48} />
         <span className="grid min-w-0">
-          <span className="truncate text-lg font-semibold tracking-tight tabular-nums">
+          <span className="truncate text-lg font-semibold tracking-tight">{name}</span>
+          <span className="inline-flex items-center gap-1.5 text-sm text-muted tabular-nums">
+            <Phone aria-hidden size={13} />
             {phoneShown(phone)}
           </span>
-          <span className="text-sm text-muted">{m.noName}</span>
         </span>
       </div>
       <div className="grid gap-3 px-4 pb-4">

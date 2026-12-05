@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { court, slot, tenant, venue } from "../../test/fixtures";
-import { byQuery, mockApi } from "../../test/mockApi";
+import { byQuery, failure, mockApi } from "../../test/mockApi";
 import { page, renderPortal } from "../../test/renderPortal";
 
 // 15:00 on Friday in New York is already 01:30 on Saturday 28 November in Colombo.
@@ -28,6 +28,9 @@ const api = (overrides: Record<string, unknown> = {}) =>
 
 const timeButton = (name: RegExp) => screen.findByRole("button", { name });
 const block = () => screen.findByRole("group", { name: "Your time" });
+/** The start and end the chosen block shows, as a customer reads them. */
+const timesOf = (chosen: HTMLElement) =>
+  Array.from(chosen.querySelectorAll("time"), (time) => time.textContent?.replace(/\s/u, " "));
 const longer = () => screen.findByRole("button", { name: "Longer by 1 hour" });
 const shorter = () => screen.getByRole("button", { name: "Shorter by 1 hour" });
 /** + stays off until the server says the longer time is free. */
@@ -121,6 +124,23 @@ describe("POR-02, BKG-01 free slots of a resource", () => {
     expect(screen.getByRole("button", { name: "Today 28 Nov, Closed" })).toBeInTheDocument();
   });
 
+  it("M24 timesFailToLoad_saySoWithTryAgain_neverNotOpen", async () => {
+    let down = true;
+    api({
+      "GET /v1/availability": byQuery(() =>
+        down ? failure(503, "tt_htt_503", "Unavailable") : page([slot(AT_18, 4500)]),
+      ),
+    });
+    renderPortal("/resources/2");
+
+    expect(await screen.findByRole("heading", { name: "Couldn't load times" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Not open on this day" })).not.toBeInTheDocument();
+
+    down = false;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await timeButton(/^6:00\u00a0PM/)).toBeInTheDocument();
+  });
+
   it("pickingAnotherDay_loadsThatDaysSlots", async () => {
     const fetch = api();
     const router = renderPortal("/resources/2");
@@ -140,8 +160,7 @@ describe("POR-02, BKG-01 free slots of a resource", () => {
     fireEvent.click(await timeButton(/^6:00 PM/));
 
     const chosen = await block();
-    expect(within(chosen).getByText("6:00 PM")).toBeInTheDocument();
-    expect(within(chosen).getByText("7:00 PM")).toBeInTheDocument();
+    expect(timesOf(chosen)).toEqual(["6:00 PM", "7:00 PM"]);
     expect(within(chosen).getByText("1 hour")).toBeInTheDocument();
     expect(await within(chosen).findByText("LKR 4,500")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^6:00 PM/ })).not.toBeInTheDocument();
@@ -172,7 +191,7 @@ describe("POR-02, BKG-01 free slots of a resource", () => {
     fireEvent.click(await enabled(longer()));
 
     const chosen = await block();
-    expect(within(chosen).getByText("8:00 PM")).toBeInTheDocument();
+    expect(timesOf(chosen)).toEqual(["6:00 PM", "8:00 PM"]);
     expect(within(chosen).getByText("2 hours")).toBeInTheDocument();
     expect(await within(chosen).findByText("LKR 10,500")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^7:00 PM/ })).not.toBeInTheDocument();
@@ -206,7 +225,7 @@ describe("POR-02, BKG-01 free slots of a resource", () => {
 
     expect(await timeButton(/^7:00 PM/)).toBeEnabled();
     expect(within(await block()).getByText("1 hour")).toBeInTheDocument();
-    expect(within(await block()).getByText("7:00 PM")).toBeInTheDocument();
+    expect(timesOf(await block())).toEqual(["6:00 PM", "7:00 PM"]);
   });
 
   it("courts_growUpToThreeHoursOnline", async () => {
@@ -225,26 +244,27 @@ describe("POR-02, BKG-01 free slots of a resource", () => {
     expect(await longer()).toBeDisabled();
   });
 
-  it("halfHourTables_growByHalfAnHour_upToTwoHours", async () => {
+  it("halfHourTables_growByHalfAnHour_upToTheirLongestOnlineBooking", async () => {
     api({
       "GET /v1/resources/2": {
         ...court,
         type: "POOL_TABLE",
         slotMinutes: 30,
         startIntervalMinutes: 30,
+        longestOnlineMinutes: 90,
       },
       "GET /v1/availability": page([slot(AT_18, 1500)]),
     });
     renderPortal("/resources/2");
 
     fireEvent.click(await timeButton(/^6:00 PM/));
-    for (let step = 0; step < 3; step++) {
+    for (let step = 0; step < 2; step++) {
       fireEvent.click(await enabled(screen.findByRole("button", { name: "Longer by 30 minutes" })));
     }
 
     const chosen = await block();
-    expect(within(chosen).getByText("2 hours")).toBeInTheDocument();
-    expect(within(chosen).getByText("8:00 PM")).toBeInTheDocument();
+    expect(within(chosen).getByText("1 hour 30 minutes")).toBeInTheDocument();
+    expect(timesOf(chosen)).toEqual(["6:00 PM", "7:30 PM"]);
     expect(screen.getByRole("button", { name: "Longer by 30 minutes" })).toBeDisabled();
   });
 
@@ -264,7 +284,7 @@ describe("POR-02, BKG-01 free slots of a resource", () => {
     await block();
     expect(screen.queryByRole("button", { name: /^6:30 PM/ })).not.toBeInTheDocument();
     expect(await timeButton(/^7:00 PM/)).toBeEnabled();
-    expect(within(await block()).getByText("7:00 PM")).toBeInTheDocument();
+    expect(timesOf(await block())).toEqual(["6:00 PM", "7:00 PM"]);
   });
 
   it("tappingAnotherTime_movesTheBlock_backToOneSlot", async () => {
@@ -283,7 +303,7 @@ describe("POR-02, BKG-01 free slots of a resource", () => {
     expect(await timeButton(/^6:00 PM/)).toBeEnabled();
     expect(await timeButton(/^7:00 PM/)).toBeEnabled();
     expect(within(await block()).getByText("1 hour")).toBeInTheDocument();
-    expect(within(await block()).getByText("9:00 PM")).toBeInTheDocument();
+    expect(timesOf(await block())).toEqual(["8:00 PM", "9:00 PM"]);
   });
 
   it("theBlocksX_putsTheTimeBackAsATile", async () => {

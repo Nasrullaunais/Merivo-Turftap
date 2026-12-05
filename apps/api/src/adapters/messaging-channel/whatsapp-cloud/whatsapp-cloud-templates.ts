@@ -25,6 +25,10 @@ export const TEMPLATE_WORDING: Record<WhatsAppTemplate, Wording> = {
     text: "Your booking is confirmed: {{1}}, {{2}} on {{3}}. See you there!",
     example: BOOKING,
   },
+  [WHATSAPP_TEMPLATES.bookingConfirmedPartPaid]: {
+    text: "Your booking is confirmed: {{1}}, {{2}} on {{3}}.\n\nWe received {{4}}. Please pay the remaining {{5}} at the venue. See you there!",
+    example: [...BOOKING, "LKR 2,000", "LKR 1,000"],
+  },
   [WHATSAPP_TEMPLATES.receiptRejected]: {
     text: "We couldn't accept the receipt for your booking at {{1}}, {{2}} on {{3}}.\n\nReason: {{4}}\n\nPlease send a new receipt here by {{5}} to keep the booking.",
     example: [...BOOKING, "The amount doesn't match", "Fri 28 Nov, 21:00"],
@@ -40,6 +44,10 @@ export const TEMPLATE_WORDING: Record<WhatsAppTemplate, Wording> = {
   [WHATSAPP_TEMPLATES.membershipActive]: {
     text: "Your membership at {{1}} is active: {{2}}, from {{3}} to {{4}}. Enjoy your training!",
     example: [...MEMBERSHIP, "Wed, 31 Dec 2026"],
+  },
+  [WHATSAPP_TEMPLATES.membershipActivePartPaid]: {
+    text: "Your membership at {{1}} is active: {{2}}, from {{3}} to {{4}}.\n\nWe received {{5}}. Please pay the remaining {{6}} at the venue. Enjoy your training!",
+    example: [...MEMBERSHIP, "Wed, 31 Dec 2026", "LKR 4,000", "LKR 1,000"],
   },
   [WHATSAPP_TEMPLATES.membershipExpired]: {
     text: "Your membership at {{1}} ({{2}}, from {{3}}) was released because it wasn't paid in time. You're welcome to buy it again.",

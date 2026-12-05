@@ -1,7 +1,11 @@
 // The "Riders" demo tenant for showing TurfTap to venue owners (`bun run demo`).
 // Runs on an empty database; bookings are added afterwards through the API (tools/demo/populate.ts).
 import { CreateBucketCommand, S3Client } from "@aws-sdk/client-s3";
-import { membershipLastDay, type ResourceType } from "@turftap/contract";
+import {
+  DEFAULT_LONGEST_ONLINE_MINUTES,
+  membershipLastDay,
+  type ResourceType,
+} from "@turftap/contract";
 
 import { loadConfig } from "../src/lib/config";
 
@@ -40,8 +44,8 @@ const [owner, frontDesk] = await db()
 await db()
   .insert(staff)
   .values([
-    { tenantId: tenant!.id, userId: owner!.id, role: "OWNER" },
-    { tenantId: tenant!.id, userId: frontDesk!.id, role: "FRONT_DESK" },
+    { tenantId: tenant!.id, userId: owner!.id, name: "Riders Owner", role: "OWNER" },
+    { tenantId: tenant!.id, userId: frontDesk!.id, name: "Front Desk", role: "FRONT_DESK" },
   ]);
 await db()
   .insert(whatsappNumbers)
@@ -113,6 +117,7 @@ const resource = (
   type,
   slotMinutes,
   startIntervalMinutes: 30,
+  longestOnlineMinutes: DEFAULT_LONGEST_ONLINE_MINUTES[type],
   ...lkr(rupees),
 });
 

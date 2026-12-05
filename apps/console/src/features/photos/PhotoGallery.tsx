@@ -28,7 +28,7 @@ export function PhotoGallery({ owner, canAdd, canMove, canDelete, lively }: Prop
   const movePhoto = useMovePhoto();
   const deletePhoto = useDeletePhoto();
   const move = (id: number, position: number) =>
-    movePhoto.mutate({ path: { id }, body: { position } });
+    movePhoto.mutateAsync({ path: { id }, body: { position } });
   // ApiErrors are already shown as a toast; anything else means the browser couldn't open the file.
   const unreadable = addPhoto.error && !(addPhoto.error instanceof ApiError);
 
@@ -99,10 +99,7 @@ export function PhotoGallery({ owner, canAdd, canMove, canDelete, lively }: Prop
                         icon={Trash2}
                         label={m.removeFor(alt)}
                         hint={m.remove}
-                        isPending={
-                          deletePhoto.isPending && deletePhoto.variables?.path.id === photo.id
-                        }
-                        onPress={() => deletePhoto.mutate({ path: { id: photo.id } })}
+                        onPress={() => deletePhoto.mutateAsync({ path: { id: photo.id } })}
                       />
                     )}
                   </div>

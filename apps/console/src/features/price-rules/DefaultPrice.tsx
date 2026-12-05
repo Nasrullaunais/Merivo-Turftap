@@ -1,12 +1,11 @@
 import { Button, Form, Input, Label, TextField } from "@heroui/react";
 import type { Money, Resource } from "@turftap/contract/client";
-import { formatMoney, lkr, rupeesOf } from "@turftap/ui";
+import { formatMoney, LoadingButton, lkr, rupeesOf } from "@turftap/ui";
 import { CircleCheck, Minus, Plus } from "lucide-react";
-import { type FormEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Collapse } from "../../components/Collapse";
 import { IconAction } from "../../components/IconAction";
-import { LoadingButton } from "../../components/LoadingButton";
 import m from "../../i18n/en/prices";
 import { stepPrice } from "./priceMap";
 import { useChangeDefaultPrice } from "./useChangePriceRules";
@@ -47,10 +46,9 @@ export function DefaultPrice({ resource, canChange, onDraft }: Props) {
   };
   const nudge = (direction: 1 | -1) =>
     edit(String(stepPrice(isValid ? Number(rupees) : Number(saved), direction)));
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const submit = () => {
     if (!isChanged || !isValid) return;
-    change.mutate(
+    return change.mutateAsync(
       { path: { id: resource.id }, body: { price: lkr(Number(rupees)) } },
       { onSuccess: () => setJustSaved(Date.now()) },
     );
@@ -70,7 +68,10 @@ export function DefaultPrice({ resource, canChange, onDraft }: Props) {
     );
 
   return (
-    <Form onSubmit={submit} className="flex flex-wrap items-end gap-x-4 gap-y-3">
+    <Form
+      onSubmit={(event) => event.preventDefault()}
+      className="flex flex-wrap items-end gap-x-4 gap-y-3"
+    >
       <TextField
         name="price"
         value={rupees}
@@ -118,7 +119,7 @@ export function DefaultPrice({ resource, canChange, onDraft }: Props) {
               <span className="tt-dot" />
               {m.notSaved}
             </span>
-            <LoadingButton type="submit" size="sm" isPending={change.isPending}>
+            <LoadingButton type="submit" size="sm" onPress={submit}>
               {m.saveDefaultPrice}
             </LoadingButton>
             <Button size="sm" variant="ghost" onPress={() => edit(saved)}>

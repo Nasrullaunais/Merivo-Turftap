@@ -47,3 +47,12 @@ export class Conflict extends AppError {
     this.clashingDates = clashingDates;
   }
 }
+
+export class TooManyRequests extends AppError {
+  readonly retryAfterSeconds: number;
+
+  constructor(code: string, message: string, retryAfterSeconds: number) {
+    super(429, code, message);
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}

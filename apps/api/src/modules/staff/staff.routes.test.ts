@@ -24,19 +24,32 @@ describe("SIG-03 invite staff", () => {
     tenant = await createTenant();
   });
 
-  it("create_addsSomeoneByPhoneWithARole", async () => {
+  it("create_addsSomeoneByPhoneWithANameAndARole", async () => {
     const phone = uniquePhone();
     const reply = await call("POST", "/v1/staff", asStaff(tenant), {
       phone: localFormat(phone),
+      name: "  Nadeesha Perera ",
       role: "MANAGER",
     });
     expect(reply.status).toBe(201);
-    expect(reply.body.data).toMatchObject({ phone, role: "MANAGER", name: null });
+    expect(reply.body.data).toMatchObject({ phone, role: "MANAGER", name: "Nadeesha Perera" });
+  });
+
+  it("create_needsAName", async () => {
+    for (const name of [undefined, "   "]) {
+      const reply = await call("POST", "/v1/staff", asStaff(tenant), {
+        phone: uniquePhone(),
+        name,
+        role: "MANAGER",
+      });
+      expect(reply.status).toBe(400);
+      expect(reply.body.errors).toEqual([expect.objectContaining({ field: "name" })]);
+    }
   });
 
   it("create_letsSomeoneWhoNeverSignedInLandInTheTenantWithThatRole", async () => {
     const phone = uniquePhone();
-    await call("POST", "/v1/staff", asStaff(tenant), { phone, role: "MANAGER" });
+    await call("POST", "/v1/staff", asStaff(tenant), { phone, name: "Nadeesha", role: "MANAGER" });
     const me = await call("GET", "/v1/me", { phone });
     expect(me.body.data.tenants).toEqual([
       expect.objectContaining({ id: tenant.id, role: "MANAGER" }),
@@ -46,6 +59,7 @@ describe("SIG-03 invite staff", () => {
   it("create_saysWhenTheyAreAlreadyStaff", async () => {
     const reply = await call("POST", "/v1/staff", asStaff(tenant), {
       phone: tenant.manager.phone,
+      name: "Nadeesha",
       role: "OWNER",
     });
     expect(reply.status).toBe(409);
@@ -58,6 +72,7 @@ describe("SIG-03 invite staff", () => {
     for (const who of [tenant.manager, tenant.frontDesk]) {
       const reply = await call("POST", "/v1/staff", asStaff(tenant, who), {
         phone: uniquePhone(),
+        name: "Nadeesha",
         role: "FRONT_DESK",
       });
       expect(reply.status).toBe(403);
@@ -84,6 +99,7 @@ describe("SIG-03 invite staff", () => {
   it("get_showsOnePerson", async () => {
     const added = await call("POST", "/v1/staff", asStaff(tenant), {
       phone: uniquePhone(),
+      name: "Nadeesha",
       role: "MANAGER",
     });
     const reply = await call("GET", `/v1/staff/${added.body.data.id}`, asStaff(tenant));
@@ -108,6 +124,20 @@ describe("SIG-04 change or remove staff", () => {
     expect(reply.status).toBe(200);
     expect(reply.body.data).toMatchObject({ phone: tenant.manager.phone, role: "FRONT_DESK" });
     expect(await rolesOf(tenant.manager)).toEqual(["FRONT_DESK"]);
+  });
+
+  it("update_letsTheOwnerRenameThem", async () => {
+    const id = await staffIdOf(tenant, tenant.manager);
+    const reply = await call("PATCH", `/v1/staff/${id}`, asStaff(tenant), { name: " Ruwan " });
+    expect(reply.body.data).toMatchObject({ name: "Ruwan", role: "MANAGER" });
+    expect((await call("GET", `/v1/staff/${id}`, asStaff(tenant))).body.data.name).toBe("Ruwan");
+  });
+
+  it("update_refusesABlankName", async () => {
+    const id = await staffIdOf(tenant, tenant.manager);
+    const reply = await call("PATCH", `/v1/staff/${id}`, asStaff(tenant), { name: "" });
+    expect(reply.status).toBe(400);
+    expect(reply.body.errors).toEqual([expect.objectContaining({ field: "name" })]);
   });
 
   it("update_refusesTheLastOwnerChangingTheirOwnRole", async () => {

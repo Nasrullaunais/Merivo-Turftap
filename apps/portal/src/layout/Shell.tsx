@@ -6,16 +6,20 @@ import m from "../i18n/en/shell";
 import { tenantProblemOf } from "../lib/tenant/tenantProblem";
 import { useTenant } from "../lib/tenant/useTenant";
 import { BottomNav } from "./BottomNav";
+import { Footer } from "./Footer";
 import { TenantProblemPage } from "./TenantProblemPage";
 import { TopBar } from "./TopBar";
 
-/** Shaped like a page's title and cards, so the page lands without anything moving. */
+/** A cobalt band where the page's own will be, so the bar never sits on white while loading. */
 function PageSkeleton() {
   return (
-    <div className="grid gap-5">
-      <Skeleton className="h-8 w-40 rounded-md" />
-      <CardSkeletons label={m.loading} />
-    </div>
+    <>
+      <div className="tt-band h-72 pt-16" />
+      <div className="tt-sheet mx-auto grid max-w-5xl gap-5 px-4 pt-8">
+        <Skeleton className="h-8 w-40 rounded-md" />
+        <CardSkeletons label={m.loading} />
+      </div>
+    </>
   );
 }
 
@@ -40,11 +44,9 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <div className="relative isolate flex min-h-dvh flex-col">
-      <div aria-hidden className="tt-canvas-glow" />
       <TopBar name={name} />
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-[calc(4rem+var(--tt-nav-space))]">
-        {name ? children : <PageSkeleton />}
-      </main>
+      <main className="-mt-16 flex-1 pb-16">{name ? children : <PageSkeleton />}</main>
+      {name && <Footer name={name} />}
       {name && <BottomNav />}
     </div>
   );

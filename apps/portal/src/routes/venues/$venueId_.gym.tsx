@@ -1,19 +1,20 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Id } from "@turftap/contract";
-import { Dumbbell } from "lucide-react";
 
 import { BackLink } from "../../components/BackLink";
-import { CardSkeletons } from "../../components/CardSkeletons";
-import { NotFoundPanel } from "../../components/NotFoundPanel";
+import { BandSkeleton } from "../../components/BandSkeleton";
+import { SHEET_BODY } from "../../components/browseLook";
+import { NotFoundPage } from "../../components/NotFoundPanel";
 import { OpenPill } from "../../components/OpenPill";
-import { PageHero } from "../../components/PageHero";
+import { PageBand } from "../../components/PageBand";
 import { GymPlans } from "../../features/plans/GymPlans";
 import { useVenue } from "../../features/venues/useVenue";
 import m from "../../i18n/en/sports";
+import venues from "../../i18n/en/venues";
+import { idParam, isMissing, throwIfFailed } from "../../lib/routing/addressRecord";
 
 export const Route = createFileRoute("/venues/$venueId_/gym")({
   params: {
-    parse: ({ venueId }) => ({ venueId: Id.parse(Number(venueId)) }),
+    parse: ({ venueId }) => ({ venueId: idParam(venueId) }),
     stringify: ({ venueId }) => ({ venueId: String(venueId) }),
   },
   component: GymPage,
@@ -22,28 +23,27 @@ export const Route = createFileRoute("/venues/$venueId_/gym")({
 /** MEM-02: a venue's gym on its own page, apart from what is booked by the hour. */
 function GymPage() {
   const { venueId } = Route.useParams();
-  const { data: venue, isError } = useVenue(venueId);
+  const { data: venue, error } = useVenue(venueId);
 
-  if (isError || venue?.hasGym === false) return <NotFoundPanel {...m.notFound} />;
+  throwIfFailed(error);
+  if (isMissing(error) || venue?.hasGym === false) return <NotFoundPage {...m.notFound} />;
   return (
-    <div className="grid gap-6">
-      <BackLink to="/venues/$venueId" params={{ venueId }} label={venue?.name} />
+    <>
       {venue ? (
-        <>
-          <PageHero
-            scenes={["GYM"]}
-            alt=""
-            badge={<OpenPill venue={venue} />}
-            icon={<Dumbbell size={28} aria-hidden />}
-            title={m.names.GYM}
-          >
-            {m.at(venue.name)}
-          </PageHero>
-          <GymPlans venue={venue} />
-        </>
+        <PageBand
+          offers={["GYM"]}
+          top={<BackLink to="/venues/$venueId" params={{ venueId }} label={venue.name} onBand />}
+          title={<span className="uppercase">{m.names.GYM}</span>}
+        >
+          <p className="w-full">{m.at(venue.name)}</p>
+          <OpenPill venue={venue} />
+        </PageBand>
       ) : (
-        <CardSkeletons label={m.loading} />
+        <BandSkeleton label={venues.loadingVenue} />
       )}
-    </div>
+      <div className="tt-sheet">
+        <div className={SHEET_BODY}>{venue && <GymPlans venue={venue} />}</div>
+      </div>
+    </>
   );
 }

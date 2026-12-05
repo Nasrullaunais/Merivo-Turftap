@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { signInForTesting } from "../../lib/auth/session";
 import { booking, court, customer, slot, tenant, venue } from "../../test/fixtures";
-import { failure, mockApi } from "../../test/mockApi";
+import { failure, inTurn, mockApi } from "../../test/mockApi";
 import { page, renderPortal } from "../../test/renderPortal";
 
 const NOW = "2026-11-27T20:00:00Z";
@@ -71,6 +71,17 @@ describe("BKG-02 book online", () => {
     });
   });
 
+  it("paidInFullOnline_showsNothingLeftForTheVenue", async () => {
+    api({ "GET /v1/venues/1": { ...venue, advancePercent: 100 } });
+    renderPortal(CONFIRM);
+
+    expect(
+      await screen.findByRole("img", { name: /^LKR.9,000 now, LKR.0 at the venue$/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Pay now")).toBeInTheDocument();
+    expect(screen.queryByText("At the venue")).not.toBeInTheDocument();
+  });
+
   it("confirm_booksTheChosenTime_andOpensHowToPay", async () => {
     const fetch = api();
     const router = renderPortal(CONFIRM);
@@ -83,6 +94,23 @@ describe("BKG-02 book online", () => {
     expect(router.state.location.pathname).toBe("/bookings/41");
     const [sent] = requestsTo(fetch, "POST", "/v1/bookings");
     expect(await sent!.json()).toEqual({ resourceId: 2, startsAt: AT_18, slots: 2 });
+  });
+
+  it("confirm_tappedTwiceQuickly_booksOnce_andOpensHowToPay", async () => {
+    const fetch = api({
+      "POST /v1/bookings": inTurn(booking, failure(409, "tt_bkg_002", "That slot was just taken")),
+    });
+    const router = renderPortal(CONFIRM);
+
+    const button = await confirmButton();
+    fireEvent.click(button);
+    fireEvent.click(button);
+
+    expect(
+      await screen.findByRole("heading", { name: "Send LKR\u{a0}4,500 to confirm" }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/bookings/41");
+    expect(requestsTo(fetch, "POST", "/v1/bookings")).toHaveLength(1);
   });
 
   it("payAtVenue_isConfirmedStraightAway_withThePriceToPayThere", async () => {

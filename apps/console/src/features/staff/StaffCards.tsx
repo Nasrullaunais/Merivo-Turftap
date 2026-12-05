@@ -1,7 +1,6 @@
 import { Button, Skeleton } from "@heroui/react";
-import { phoneShown } from "@turftap/contract";
 import type { Staff, Venue } from "@turftap/contract/client";
-import { Phone, SearchX, Send, Users } from "lucide-react";
+import { SearchX, Send, Users } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import { AddCard, CardCell, CardGrid, LIVELY_CORNER } from "../../components/CardGrid";
@@ -14,6 +13,7 @@ import m from "../../i18n/en/staff";
 import { ReachStrip } from "./RoleReach";
 import { RemoveStaff, RoleBlock, RolePicker } from "./StaffActions";
 import { StaffFace } from "./StaffFace";
+import { StaffName } from "./StaffName";
 import { isOnlyOwner, whoIs } from "./staffModel";
 import { StaffVenues } from "./StaffVenues";
 
@@ -181,32 +181,7 @@ function StaffCard({
       )}
       <header className="flex items-start gap-3 p-4 pb-3">
         <StaffFace name={person.name} size={48} />
-        <div className="grid min-w-0 flex-1 gap-0.5 pt-0.5">
-          <h3 className="flex min-w-0 items-center gap-2">
-            <span
-              title={who}
-              className="line-clamp-2 text-lg leading-snug font-semibold tracking-tight break-words tabular-nums"
-            >
-              {who}
-            </span>
-            {isMe && (
-              <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-accent-soft px-2 text-xs font-semibold text-accent-soft-foreground">
-                {m.you}
-              </span>
-            )}
-          </h3>
-          {person.name ? (
-            <a
-              href={`tel:${person.phone}`}
-              className="inline-flex items-center gap-1.5 justify-self-start rounded-md text-sm text-muted tabular-nums outline-none tt-t1 hover:text-foreground focus-visible:ring-2 focus-visible:ring-focus"
-            >
-              <Phone aria-hidden size={13} />
-              {phoneShown(person.phone)}
-            </a>
-          ) : (
-            <span className="text-sm text-muted">{m.noName}</span>
-          )}
-        </div>
+        <StaffName person={person} isMe={isMe} canRename={canManage} />
         <div className="-me-1.5 -mt-1 flex shrink-0">
           {onTell && !isMe && (
             <IconAction

@@ -2,11 +2,12 @@ import { Link } from "@tanstack/react-router";
 import type { Resource, Venue } from "@turftap/contract/client";
 import { ArrowUpRight, MapPin, Store } from "lucide-react";
 
-import { Backdrop } from "../../components/Backdrop";
 import { CardSkeletons } from "../../components/CardSkeletons";
 import { arrivalDelay } from "../../components/look";
 import { OfferLink } from "../../components/OfferLink";
 import { OpenPill } from "../../components/OpenPill";
+import { OFFER_PHOTOS } from "../../components/photos";
+import { PhotoFill } from "../../components/PhotoFill";
 import { OFFER_ICONS, bySport, offersOf, type Offer } from "../../components/sportLook";
 import sports from "../../i18n/en/sports";
 import m from "../../i18n/en/venues";
@@ -24,7 +25,7 @@ export function VenueList({ offer }: { offer?: Offer }) {
   if (isPending || (venues?.length && all.isPending)) return <CardSkeletons label={m.loading} />;
   if (!venues?.length) {
     return (
-      <div className="tt-panel grid animate-tt-rise justify-items-center gap-3 px-6 py-12 text-center">
+      <div className="grid animate-tt-rise justify-items-center gap-3 rounded-[1.75rem] bg-[var(--tt-panel)] px-6 py-12 text-center shadow-[var(--tt-shadow-card)]">
         <span className="tt-tile tt-hue-place size-12 rounded-xl">
           <Store size={24} aria-hidden />
         </span>
@@ -65,28 +66,32 @@ function VenueCard({ venue, resources, offers, chosen }: CardProps) {
   const sportsHere = bySport(resources);
   const gymOnly = sportsHere.length === 0;
   return (
-    <article className="group relative isolate flex h-full min-h-[20rem] flex-col justify-end overflow-hidden rounded-3xl text-white shadow-[var(--tt-shadow-card)] transition-[translate,box-shadow,scale] duration-200 ease-[var(--tt-ease)] hover:-translate-y-1 hover:shadow-[var(--tt-shadow-raised)] has-[a:active]:scale-[0.99]">
-      <Backdrop photoOf={{ venueId: venue.id }} scenes={offers} alt={m.coverAlt(venue.name)} />
+    <article className="group relative isolate flex h-full min-h-[23rem] flex-col justify-end overflow-hidden rounded-[1.75rem] text-white shadow-[var(--tt-shadow-card)] transition-[translate,box-shadow,scale] duration-300 ease-[var(--tt-ease)] hover:-translate-y-1.5 hover:shadow-[var(--tt-shadow-raised)] has-[a:active]:scale-[0.99]">
+      <PhotoFill
+        photoOf={{ venueId: venue.id }}
+        stock={OFFER_PHOTOS[offers[0] ?? "FUTSAL_COURT"][1]}
+        alt={m.coverAlt(venue.name)}
+      />
       <div className="absolute top-4 left-4">
         <OpenPill venue={venue} />
       </div>
       <span
         aria-hidden
-        className="absolute top-4 right-4 grid size-10 place-items-center rounded-full bg-white/15 ring-1 ring-white/25 backdrop-blur-md transition-[background-color,color,rotate] duration-200 group-hover:rotate-45 group-hover:bg-white group-hover:text-[#111]"
+        className="absolute top-4 right-4 grid size-11 place-items-center rounded-full bg-white/15 ring-1 ring-white/25 backdrop-blur-md transition-[background-color,color,rotate,scale] duration-300 ease-[var(--tt-ease-pop)] group-hover:scale-110 group-hover:rotate-45 group-hover:bg-volt group-hover:text-cobalt group-hover:ring-volt"
       >
         <ArrowUpRight size={20} />
       </span>
       <div className="grid gap-3 p-5">
-        <div className="grid gap-1">
-          <h2 className="text-2xl font-semibold tracking-tight text-balance">
+        <div className="grid gap-1.5">
+          <h3 className="tt-display text-4xl text-balance">
             <Link
               to="/venues/$venueId"
               params={{ venueId: venue.id }}
-              className="outline-none after:absolute after:inset-0 after:rounded-3xl after:content-[''] focus-visible:after:ring-4 focus-visible:after:ring-[var(--accent)] focus-visible:after:ring-inset"
+              className="outline-none after:absolute after:inset-0 after:rounded-[1.75rem] after:content-[''] focus-visible:after:ring-4 focus-visible:after:ring-volt focus-visible:after:ring-inset"
             >
               {venue.name}
             </Link>
-          </h2>
+          </h3>
           <p className="flex items-start gap-1.5 text-sm text-white/80">
             <MapPin size={15} aria-hidden className="mt-0.5 shrink-0" />
             {venue.address}
@@ -107,7 +112,7 @@ function VenueCard({ venue, resources, offers, chosen }: CardProps) {
                     resourceIds={ids}
                     gymOnly={gymOnly}
                     data-on={offer === chosen}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white/15 px-3 text-sm font-medium ring-1 ring-white/25 backdrop-blur-md transition-[background-color,color,scale] duration-200 hover:bg-white hover:text-[#111] active:scale-95 data-[on=true]:bg-white data-[on=true]:text-[#111]"
+                    className="inline-flex h-10 items-center gap-1.5 rounded-full bg-white/12 px-3.5 text-sm font-semibold ring-1 ring-white/25 backdrop-blur-md transition-[background-color,color,scale] duration-200 outline-none hover:bg-white hover:text-cobalt focus-visible:ring-2 focus-visible:ring-volt active:scale-95 data-[on=true]:bg-volt data-[on=true]:text-cobalt data-[on=true]:ring-volt"
                   >
                     <Icon size={16} aria-hidden />
                     {sports.names[offer]}

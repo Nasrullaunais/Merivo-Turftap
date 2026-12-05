@@ -120,9 +120,9 @@ describe("VEN-03 venue payment settings", () => {
     pick("Customers can cancel up to", "12 hours before");
     pick("Ask for each Repeat Series Advance", "3 days before");
     save();
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Payment settings saved. They apply to new bookings.",
-    );
+    expect(
+      await screen.findByText("Payment settings saved. They apply to new bookings."),
+    ).toHaveRole("status");
     expect(await patchesOf(fetch)).toEqual([
       {
         payAtVenue: false,

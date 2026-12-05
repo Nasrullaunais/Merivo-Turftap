@@ -5,6 +5,7 @@ As a **Customer** or **Staff**, I want to see which slots are free for a resourc
 - I can also ask for a whole venue, one Sport, or every resource at once, such as "any court free tomorrow at 7?". Each slot says which resource it is for; turned-off resources and venues are left out, and staff limited to some venues only see theirs.
 - I can ask for free slots only, and only those starting between two times.
 - Free means: inside opening hours, not on a closed date, not blocked, not already booked, and not in the past.
+- A booking may run across midnight when the venue is open then (D-111). Slots are listed on the date they start, so those after midnight belong to the next date (D-112). A booking that would run into a Closed Date isn't free.
 - Bookings start on the resource's **Start Interval** (every 15, 30 or 60 minutes on the clock), whatever the opening time.
 - Each free slot shows its price. A booking that runs into a Price Rule pays each part at the price in force then.
 - Times are shown in the venue's time zone (`Asia/Colombo`).
@@ -16,7 +17,7 @@ As a **Customer**, I want to book one or more back-to-back slots, so that I can 
 - Given someone else books the same slot a moment earlier, when I confirm, then I'm told the slot was just taken.
 - Given I already have a booking waiting for payment at this tenant, when I book again, then I'm told to pay for or cancel that one first.
 - I can book up to 30 days ahead.
-- Online I pick a start time, then make it longer one slot at a time: up to 3 hours on a court, up to 2 hours on a table. Longer bookings are made by Staff.
+- Online I pick a start time, then make it longer one slot at a time, up to the resource's **Longest online booking** (`VEN-04`). The server refuses anything longer, from the Customer Portal or the Assistant. Longer bookings are made by Staff, who can book any length.
 - Given the venue is **Pay at Venue**, when the booking is made, then it's confirmed straight away and I pay at the venue.
 
 ## BKG-03 Booking expires without payment

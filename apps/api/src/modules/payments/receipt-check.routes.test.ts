@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "bun:test";
 
-import { sql } from "drizzle-orm";
+import { phoneShown } from "@turftap/contract";
+import { eq, sql } from "drizzle-orm";
 
 import { db, pool } from "../../lib/db";
 import { addDays, instantAt, todayIn } from "../../lib/time";
@@ -20,14 +21,18 @@ import {
   venueInput,
 } from "../../test/fixtures";
 import * as bookingExpiryService from "../bookings/booking-expiry.service";
+import { users } from "../platform/platform.tables";
 import * as paymentsService from "./payments.service";
 
 const TIME_ZONE = "Asia/Colombo";
 const MINUTES_PER_HOUR = 60;
 const MS_PER_MINUTE = 60 * 1000;
 const FIRST_HOUR = 6;
+const HOURS_A_DAY = 16;
 const PRICE_RUPEES = 3_000;
 const PAYMENT_TIME_LIMIT_MINUTES = 45;
+const ADVANCE_PERCENT = 50;
+const ADVANCE_RUPEES = (PRICE_RUPEES * ADVANCE_PERCENT) / 100;
 const REMINDER_HOURS = 3;
 const openAllWeek = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
   weekday,
@@ -68,14 +73,15 @@ async function withBookingLocked<T>(bookingId: number, waiters: number, start: (
 
 describe("PAY-04, PAY-05 accept or reject a receipt", () => {
   let tenant: TestTenant;
+  let venueId: number;
   let resourceId: number;
-  let nextHour = FIRST_HOUR;
+  let booked = 0;
   const asFrontDesk = () => asStaff(tenant, tenant.frontDesk);
   const asManager = () => asStaff(tenant, tenant.manager);
 
   beforeAll(async () => {
     tenant = await createTenant();
-    const venue = (
+    venueId = (
       await call(
         "POST",
         "/v1/venues",
@@ -83,15 +89,16 @@ describe("PAY-04, PAY-05 accept or reject a receipt", () => {
         venueInput({
           openingHours: openAllWeek,
           paymentTimeLimitMinutes: PAYMENT_TIME_LIMIT_MINUTES,
+          advancePercent: ADVANCE_PERCENT,
         }),
       )
-    ).body.data;
+    ).body.data.id;
     resourceId = (
       await call(
         "POST",
         "/v1/resources",
         asStaff(tenant),
-        resourceInput(venue.id, { price: rupees(PRICE_RUPEES) }),
+        resourceInput(venueId, { price: rupees(PRICE_RUPEES) }),
       )
     ).body.data.id;
   });
@@ -105,11 +112,12 @@ describe("PAY-04, PAY-05 accept or reject a receipt", () => {
     return { phone, id: reply.body.data.id as number };
   }
 
-  /** An online booking waiting for payment, an hour later than the last one. */
+  /** An online booking waiting for payment, in the next free hour from 06:00 to 22:00. */
   async function newBooking(phone: string) {
+    const slot = booked++;
     const startsAt = instantAt(
-      addDays(todayIn(TIME_ZONE), 2),
-      nextHour++ * MINUTES_PER_HOUR,
+      addDays(todayIn(TIME_ZONE), 2 + Math.floor(slot / HOURS_A_DAY)),
+      (FIRST_HOUR + (slot % HOURS_A_DAY)) * MINUTES_PER_HOUR,
       TIME_ZONE,
     );
     const reply = await call("POST", "/v1/bookings", asCustomer(tenant, phone), {
@@ -176,6 +184,36 @@ describe("PAY-04, PAY-05 accept or reject a receipt", () => {
         values: [expect.any(String), expect.any(String), expect.any(String)],
       },
     ]);
+  });
+
+  it("check_namesWhoDecided_toEveryoneWhoReadsThePayment", async () => {
+    const { paymentId } = await waitingForCheck();
+    await db().update(users).set({ name: "Kamal" }).where(eq(users.id, tenant.manager.userId));
+
+    await accept(asManager(), paymentId);
+
+    const read = await call("GET", `/v1/payments/${paymentId}`, asFrontDesk());
+    expect(read.body.data).toMatchObject({
+      decidedBy: tenant.manager.userId,
+      decidedByName: "Kamal",
+    });
+  });
+
+  it("check_byStaffWithNoName_namesThemByTheirPhone", async () => {
+    const { paymentId } = await waitingForCheck();
+
+    const reply = await reject(asFrontDesk(), paymentId);
+
+    expect(reply.body.data.decidedByName).toBe(phoneShown(tenant.frontDesk.phone));
+    expect(reply.body.data.decidedByName).toStartWith("070");
+  });
+
+  it("waitingReceipt_namesNobody", async () => {
+    const { paymentId } = await waitingForCheck();
+
+    const read = await call("GET", `/v1/payments/${paymentId}`, asFrontDesk());
+
+    expect(read.body.data).toMatchObject({ decidedBy: null, decidedByName: null });
   });
 
   it("accept_queuesAReminderThreeHoursBeforeStart", async () => {
@@ -333,5 +371,132 @@ describe("PAY-04, PAY-05 accept or reject a receipt", () => {
   it("check_ofAPaymentThatDoesNotExist_isNotFound", async () => {
     const reply = await accept(asFrontDesk(), Number.MAX_SAFE_INTEGER);
     expect(reply).toMatchObject({ status: 404, body: { code: "tt_pay_001" } });
+  });
+
+  describe("D-98 to D-101 accept the amount really received", () => {
+    const acceptReceived = (as: As, paymentId: number, received: number) =>
+      check(as, paymentId, { status: "ACCEPTED", amount: rupees(received) });
+
+    const takenToday = async () => {
+      const today = todayIn(TIME_ZONE);
+      const rows = await paymentsService.takenPerDay(tenant.owner.auth, venueId, today, today);
+      return rows.reduce((sum, row) => sum + row.cents, 0);
+    };
+
+    it("acceptLess_confirmsTheBooking_theRestIsTheBalance_andTheMessageSaysSo", async () => {
+      const { customer, booking, paymentId } = await waitingForCheck();
+      const takenBefore = await takenToday();
+
+      const reply = await acceptReceived(asFrontDesk(), paymentId, 1_000);
+
+      expect(reply.body.data).toMatchObject({ status: "ACCEPTED", amount: rupees(1_000) });
+      expect(await bookingOf(booking.id)).toMatchObject({
+        status: "CONFIRMED",
+        paid: rupees(1_000),
+        balance: rupees(PRICE_RUPEES - 1_000),
+      });
+      expect(await takenToday()).toBe(takenBefore + rupees(1_000).amount);
+      expect(await queuedMessagesFor(customer.id)).toMatchObject([
+        {
+          template: WHATSAPP_TEMPLATES.bookingConfirmedPartPaid,
+          values: [
+            expect.any(String),
+            expect.any(String),
+            expect.any(String),
+            "LKR\u00a01,000",
+            "LKR\u00a02,000",
+          ],
+        },
+      ]);
+    });
+
+    it("acceptTheAmountDue_isTheUsualConfirmation", async () => {
+      const { customer, booking, paymentId } = await waitingForCheck();
+
+      await acceptReceived(asManager(), paymentId, ADVANCE_RUPEES);
+
+      expect(await bookingOf(booking.id)).toMatchObject({
+        paid: rupees(ADVANCE_RUPEES),
+        balance: rupees(PRICE_RUPEES - ADVANCE_RUPEES),
+      });
+      expect(await templatesFor(customer.id)).toEqual([WHATSAPP_TEMPLATES.bookingConfirmed]);
+    });
+
+    it("acceptTheFullPrice_leavesNoBalance", async () => {
+      const { customer, booking, paymentId } = await waitingForCheck();
+
+      await acceptReceived(asFrontDesk(), paymentId, PRICE_RUPEES);
+
+      expect(await bookingOf(booking.id)).toMatchObject({
+        status: "CONFIRMED",
+        paid: rupees(PRICE_RUPEES),
+        balance: rupees(0),
+      });
+      expect(await templatesFor(customer.id)).toEqual([WHATSAPP_TEMPLATES.bookingConfirmed]);
+    });
+
+    it("acceptMoreThanThePrice_isRefused_andNothingChanges", async () => {
+      const { customer, booking, paymentId } = await waitingForCheck();
+
+      const reply = await acceptReceived(asFrontDesk(), paymentId, PRICE_RUPEES + 1);
+
+      expect(reply).toMatchObject({ status: 409, body: { code: "tt_pay_013" } });
+      const read = await call("GET", `/v1/payments/${paymentId}`, asFrontDesk());
+      expect(read.body.data).toMatchObject({
+        status: "PENDING_CHECK",
+        amount: rupees(ADVANCE_RUPEES),
+      });
+      expect((await bookingOf(booking.id)).status).toBe("AWAITING_CHECK");
+      expect(await templatesFor(customer.id)).toEqual([]);
+    });
+
+    it("acceptZero_isRefused", async () => {
+      const { paymentId } = await waitingForCheck();
+
+      const reply = await acceptReceived(asFrontDesk(), paymentId, 0);
+
+      expect(reply.status).toBe(400);
+    });
+
+    it("acceptAnAmount_onABookingCancelledMeanwhile_countsWhatArrived", async () => {
+      const { customer, booking, paymentId } = await waitingForCheck();
+      await call("PATCH", `/v1/bookings/${booking.id}`, asManager(), {
+        status: "CANCELLED",
+        cancelReason: "Pitch flooded",
+      });
+
+      await acceptReceived(asFrontDesk(), paymentId, 1_000);
+
+      expect(await bookingOf(booking.id)).toMatchObject({
+        status: "CANCELLED",
+        paid: rupees(1_000),
+      });
+      expect(await templatesFor(customer.id)).toEqual([WHATSAPP_TEMPLATES.bookingCancelled]);
+    });
+
+    it("rejectWithAnAmount_keepsTheAmountDue", async () => {
+      const { paymentId } = await waitingForCheck();
+
+      const reply = await check(asFrontDesk(), paymentId, {
+        status: "REJECTED",
+        rejectReason: "The amount is wrong",
+        amount: rupees(1_000),
+      });
+
+      expect(reply.body.data).toMatchObject({ status: "REJECTED", amount: rupees(ADVANCE_RUPEES) });
+    });
+
+    it("acceptAnAmount_byEveryStaffRole_isAllowed_butNotByTheCustomerOrTheAssistant", async () => {
+      for (const member of [tenant.owner, tenant.manager, tenant.frontDesk]) {
+        const { paymentId } = await waitingForCheck();
+        const reply = await acceptReceived(asStaff(tenant, member), paymentId, 1_000);
+        expect(reply.body.data).toMatchObject({ status: "ACCEPTED", amount: rupees(1_000) });
+      }
+      const { customer, paymentId } = await waitingForCheck();
+      for (const as of [asCustomer(tenant, customer.phone), asAssistant(tenant, customer.phone)]) {
+        const reply = await acceptReceived(as, paymentId, 1_000);
+        expect(reply).toMatchObject({ status: 403, body: { code: "tt_htt_403" } });
+      }
+    });
   });
 });

@@ -8,12 +8,12 @@ const initialsOf = (name: string) =>
     .map((word) => word[0]!.toUpperCase())
     .join("");
 
-/** The tenant's initials on a teal square, until tenants can upload a logo. */
+/** The tenant's initials on a volt square, until tenants can upload a logo. */
 export function TenantMark({ name }: { name: string }) {
   return (
     <span
       aria-hidden
-      className="grid size-9 shrink-0 animate-tt-pop place-items-center rounded-[10px] bg-accent text-sm font-semibold tracking-wide text-accent-foreground shadow-[inset_0_-2px_0_rgb(0_0_0/0.12)]"
+      className="tt-display grid size-10 shrink-0 animate-tt-pop place-items-center rounded-xl bg-volt text-xl text-cobalt shadow-[inset_0_-3px_0_rgb(10_36_112/0.18)] transition-transform duration-300 ease-[var(--tt-ease-pop)] group-hover:-rotate-6 group-hover:scale-105"
     >
       {initialsOf(name)}
     </span>

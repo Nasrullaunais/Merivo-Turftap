@@ -3,8 +3,10 @@ import {
   type Booking,
   type BookingFilters,
   type CreateBooking,
+  formatMoney,
   type HistoryAction,
   HOLDING_STATUSES,
+  type Money,
   type UpdateBooking,
   type WalkIn,
 } from "@turftap/contract";
@@ -145,6 +147,8 @@ function ownCustomerIdOf(auth: AuthContext): number {
 async function quoteFor(auth: AuthContext, input: CreateBooking, now: Date) {
   const resource = await resourcesService.get(auth, input.resourceId, "update");
   const venue = await venuesService.get(auth, resource.venueId);
+  if (isCustomerSide(auth) && input.slots * resource.slotMinutes > resource.longestOnlineMinutes)
+    throw bookingErrors.longerThanOnline(resource, venue);
   const { date, minute } = wallClockAt(input.startsAt, venue.timeZone);
   const day = await availabilityService.loadDay(auth, resource.id, date);
   const end = minute + input.slots * resource.slotMinutes;
@@ -253,7 +257,11 @@ export async function receiptSent(auth: AuthContext, id: number) {
  * PAY-04: an accepted receipt confirms the booking; one cancelled meanwhile stays cancelled.
  * Called by payments inside the transaction that saves the Receipt Check.
  */
-export async function receiptAccepted(auth: AuthContext, id: number) {
+export async function receiptAccepted(
+  auth: AuthContext,
+  id: number,
+  short?: { received: Money; leftToPay: Money },
+) {
   const before = await lockedOf(auth, id);
   if (before?.status !== "AWAITING_CHECK") return;
   const confirmed = (await bookingsRepository.setStatus(
@@ -264,7 +272,11 @@ export async function receiptAccepted(auth: AuthContext, id: number) {
   ))!;
   await recordChange(auth, "booking.confirmed", before, confirmed);
   await queueReminder(auth, confirmed);
-  await tellCustomer(auth, confirmed, WHATSAPP_TEMPLATES.bookingConfirmed);
+  if (!short) return tellCustomer(auth, confirmed, WHATSAPP_TEMPLATES.bookingConfirmed);
+  await tellCustomer(auth, confirmed, WHATSAPP_TEMPLATES.bookingConfirmedPartPaid, [
+    formatMoney(short.received),
+    formatMoney(short.leftToPay),
+  ]);
 }
 
 /** BKG-10: call when a booking becomes confirmed. No reminder if its time has already passed. */

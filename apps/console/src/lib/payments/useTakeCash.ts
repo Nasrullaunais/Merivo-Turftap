@@ -21,6 +21,6 @@ export function useTakeCash(membershipId: number, onDone: () => void) {
   return {
     ...mutation,
     take: (amount: Money) =>
-      mutation.mutate({ body: { kind: "CASH", membershipId, amount, note: null } }),
+      mutation.mutateAsync({ body: { kind: "CASH", membershipId, amount, note: null } }),
   };
 }

@@ -19,6 +19,8 @@ const added = {
   createdAt: "2026-11-22T04:00:00.000Z",
   updatedAt: "2026-11-22T04:00:00.000Z",
 };
+const NEW_NAME = "Nadeesha Perera";
+const addedNow = { ...added, name: NEW_NAME };
 const owner = { ...added, id: 1, userId: 1, phone: OWNER_PHONE, name: "Demo Owner", role: "OWNER" };
 const page = (content: object[]) => ({
   content,
@@ -72,6 +74,17 @@ async function answerPhone(phone: string) {
   fireEvent.click(within(addWindow()).getByRole("button", { name: "Next" }));
 }
 
+async function answerName(name: string) {
+  const field = await within(addWindow()).findByRole("textbox", { name: /Name/ });
+  fireEvent.change(field, { target: { value: name } });
+  fireEvent.click(within(addWindow()).getByRole("button", { name: "Next" }));
+}
+
+async function answerPhoneAndName(phone: string) {
+  await answerPhone(phone);
+  await answerName(NEW_NAME);
+}
+
 async function pickRole(role: string) {
   fireEvent.click(await within(addWindow()).findByRole("button", { name: role }));
 }
@@ -83,18 +96,18 @@ async function addAManager() {
     "GET /v1/staff": page([owner]),
     "GET /v1/venues": oneVenue,
     "GET /v1/payments": page([]),
-    "POST /v1/staff": () => created(added),
+    "POST /v1/staff": () => created(addedNow),
   });
   renderApp("/staff");
   await screen.findByText("Demo Owner");
   await openAddForm();
-  await answerPhone("077 000 1111");
+  await answerPhoneAndName("077 000 1111");
   await pickRole("Manager");
   fireEvent.click(await within(addWindow()).findByRole("button", { name: "Add staff" }));
 }
 
 describe("SIG-03 invite staff from the Staff Console", () => {
-  it("owner_addsSomeoneByPhoneThenRole_andTheirCardLands", async () => {
+  it("owner_addsSomeoneByPhoneNameThenRole_andTheirCardLands", async () => {
     signInForTesting(OWNER_PHONE);
     const sent: unknown[] = [];
     let staff: object[] = [owner];
@@ -105,35 +118,74 @@ describe("SIG-03 invite staff from the Staff Console", () => {
       "GET /v1/payments": page([]),
       "POST /v1/staff": async (request: Request) => {
         sent.push(await request.json());
-        staff = [owner, added];
-        return created(added);
+        staff = [owner, addedNow];
+        return created(addedNow);
       },
     });
     renderApp("/staff");
     expect(await screen.findByText("Demo Owner")).toBeInTheDocument();
     await openAddForm();
-    await answerPhone("077 000 1111");
+    await answerPhoneAndName("077 000 1111");
     await pickRole("Manager");
     // With one venue there is nothing to pick, so the check comes next.
     expect(await within(addWindow()).findByRole("heading", { name: "Add them?" })).toBeVisible();
     fireEvent.click(within(addWindow()).getByRole("button", { name: "Add staff" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "077 000 1111 is added as Manager.",
-    );
+    expect(await screen.findByText("Nadeesha Perera is added as Manager.")).toHaveRole("status");
     expect(sent).toEqual([
-      { phone: "077 000 1111", role: "MANAGER", allVenues: true, venueIds: [] },
+      { phone: "077 000 1111", name: NEW_NAME, role: "MANAGER", allVenues: true, venueIds: [] },
     ]);
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
     const cards = screen.getByRole("list", { name: "Staff" });
-    expect(await within(cards).findByText("077 000 1111")).toBeInTheDocument();
-    expect(within(cards).getByText("No name yet")).toBeInTheDocument();
+    expect(await within(cards).findByText(NEW_NAME)).toBeInTheDocument();
+    expect(within(cards).getByText("077 000 1111")).toBeInTheDocument();
+  });
+
+  it("addStaff_asksForANameBeforeTheRole", async () => {
+    signInForTesting(OWNER_PHONE);
+    mockApi({
+      "GET /v1/me": meAs("OWNER"),
+      "GET /v1/staff": page([owner]),
+      "GET /v1/venues": oneVenue,
+      "GET /v1/payments": page([]),
+    });
+    renderApp("/staff");
+    await openAddForm();
+    await answerPhone("077 000 1111");
+    expect(
+      await within(addWindow()).findByRole("heading", { name: "What's their name?" }),
+    ).toBeVisible();
+    await answerName("   ");
+
+    expect(await within(addWindow()).findByText("Enter their name")).toBeInTheDocument();
+    expect(within(addWindow()).queryByRole("button", { name: "Manager" })).not.toBeInTheDocument();
+  });
+
+  it("addStaff_enterOnThePhone_leavesTheCursorInTheNameField", async () => {
+    signInForTesting(OWNER_PHONE);
+    mockApi({
+      "GET /v1/me": meAs("OWNER"),
+      "GET /v1/staff": page([owner]),
+      "GET /v1/venues": oneVenue,
+      "GET /v1/payments": page([]),
+    });
+    renderApp("/staff");
+    await openAddForm();
+    const phone = within(addWindow()).getByRole("textbox", { name: /Phone number/ });
+    fireEvent.change(phone, { target: { value: "077 000 1111" } });
+    // As a browser does: unless the key is handled, Enter clicks Next with no pointer.
+    if (fireEvent.keyDown(phone, { key: "Enter" })) {
+      fireEvent.click(within(addWindow()).getByRole("button", { name: "Next" }));
+    }
+
+    const name = await within(addWindow()).findByRole("textbox", { name: /Name/ });
+    await waitFor(() => expect(name).toHaveFocus());
   });
 
   it("afterAdding_sendOnWhatsApp_opensAChatWithThemHoldingTheSignInLink", async () => {
     await addAManager();
     const link = await screen.findByRole("link", { name: "Send on WhatsApp" });
-    const message = `Hi! I've added you to Demo Sports on TurfTap as Manager. Sign in at ${window.location.origin} with this phone number.`;
+    const message = `Hi Nadeesha Perera! I've added you to Demo Sports on TurfTap as Manager. Sign in at ${window.location.origin} with this phone number.`;
     expect(link).toHaveAttribute(
       "href",
       `https://wa.me/94770001111?text=${encodeURIComponent(message)}`,
@@ -151,7 +203,7 @@ describe("SIG-03 invite staff from the Staff Console", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Copy message" }));
     expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
     expect(clipboard).toBe(
-      `Hi! I've added you to Demo Sports on TurfTap as Manager. Sign in at ${window.location.origin} with this phone number.`,
+      `Hi Nadeesha Perera! I've added you to Demo Sports on TurfTap as Manager. Sign in at ${window.location.origin} with this phone number.`,
     );
   });
 
@@ -168,7 +220,9 @@ describe("SIG-03 invite staff from the Staff Console", () => {
     );
     fireEvent.click(copy);
     expect(await screen.findByText(/The message is selected/)).toBeInTheDocument();
-    expect(window.getSelection()?.toString()).toContain("Hi! I've added you to Demo Sports");
+    expect(window.getSelection()?.toString()).toContain(
+      "Hi Nadeesha Perera! I've added you to Demo Sports",
+    );
   });
 
   it("afterAdding_addSomeoneElse_startsAgainFromThePhoneNumber", async () => {
@@ -199,6 +253,28 @@ describe("SIG-03 invite staff from the Staff Console", () => {
     expect(methodsCalled(fetch)).not.toContain("POST");
   });
 
+  it("addStaff_pressedTwiceQuickly_addsThemOnce", async () => {
+    signInForTesting(OWNER_PHONE);
+    const fetch = mockApi({
+      "GET /v1/me": meAs("OWNER"),
+      "GET /v1/staff": page([owner]),
+      "GET /v1/venues": oneVenue,
+      "GET /v1/payments": page([]),
+      "POST /v1/staff": () => created(addedNow),
+    });
+    renderApp("/staff");
+    await screen.findByText("Demo Owner");
+    await openAddForm();
+    await answerPhoneAndName("077 000 1111");
+    await pickRole("Manager");
+    const add = await within(addWindow()).findByRole("button", { name: "Add staff" });
+    fireEvent.click(add);
+    fireEvent.click(add);
+
+    expect(await screen.findByText(/is added as Manager/)).toHaveRole("status");
+    expect(methodsCalled(fetch).filter((method) => method === "POST")).toHaveLength(1);
+  });
+
   it("theApisRefusal_showsOnTheLastStep", async () => {
     signInForTesting(OWNER_PHONE);
     mockApi({
@@ -211,7 +287,7 @@ describe("SIG-03 invite staff from the Staff Console", () => {
     renderApp("/staff");
     await screen.findByText("Demo Owner");
     await openAddForm();
-    await answerPhone("077 000 1111");
+    await answerPhoneAndName("077 000 1111");
     await pickRole("Front Desk");
     fireEvent.click(await within(addWindow()).findByRole("button", { name: "Add staff" }));
     expect(
@@ -272,6 +348,7 @@ describe("SIG-03 invite staff from the Staff Console", () => {
     expect(screen.queryByRole("button", { name: /^Remove/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Role for/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Tell/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^(Rename|Add a name)/ })).not.toBeInTheDocument();
   });
 });
 
@@ -302,6 +379,74 @@ describe("SIG-04 change or remove staff from the Staff Console", () => {
         "Front Desk",
       ),
     );
+  });
+
+  it("owner_renamesSomeone_fromTheirCard", async () => {
+    signInForTesting(OWNER_PHONE);
+    const sent: unknown[] = [];
+    let person = addedNow;
+    mockApi({
+      "GET /v1/me": meAs("OWNER"),
+      "GET /v1/staff": () => ok(page([owner, person])),
+      "GET /v1/venues": oneVenue,
+      "GET /v1/payments": page([]),
+      "PATCH /v1/staff/9": async (request: Request) => {
+        sent.push(await request.json());
+        person = { ...addedNow, name: "Nadeesha Silva" };
+        return ok(person);
+      },
+    });
+    renderApp("/staff");
+    fireEvent.click(await screen.findByRole("button", { name: `Rename ${NEW_NAME}` }));
+    const field = screen.getByRole("textbox", { name: `Name for ${NEW_NAME}` });
+    fireEvent.change(field, { target: { value: "Nadeesha Silva" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+
+    await waitFor(() => expect(sent).toEqual([{ name: "Nadeesha Silva" }]));
+    const cards = screen.getByRole("list", { name: "Staff" });
+    const heading = await within(cards).findByRole("heading", { name: /Nadeesha Silva/ });
+    // Screen readers read a heading with everything in it, so the pencil sits beside it.
+    expect(within(heading).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("owner_namesSomeoneWhoHasNoNameYet", async () => {
+    signInForTesting(OWNER_PHONE);
+    const sent: unknown[] = [];
+    mockApi({
+      "GET /v1/me": meAs("OWNER"),
+      "GET /v1/staff": page([owner, added]),
+      "GET /v1/venues": oneVenue,
+      "GET /v1/payments": page([]),
+      "PATCH /v1/staff/9": async (request: Request) => {
+        sent.push(await request.json());
+        return ok(addedNow);
+      },
+    });
+    renderApp("/staff");
+    fireEvent.click(await screen.findByRole("button", { name: "Add a name for 077 000 1111" }));
+    const field = screen.getByRole("textbox", { name: "Name for 077 000 1111" });
+    fireEvent.change(field, { target: { value: NEW_NAME } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(sent).toEqual([{ name: NEW_NAME }]));
+  });
+
+  it("rename_escapeLeavesTheNameAsItWas", async () => {
+    signInForTesting(OWNER_PHONE);
+    const fetch = mockApi({
+      "GET /v1/me": meAs("OWNER"),
+      "GET /v1/staff": page([owner, addedNow]),
+      "GET /v1/venues": oneVenue,
+      "GET /v1/payments": page([]),
+    });
+    renderApp("/staff");
+    fireEvent.click(await screen.findByRole("button", { name: `Rename ${NEW_NAME}` }));
+    const field = screen.getByRole("textbox", { name: `Name for ${NEW_NAME}` });
+    fireEvent.change(field, { target: { value: "Someone" } });
+    fireEvent.keyDown(field, { key: "Escape" });
+
+    expect(await screen.findByRole("button", { name: `Rename ${NEW_NAME}` })).toBeInTheDocument();
+    expect(methodsCalled(fetch)).not.toContain("PATCH");
   });
 
   it("aChangedRole_leavesTheCardWhereItWas_soItDoesNotJumpAway", async () => {
@@ -503,7 +648,7 @@ describe("SIG-05 what each role can see in the Staff Console", () => {
     renderApp("/staff");
     await screen.findByText("Demo Owner");
     await openAddForm();
-    await answerPhone("077 000 1111");
+    await answerPhoneAndName("077 000 1111");
     const frontDesk = await within(addWindow()).findByRole("button", { name: "Front Desk" });
     expect(frontDesk).toHaveAccessibleDescription(/Staff: Can't open/);
     expect(frontDesk).toHaveAccessibleDescription(/Bookings: Can change/);
@@ -532,14 +677,14 @@ describe("SIG-06 choose which venues staff work at", () => {
     renderApp("/staff");
     await screen.findByText("Demo Owner");
     await openAddForm();
-    await answerPhone("077 000 1111");
+    await answerPhoneAndName("077 000 1111");
     await pickRole("Manager");
     fireEvent.click(await within(addWindow()).findByRole("checkbox", { name: /Kandy Arena/ }));
     fireEvent.click(within(addWindow()).getByRole("button", { name: "Next" }));
     fireEvent.click(await within(addWindow()).findByRole("button", { name: "Add staff" }));
     await waitFor(() =>
       expect(sent).toEqual([
-        { phone: "077 000 1111", role: "MANAGER", allVenues: false, venueIds: [3] },
+        { phone: "077 000 1111", name: NEW_NAME, role: "MANAGER", allVenues: false, venueIds: [3] },
       ]),
     );
   });
@@ -555,7 +700,7 @@ describe("SIG-06 choose which venues staff work at", () => {
     renderApp("/staff");
     await screen.findByText("Demo Owner");
     await openAddForm();
-    await answerPhone("077 000 1111");
+    await answerPhoneAndName("077 000 1111");
     await pickRole("Front Desk");
     fireEvent.click(await within(addWindow()).findByRole("button", { name: /All venues/ }));
     expect(await within(addWindow()).findByRole("heading", { name: "Add them?" })).toBeVisible();
@@ -572,7 +717,7 @@ describe("SIG-06 choose which venues staff work at", () => {
     renderApp("/staff");
     await screen.findByText("Demo Owner");
     await openAddForm();
-    await answerPhone("077 000 1111");
+    await answerPhoneAndName("077 000 1111");
     await pickRole("Manager");
     await within(addWindow()).findByRole("heading", { name: "Where do they work?" });
     fireEvent.click(within(addWindow()).getByRole("button", { name: "Next" }));
@@ -590,7 +735,7 @@ describe("SIG-06 choose which venues staff work at", () => {
     });
     renderApp("/staff");
     await openAddForm();
-    await answerPhone("077 000 1111");
+    await answerPhoneAndName("077 000 1111");
     await pickRole("Owner");
     expect(await within(addWindow()).findByRole("heading", { name: "Add them?" })).toBeVisible();
     expect(within(addWindow()).queryByRole("checkbox")).not.toBeInTheDocument();

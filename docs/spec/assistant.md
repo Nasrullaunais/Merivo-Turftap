@@ -11,6 +11,7 @@ As a **Customer**, I want the Assistant to book for me after I confirm, so that 
 - The Assistant repeats the venue, resource, date, time and price, then waits for "yes". Only then is the booking made.
 - I can say yes by tapping Yes or by typing it in my language. A question or a change ("yes, but at 7?") isn't a yes.
 - If the time was just taken or the price has changed, nothing is booked: I'm told, and offered the free times or the new price.
+- The Assistant offers no booking longer than the resource's **Longest online booking** (`BKG-02`); for longer, it gives the venue's phone.
 - After booking it sends the bank details, amount and time limit. At a Pay at Venue venue, it says the booking is confirmed and I pay there.
 
 ## AST-03 Send a receipt in chat

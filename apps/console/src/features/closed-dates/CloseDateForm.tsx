@@ -1,10 +1,9 @@
 import { Alert, Button, Form, Input, Label, TextField } from "@heroui/react";
 import { phoneShown } from "@turftap/contract";
-import { addDays, onVenueClock, weekdayOf } from "@turftap/ui";
+import { addDays, LoadingButton, onVenueClock, weekdayOf } from "@turftap/ui";
 import { CalendarSearch } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 
-import { LoadingButton } from "../../components/LoadingButton";
 import { sweepIndex } from "../../components/look";
 import dates from "../../i18n/en/dates";
 import m from "../../i18n/en/closedDates";
@@ -34,7 +33,7 @@ function CloseForm({ venueId, timeZone, onClosed }: Props & { timeZone: string }
   const [affected, setAffected] = useState<AffectedBooking[]>([]);
 
   const close = (confirmed: boolean) =>
-    closeDate.mutate(
+    closeDate.mutateAsync(
       { venueId, date, reason: reason.trim() || null, timeZone, confirmed },
       {
         onSuccess: (result) => {
@@ -48,11 +47,10 @@ function CloseForm({ venueId, timeZone, onClosed }: Props & { timeZone: string }
     );
 
   const [isMissing, setMissing] = useState(0);
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const submit = () => {
     // No date picked yet: the day strip shakes instead of a sentence explaining it.
     if (!date) return setMissing((count) => count + 1);
-    close(false);
+    return close(false);
   };
 
   const edit = (set: (value: string) => void) => (value: string) => {
@@ -61,7 +59,7 @@ function CloseForm({ venueId, timeZone, onClosed }: Props & { timeZone: string }
   };
 
   return (
-    <Form className="grid gap-5" onSubmit={submit}>
+    <Form className="grid gap-5" onSubmit={(event) => event.preventDefault()}>
       <DayPicker
         key={isMissing}
         venueId={venueId}
@@ -95,12 +93,11 @@ function CloseForm({ venueId, timeZone, onClosed }: Props & { timeZone: string }
           date={date}
           timeZone={timeZone}
           bookings={affected}
-          isClosing={closeDate.isPending}
           onConfirm={() => close(true)}
           onBack={() => setAffected([])}
         />
       ) : (
-        <LoadingButton type="submit" isPending={closeDate.isPending} className="justify-self-start">
+        <LoadingButton type="submit" onPress={submit} className="justify-self-start">
           {m.submit}
         </LoadingButton>
       )}
@@ -180,8 +177,7 @@ type AffectedBookingsProps = {
   date: string;
   timeZone: string;
   bookings: AffectedBooking[];
-  isClosing: boolean;
-  onConfirm: () => void;
+  onConfirm: () => Promise<unknown>;
   onBack: () => void;
 };
 
@@ -208,7 +204,7 @@ function AffectedBookings(props: AffectedBookingsProps) {
           ))}
         </ul>
         <div className="flex gap-2">
-          <LoadingButton variant="danger" isPending={props.isClosing} onPress={props.onConfirm}>
+          <LoadingButton variant="danger" onPress={props.onConfirm}>
             {m.closeAnyway}
           </LoadingButton>
           <Button variant="secondary" onPress={props.onBack}>

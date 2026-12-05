@@ -1,5 +1,9 @@
 // Demo data for local development. Safe to run again: existing rows are left as they are.
-import { membershipLastDay, type ResourceType } from "@turftap/contract";
+import {
+  DEFAULT_LONGEST_ONLINE_MINUTES,
+  membershipLastDay,
+  type ResourceType,
+} from "@turftap/contract";
 import { and, eq, isNull } from "drizzle-orm";
 
 import { closeDb, db } from "../src/lib/db";
@@ -35,7 +39,7 @@ if (!owner) throw new Error("Demo owner was not created");
 
 await db()
   .insert(staff)
-  .values({ tenantId: tenant.id, userId: owner.id, role: "OWNER" })
+  .values({ tenantId: tenant.id, userId: owner.id, name: "Demo Owner", role: "OWNER" })
   .onConflictDoNothing();
 
 const everyDay = (opens: string, closes: string) =>
@@ -123,7 +127,13 @@ for (const { id, ...settings } of paymentSettings) {
 const [kandyManager] = await db().select().from(users).where(eq(users.phone, KANDY_MANAGER_PHONE));
 await db()
   .insert(staff)
-  .values({ tenantId: tenant.id, userId: kandyManager!.id, role: "MANAGER", allVenues: false })
+  .values({
+    tenantId: tenant.id,
+    userId: kandyManager!.id,
+    name: "Kandy Manager",
+    role: "MANAGER",
+    allVenues: false,
+  })
   .onConflictDoNothing();
 const [kandyManagerStaff] = await db()
   .select()
@@ -138,7 +148,7 @@ await db()
 const [frontDesk] = await db().select().from(users).where(eq(users.phone, FRONT_DESK_PHONE));
 await db()
   .insert(staff)
-  .values({ tenantId: tenant.id, userId: frontDesk!.id, role: "FRONT_DESK" })
+  .values({ tenantId: tenant.id, userId: frontDesk!.id, name: "Front Desk", role: "FRONT_DESK" })
   .onConflictDoNothing();
 
 const RUPEES = 100;
@@ -158,6 +168,7 @@ const resource = (
   type,
   slotMinutes,
   startIntervalMinutes,
+  longestOnlineMinutes: DEFAULT_LONGEST_ONLINE_MINUTES[type],
   ...lkr(rupees),
 });
 

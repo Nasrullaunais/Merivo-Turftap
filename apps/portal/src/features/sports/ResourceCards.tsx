@@ -2,44 +2,52 @@ import { Link } from "@tanstack/react-router";
 import type { Resource, Venue } from "@turftap/contract/client";
 import { formatMoney } from "@turftap/ui";
 
-import { arrivalDelay } from "../../components/look";
+import { cardArrival, gridFor } from "../../components/browseLook";
+import { OFFER_PHOTOS } from "../../components/photos";
 import { PictureCard, STRETCHED_LINK } from "../../components/PictureCard";
-import { OFFER_ICONS } from "../../components/sportLook";
+import { relicsFor, type RelicKind } from "../../components/relicLook";
+import { ScorePrice } from "../../components/ScorePrice";
+import { TodayStrip } from "../../components/TodayStrip";
+import { useLowestPrice } from "../../components/useLowestPrice";
 import resourcesText from "../../i18n/en/resources";
 import m from "../../i18n/en/sports";
-import { FreeTodayPill } from "../../components/FreeTodayPill";
-import { useLowestPrice } from "./useLowestPrice";
 
-const CARDS_START_MS = 200;
-
-/** The courts or tables of one sport, each with what is free today. A tap opens its times. */
+/** The courts or tables of one sport, each with the rest of its day. A tap opens its times. */
 export function ResourceCards({ venue, resources }: { venue: Venue; resources: Resource[] }) {
+  const relics = relicsFor([resources[0]!.type], resources.length);
   return (
-    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className={gridFor(resources.length)}>
       {resources.map((resource, index) => (
-        <li
-          key={resource.id}
-          className="animate-tt-card-in"
-          style={arrivalDelay(index, CARDS_START_MS)}
-        >
-          <ResourceCard venue={venue} resource={resource} />
+        <li key={resource.id} className="tt-arrive" style={cardArrival(index)}>
+          <ResourceCard
+            venue={venue}
+            resource={resource}
+            stock={OFFER_PHOTOS[resource.type][(index + 1) % 2]!}
+            relic={relics[index]!}
+          />
         </li>
       ))}
     </ul>
   );
 }
 
-function ResourceCard({ venue, resource }: { venue: Venue; resource: Resource }) {
+type CardProps = {
+  venue: Venue;
+  resource: Resource;
+  stock: string;
+  relic: RelicKind;
+};
+
+function ResourceCard({ venue, resource, stock, relic }: CardProps) {
   const lowest = useLowestPrice([resource]);
-  const Icon = OFFER_ICONS[resource.type];
   return (
     <PictureCard
       photoOf={{ resourceId: resource.id }}
-      scenes={[resource.type]}
+      stock={stock}
       alt={resourcesText.photoAlt(resource.name)}
-      badge={<FreeTodayPill resources={[resource]} venue={venue} />}
-      icon={<Icon size={22} aria-hidden />}
-      className="aspect-[16/10]"
+      relic={relic}
+      className="h-full min-h-[24rem]"
+      aside={<TodayStrip resources={[resource]} venue={venue} />}
       title={
         <Link
           to="/resources/$resourceId"
@@ -50,17 +58,15 @@ function ResourceCard({ venue, resource }: { venue: Venue; resource: Resource })
         </Link>
       }
     >
-      <p className="h-5 truncate text-sm text-white/80">
+      <div className="min-h-9">
         {lowest && (
-          <span className="animate-tt-fade">
-            {m.from}{" "}
-            <span className="font-semibold text-white tabular-nums">
-              {formatMoney(lowest.price)}
-            </span>{" "}
-            {resourcesText.perShort(lowest.slotMinutes)}
-          </span>
+          <ScorePrice
+            lead={m.from}
+            amount={formatMoney(lowest.price)}
+            per={resourcesText.perShort(lowest.slotMinutes)}
+          />
         )}
-      </p>
+      </div>
     </PictureCard>
   );
 }

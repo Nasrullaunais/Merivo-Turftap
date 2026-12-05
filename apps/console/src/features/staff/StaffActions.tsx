@@ -1,4 +1,5 @@
 import { AlertDialog, Button, ListBox, Select, Spinner } from "@heroui/react";
+import { LoadingButton } from "@turftap/ui";
 import { STAFF_ROLES, type StaffRole } from "@turftap/contract";
 import type { Staff } from "@turftap/contract/client";
 import { ChevronsUpDown, Crown, Info, UserX } from "lucide-react";
@@ -55,7 +56,7 @@ export function RolePicker({ person, isMe, isOnlyOwner }: PickerProps) {
   const [saved, setSaved] = useState(0);
   const [asking, setAsking] = useState<StaffRole>();
   const save = (role: StaffRole) =>
-    changeRole.mutate(
+    changeRole.mutateAsync(
       { path: { id: person.id }, body: { role } },
       { onSuccess: () => setSaved((count) => count + 1) },
     );
@@ -63,7 +64,8 @@ export function RolePicker({ person, isMe, isOnlyOwner }: PickerProps) {
     if (role === person.role) return;
     // An Owner who makes themselves something else loses this page's controls, so they confirm.
     if (isMe && person.role === "OWNER") setAsking(role);
-    else save(role);
+    // A refusal is shown by the query client's toast, so the pick needs nothing from the reply.
+    else void save(role).catch(() => undefined);
   };
 
   return (
@@ -116,8 +118,8 @@ export function RolePicker({ person, isMe, isOnlyOwner }: PickerProps) {
         role={asking}
         onKeep={() => setAsking(undefined)}
         onConfirm={() => {
-          if (asking) save(asking);
           setAsking(undefined);
+          return asking && save(asking);
         }}
       />
     </>
@@ -147,7 +149,7 @@ function RoleOption({ role }: { role: StaffRole }) {
   );
 }
 
-type BecomeProps = { role: StaffRole | undefined; onKeep: () => void; onConfirm: () => void };
+type BecomeProps = { role: StaffRole | undefined; onKeep: () => void; onConfirm: () => unknown };
 
 function BecomeDialog({ role, onKeep, onConfirm }: BecomeProps) {
   // Keeps the last role while the dialog closes, so its words don't change on the way out.
@@ -168,9 +170,9 @@ function BecomeDialog({ role, onKeep, onConfirm }: BecomeProps) {
               <Crown aria-hidden size={16} />
               {m.stayOwner}
             </Button>
-            <Button variant="danger" onPress={onConfirm}>
+            <LoadingButton variant="danger" onPress={onConfirm}>
               {m.become(name)}
-            </Button>
+            </LoadingButton>
           </AlertDialog.Footer>
         </AlertDialog.Dialog>
       </AlertDialog.Container>
@@ -222,13 +224,13 @@ export function RemoveStaff({ person, isMe, isOnlyOwner, tenantName }: RemovePro
                   <Button slot="close" variant="tertiary">
                     {m.keep}
                   </Button>
-                  <Button
+                  <LoadingButton
                     slot="close"
                     variant="danger"
-                    onPress={() => removeStaff.mutate({ path: { id: person.id } })}
+                    onPress={() => removeStaff.mutateAsync({ path: { id: person.id } })}
                   >
                     {m.remove}
-                  </Button>
+                  </LoadingButton>
                 </AlertDialog.Footer>
               </>
             )}

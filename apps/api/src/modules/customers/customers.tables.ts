@@ -1,4 +1,4 @@
-import { pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, text, unique, uniqueIndex } from "drizzle-orm/pg-core";
 
 import { idColumn, timestampColumns } from "../../lib/db/columns";
 import { tenantIdColumn } from "../platform/platform.tables";
@@ -12,7 +12,10 @@ export const customers = pgTable(
     name: text("name").notNull(),
     ...timestampColumns(),
   },
-  (table) => [uniqueIndex("customers_tenant_phone_unique").on(table.tenantId, table.phone)],
+  (table) => [
+    uniqueIndex("customers_tenant_phone_unique").on(table.tenantId, table.phone),
+    unique("customers_tenant_id_unique").on(table.tenantId, table.id),
+  ],
 );
 
 export type CustomerRow = typeof customers.$inferSelect;

@@ -69,13 +69,14 @@ Status: `todo`, `doing`, `done`, `blocked` (waiting on a decision or an outside 
 | [T36](T36-assistant-free-slots.md) | Ask about free slots and prices, with tappable choices | AST-01, AST-05 | T35, T49 | done |
 | [T37](T37-assistant-book-and-cancel.md) | Book and cancel through chat | AST-02, AST-04 | T36, T07 | done |
 | [T38](T38-assistant-receipts.md) | Send a receipt in chat | AST-03 | T37, T11, T23 | done |
+| [T60](T60-assistant-on-demo-server.md) | The Assistant on the demo server | AST-01 to AST-06 | T38, T43 | doing |
 | **I. Real services and launch** |||||
 | [T39](T39-gemini-receipt-reader.md) | Gemini receipt reader adapter | PAY-03 | T12 | done |
 | [T40](T40-whatsapp-cloud-adapter.md) | WhatsApp Cloud adapter | SIG-01, AST-07 | T04 | blocked (D-52: Meta business verification) |
 | [T50](T50-staff-share-sign-in-link.md) | Owners pass on the sign-in link themselves | SIG-03, PLA-01 | T40 | done |
 | [T41](T41-sms-adapter.md) | SMS adapter | SIG-01 | | blocked (D-15) |
 | [T42](T42-auth0-in-frontends.md) | Auth0 sign-in in console and portal | SIG-01 | T29 | blocked (Auth0 tenant) |
-| [T43](T43-production-deployment.md) | Production deployment | | | doing (pipeline done; go-live waits on the domain and T40–T42) |
+| [T43](T43-production-deployment.md) | Production deployment | | | doing (pipeline done; go-live, on a second server, waits on the domain and T40–T42) |
 | [T44](T44-backups.md) | Backups and restore drill | | T43 | todo |
 | [T45](T45-end-to-end-tests.md) | End-to-end journeys (Playwright + axe) | POR-05 | T30, T20 | done |
 | **J. History and summaries** |||||
@@ -89,6 +90,18 @@ Status: `todo`, `doing`, `done`, `blocked` (waiting on a decision or an outside 
 | [T57](T57-console-quick-walk-in.md) | Quick walk-in from Today | TOD-02, TOD-03 | T56, T49 | done |
 | [T58](T58-console-get-set-up.md) | Get set up | TOD-05 | T56 | done |
 | [T59](T59-channels.md) | Channels | SUM-05 | T53, T56 | done |
+| **L. Fixes from the QA review (2026-12-02)** |||||
+| [T61](T61-receipt-swap.md) | The open receipt never swaps by itself | PAY-04, PAY-07 | | done |
+| [T62](T62-amount-received.md) | Accept the amount really received | PAY-03, PAY-04 | T61 | done |
+| [T63](T63-longest-online-booking.md) | Longest online booking, set per resource | BKG-02, VEN-04 | | done |
+| [T64](T64-live-updates-access.md) | Live updates stop when access is gone | SIG-04, SIG-06 | | done |
+| [T65](T65-staff-names.md) | Staff have names | SIG-03, HIS-01 | | done |
+| [T66](T66-double-press-guard.md) | One press, one action | BKG-02, BKG-04 | | done |
+| [T67](T67-error-pages-and-screen-bugs.md) | Error pages and small screen bugs | POR-05, PAY-07 | T66 | done |
+| [T68](T68-go-live-safety.md) | Go-live safety: limits, faster free slots, headers | BKG-01 | | done |
+| [T69](T69-tenant-checked-links.md) | The database refuses links between tenants | | | done |
+| [T70](T70-opening-hours-stretches.md) | Opening hours as open stretches, late into the night | VEN-01, BKG-01 | T68 | done |
+| [T71](T71-move-a-booking.md) | Staff move a booking; ended bookings stay put | BKG-07, BKG-11 | T70 | todo |
 
 ## Open decisions
 
@@ -135,7 +148,7 @@ Settled in a grilling session with the user. Each answer is written here, then i
 | D-37 | How does the portal read the tenant's name without sign-in? | `GET /v1/tenant`, a public read with no id | Yes: a singleton about the caller's tenant, open without sign-in, replying `{ slug, name }` |
 | D-38 | When does the portal learn a tenant is off? | In T27, for portal callers only | Now. Portal calls (with `X-Tenant-Slug`) to a tenant that is off get 403 `tt_plt_010`; an unknown address stays 404 `tt_plt_001`. The Assistant and staff change in T33 |
 | D-39 | "Bookings this month" in the tenant list: which bookings? | Those starting this month, not expired or cancelled | Yes: start in the calendar month on Sri Lankan clocks; expired and cancelled ones left out |
-| D-40 | Refuse slugs the server itself uses (`console`, `api`, …)? | Yes, a short list | Yes: `www`, `api`, `console`, `admin`, `app`, `n8n`, `mail`, `status`, `help`, and 3 to 30 characters |
+| D-40 | Refuse slugs the server itself uses (`console`, `api`, …)? | Yes, a short list | Yes: `www`, `api`, `console`, `chat` (the demo chat emulator, T60), `admin`, `app`, `n8n`, `mail`, `status`, `help`, and 3 to 30 characters |
 | D-41 | How does the console show staff that their tenant is off? | A banner on every page, plus the error on save | Yes. `/v1/me` sends `active` per tenant; the Assistant now gets 403 `tt_plt_010` too, like the portal |
 | D-42 | There's no Meta locally: where do the Assistant's answers go, and how are they checked? | A pretend-Meta n8n workflow that keeps every answer | Yes, plus the GenexoAI chat emulator adapted to send Meta-shaped, signed messages and read the answers back (`tools/chat-emulator`). The Assistant answers Meta at once and sends separately, exactly as it will live |
 | D-43 | How does the Assistant find free times across many courts? The API answered one resource per call, in UTC and cents | A helper inside n8n | In the API (T49): `GET /v1/availability` takes a venue, a sport or nothing besides the date, so the rules stay tested in one place and future helpers inside the platform can use it. n8n only turns times and prices into Sri Lankan wording |
@@ -190,6 +203,31 @@ Settled in a grilling session with the user. Each answer is written here, then i
 | D-92 | What does a brand-new Owner see? | A Get set up card at the top | Yes. Opening hours and prices are required when adding a venue and a resource, so they aren't steps (T58) |
 | D-93 | How does Today arrive? | Sections rise in order of importance; numbers count up once | Yes |
 | D-94 | In what order is it built? | T53 merges, then T56, T57, T58, T59 | Yes |
+| D-95 | Where do the Assistant and the demo run, and what happens to that server at go-live? | The VPS stays the dev and demo server for good, with the Assistant and pretend Meta behind the demo link; go-live is on a second server | Yes. New code reaches it by tags only. n8n moves to the latest stable (3.4.1) on both; its editor is reached by SSH tunnel only (T60) |
+| D-96 | Someone else decides the receipt a staff member has open. What does their screen do? | Keep it, marked | Yes (2026-12-03): it stays, marked "Already accepted by …", and **Next receipt** replaces Accept and Reject (T61) |
+| D-97 | After your own decision the next receipt slides in; a second tap could accept it unseen | Slide in, buttons wait | Yes: its buttons work after about 1 second (T61) |
+| D-98 | A receipt for less than the amount due is accepted. What happens? | Confirm it; the rest is Balance | Yes. Staff enter the amount received (T62) |
+| D-99 | When do staff see the amount box? | Only when the AI's amount differs or it couldn't read | Yes, filled in with what the AI read |
+| D-100 | How much may staff enter? | Up to the full price | Yes. More than the price is refused; the venue settles extra money outside TurfTap |
+| D-101 | Does the "confirmed" message mention a short payment? | Yes | Yes: what was received and what's left to pay at the venue |
+| D-102 | How do staff get a name? | The Owner types it | Yes: required in Add staff, per business, changeable by the Owner; the new-business script asks the first Owner's. Unnamed staff show their phone (T65) |
+| D-103 | Removed staff: how fast does access end? | Clear the cache at once | 5 minutes is fine for requests. The live-updates stream re-checks on the same schedule and closes; the console then shows "You no longer have access" (T64) |
+| D-104 | Where does the online length limit come from? | Fixed per kind of resource | A setting per resource, **Longest online booking**: one slot to 6 hours, default 3 h courts, 2 h tables. Staff unlimited (T63) |
+| D-105 | How are request limits counted? | Per person, in the API | Yes: per signed-in person, per customer phone for the Assistant, per address only when signed out (T68) |
+| D-106 | Keep free-slot answers for a few seconds? | No cache | No cache (T68) |
+| D-107 | Off-site backups now, or on the go-live server? | Now, to R2 | Wait for the go-live server (T44) |
+| D-108 | Auth0 in this round? | Keep it as T42 | Yes, separate |
+| D-109 | Double taps | One shared button | Yes (T66) |
+| D-110 | Faint text | Darken just enough | Yes, shown to the user before and after (T67) |
+| D-111 | Venues open past midnight, or with a break | Ask owners | Build it: open stretches per weekday, each may end up to 04:00 next morning; painted on a weekly grid; anything else is closed (T70) |
+| D-112 | Which day does 00:30 belong to? | The night it started | The calendar date. A Closed Date closes that date only. A booking across midnight shows on both days, marked (T70) |
+| D-113 | One transfer for several bookings? | Ask with OQ-01 | Never needed: one receipt per booking, series bookings too |
+| D-114 | Linked courts (full court = two halves)? | Ask owners | Not needed |
+| D-115 | Slot lengths beyond 15, 30, 60 minutes? | Leave as is | Leave as is |
+| D-116 | Cancel a booking that already ended? | Owner only | Yes (T71) |
+| D-117 | Moving a booking | Owners' list first | Build a staff-only move now: same kind and venue, same length, confirmed or unpaid, before it starts; price worked out again; reminder moves; no message (T71) |
+| D-118 | Database-checked tenant links | Add now | Yes (T69) |
+| D-119 | How do the browser journeys run under the security headers? | The server's Caddy in Docker | Yes: the built apps, served with `infra/web/app.caddy` (T68) |
 
 ## Open questions for venue owners
 
@@ -202,3 +240,4 @@ Business rules to confirm with real venue owners. A ticket that depends on one s
 | OQ-03 | Memberships at a Pay at Venue venue: is a membership bought online active straight away and paid at the desk on the first visit, or can't it be bought online at all? | T23 (that rule only) | |
 | OQ-04 | A booking made close to its start gets the full Payment Time Limit, so its pay-by time can fall after the game starts (booked 8:47 pm Friday for 8:00 pm Saturday, with a 24-hour limit). Should the pay-by time be cut to the start time, or to some time before it, such as an hour? Or should such late bookings be Pay at Venue only? | Nothing yet (today's rule stays) | |
 | OQ-05 | The Owner can now change a venue's opening hours in the Staff Console. Bookings already made outside the new hours stay as they are, and nobody is told. Should the console list those bookings before saving (as closing a date does), refuse the change, or is keeping them fine? | Nothing yet (today's rule stays) | |
+| OQ-06 | Should a booking the customer didn't turn up for be marked "no-show", and counted per customer? | Nothing yet | |

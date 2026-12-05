@@ -49,6 +49,7 @@ const court = {
   type: "FUTSAL_COURT",
   slotMinutes: 60,
   startIntervalMinutes: 30,
+  longestOnlineMinutes: 180,
   price: { amount: 450_000, currency: "LKR" },
   active: true,
   ...times,
@@ -60,6 +61,7 @@ const table = {
   type: "POOL_TABLE",
   slotMinutes: 30,
   startIntervalMinutes: 15,
+  longestOnlineMinutes: 120,
   price: { amount: 60_000, currency: "LKR" },
 };
 
@@ -126,6 +128,7 @@ describe("VEN-04 add resources to a venue", () => {
         type: "POOL_TABLE",
         slotMinutes: 30,
         startIntervalMinutes: 15,
+        longestOnlineMinutes: 120,
         price: { amount: 60_000, currency: "LKR" },
       },
     ]);
@@ -169,6 +172,7 @@ describe("VEN-04 add resources to a venue", () => {
           type: "FUTSAL_COURT",
           slotMinutes: 60,
           startIntervalMinutes: 30,
+          longestOnlineMinutes: 180,
           price: court.price,
         },
       ]),
@@ -256,5 +260,84 @@ describe("VEN-04 add resources to a venue", () => {
     expect(await screen.findByText("Court 1")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Add a resource" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Turn off/ })).not.toBeInTheDocument();
+  });
+});
+
+const longestTrack = () => screen.getByRole("slider", { name: "Longest online booking" });
+/** Moves the track the way a drag, a tap or arrow keys would: the value is minutes. */
+const moveLongest = (minutes: number) =>
+  fireEvent.change(longestTrack(), { target: { value: String(minutes) } });
+const resourcePage = {
+  "GET /v1/venues/3": arena,
+  "GET /v1/resources": page([court]),
+  "GET /v1/price-rules": page([]),
+  "GET /v1/blocked-times": page([]),
+  "GET /v1/photos": page([]),
+  "GET /v1/closed-dates": page([]),
+  "GET /v1/payments": page([]),
+};
+
+describe("D-104 Longest online booking", () => {
+  it("addResource_startsAtTheTypesDefault_andKeepsToWholeSlots", async () => {
+    signInForTesting(PHONE);
+    const sent: unknown[] = [];
+    mockApi({
+      "GET /v1/me": meAs("MANAGER"),
+      "GET /v1/venues/3": arena,
+      ...venueParts,
+      "GET /v1/resources": page([]),
+      "POST /v1/resources": async (request: Request) => {
+        sent.push(await request.json());
+        return Response.json({ status: 201, message: "success", data: court }, { status: 201 });
+      },
+    });
+    renderApp("/venues/3");
+    await openAddForm();
+    pickType(/^Futsal court/);
+    expect(longestTrack()).toHaveAttribute("aria-valuetext", "3 hours");
+
+    fireEvent.click(slotChoice("30 minutes"));
+    moveLongest(90);
+    expect(screen.getByText("Up to 1½ hours")).toBeInTheDocument();
+    fireEvent.click(slotChoice("60 minutes"));
+    expect(longestTrack()).toHaveAttribute("aria-valuetext", "1 hour");
+    moveLongest(0);
+    expect(longestTrack()).toHaveAttribute("aria-valuetext", "1 hour");
+
+    fireEvent.change(screen.getByLabelText(/^Price per slot/), { target: { value: "4500" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add resource" }));
+    await waitFor(() => expect(sent).toMatchObject([{ longestOnlineMinutes: 60 }]));
+  });
+
+  it("manager_changesItFromTheResourcesPage", async () => {
+    signInForTesting(PHONE);
+    let resource = court;
+    const sent: unknown[] = [];
+    mockApi({
+      ...resourcePage,
+      "GET /v1/me": meAs("MANAGER"),
+      "GET /v1/resources/11": () => ok(resource),
+      "PATCH /v1/resources/11": async (request: Request) => {
+        const body = await request.json();
+        sent.push(body);
+        resource = { ...court, ...body };
+        return ok(resource);
+      },
+    });
+    renderApp("/resources/11");
+    fireEvent.click(await screen.findByRole("button", { name: /^Online up to 3 hours/ }));
+    moveLongest(240);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByRole("button", { name: /^Online up to 4 hours/ })).toBeVisible();
+    expect(sent).toEqual([{ longestOnlineMinutes: 240 }]);
+  });
+
+  it("frontDesk_seesItButCannotChangeIt", async () => {
+    signInForTesting(PHONE);
+    mockApi({ ...resourcePage, "GET /v1/me": meAs("FRONT_DESK"), "GET /v1/resources/11": court });
+    renderApp("/resources/11");
+    expect(await screen.findByText("Online up to 3 hours")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Online up to/ })).toBeNull();
   });
 });

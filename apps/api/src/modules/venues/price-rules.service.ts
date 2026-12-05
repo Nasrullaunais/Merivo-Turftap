@@ -1,7 +1,9 @@
 import {
   type CreatePriceRule,
   minuteOfDay,
+  priceRuleEndsAfterStart,
   type PriceRuleFilters,
+  type Resource,
   type UpdatePriceRule,
 } from "@turftap/contract";
 
@@ -39,10 +41,12 @@ export async function get(auth: AuthContext, id: number) {
   return rule;
 }
 
-/** Every rule of a resource the caller may see. */
-export async function forResource(auth: AuthContext, resourceId: number) {
-  await resourcesService.get(auth, resourceId);
-  return priceRulesRepository.listForResource(auth.tenantId, resourceId);
+/** The rules of resources the caller already loaded through the resources service. */
+export function forResources(auth: AuthContext, loaded: Resource[]) {
+  return priceRulesRepository.listForResources(
+    auth.tenantId,
+    loaded.map((resource) => resource.id),
+  );
 }
 
 export function create(auth: AuthContext, input: CreatePriceRule) {
@@ -67,8 +71,10 @@ export function update(auth: AuthContext, id: number, input: UpdatePriceRule) {
     const rule = await priceRulesRepository.findById(auth.tenantId, id, auth.venueIds, "update");
     if (!rule) throw venueErrors.priceRuleNotFound(id);
     const changed = { ...rule, ...input };
-    if (changed.startTime >= changed.endTime)
-      throw httpErrors.invalidRequest([{ field: "endTime", message: "Must end after it starts" }]);
+    if (!priceRuleEndsAfterStart(changed))
+      throw httpErrors.invalidRequest([
+        { field: "endTime", message: "Must end after it starts, by 04:00 the next morning" },
+      ]);
     const resource = await resourcesService.get(auth, rule.resourceId, "update");
     checkFitsInterval(changed, resource.startIntervalMinutes);
     const clashing = await priceRulesRepository.findOverlap(

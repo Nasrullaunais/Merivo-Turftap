@@ -1,9 +1,9 @@
 import { FieldError, Form, Input, Label, TextField } from "@heroui/react";
 import { PhoneInput } from "@turftap/contract";
+import { LoadingButton } from "@turftap/ui";
 import { ArrowRight, CircleCheck, FlaskConical, Smartphone } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
-import { LoadingButton } from "../../components/LoadingButton";
 import m from "../../i18n/en/signIn";
 
 const PHONE_FIELD = "phone";
@@ -63,7 +63,7 @@ export function TestSignInForm({ onSignIn, isSigningIn }: Props) {
         size="lg"
         fullWidth
         isPending={isSigningIn}
-        onPress={() => setShaking(!isWhole)}
+        onPressStart={() => setShaking(!isWhole)}
         className="group h-12"
       >
         <span className="inline-flex items-center gap-2">

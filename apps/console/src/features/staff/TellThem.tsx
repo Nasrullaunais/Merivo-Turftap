@@ -24,7 +24,7 @@ type Props = {
 export function TellThem({ person, tenantName, isNew, onAddAnother, onDone }: Props) {
   const role = tenants.roles[person.role];
   const phone = phoneShown(person.phone);
-  const message = m.signInMessage(tenantName, role, window.location.origin);
+  const message = m.signInMessage(person.name, tenantName, role, window.location.origin);
   const whatsAppLink = `https://wa.me/${person.phone.slice("+".length)}?text=${encodeURIComponent(message)}`;
   const [copied, setCopied] = useState(false);
   // Where the clipboard is shut (an address without https), the message is selected to copy by hand.
@@ -62,7 +62,7 @@ export function TellThem({ person, tenantName, isNew, onAddAnother, onDone }: Pr
           </span>
           <div className="grid min-w-0 gap-0.5">
             <p role="status" className="font-semibold">
-              {m.added(phone, role)}
+              {m.added(whoIs(person), role)}
             </p>
             <p className="text-sm text-muted">{m.tellThem}</p>
           </div>

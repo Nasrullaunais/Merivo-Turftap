@@ -83,6 +83,23 @@ describe("VEN-05 Price Rules", () => {
     expect(page.totalElements).toBe(3);
   });
 
+  it("create_runsPastMidnight_andClashesWithARuleAfterMidnightOnTheSameNight", async () => {
+    const resourceId = await newResource();
+    const late = await priceRulesService.create(
+      tenant.manager.auth,
+      priceRuleInput(resourceId, { weekdays: [5], startTime: "22:00", endTime: "02:00" }),
+    );
+    expect(late).toMatchObject({ startTime: "22:00", endTime: "02:00" });
+    const clash = priceRulesService.create(
+      tenant.manager.auth,
+      priceRuleInput(resourceId, { weekdays: [5], startTime: "01:00", endTime: "03:00" }),
+    );
+    await expect(clash).rejects.toMatchObject({
+      code: "tt_ven_006",
+      message: "This overlaps the Price Rule for Fri 22:00–02:00",
+    });
+  });
+
   it("create_savedAtTheSameTime_keepsOneAndNamesItToTheOthers", async () => {
     const resourceId = await newResource();
     const results = await Promise.allSettled(

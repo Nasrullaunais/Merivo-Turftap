@@ -55,7 +55,10 @@ export function list(
   );
 }
 
-export async function insert(tenantId: number, { price, ...values }: CreateResource) {
+export async function insert(
+  tenantId: number,
+  { price, ...values }: CreateResource & { longestOnlineMinutes: number },
+) {
   const [resource] = await db()
     .insert(resources)
     .values({ ...values, ...priceFields(price), tenantId })

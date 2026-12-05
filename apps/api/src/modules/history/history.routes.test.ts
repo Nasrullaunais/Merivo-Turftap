@@ -28,7 +28,13 @@ const openAllWeek = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
   closes: "23:00",
 }));
 
-type Entry = { action: string; actorType: string; actorName: string | null; reason: string | null };
+type Entry = {
+  action: string;
+  actorType: string;
+  actorName: string | null;
+  actorPhone: string | null;
+  reason: string | null;
+};
 
 describe("HIS-02, HIS-03 reading History", () => {
   let tenant: TestTenant;
@@ -39,8 +45,8 @@ describe("HIS-02, HIS-03 reading History", () => {
   const nextSlot = () =>
     instantAt(addDays(todayIn(TIME_ZONE), 2), nextHour++ * MINUTES_PER_HOUR, TIME_ZONE);
 
-  const nameUser = (who: TestStaff, name: string) =>
-    db().update(users).set({ name }).where(eq(users.id, who.userId));
+  const nameStaff = (who: TestStaff, name: string) =>
+    call("PATCH", `/v1/staff/${who.staffId}`, asStaff(tenant), { name });
 
   async function walkIn(as = asStaff(tenant, tenant.frontDesk)) {
     const reply = await call("POST", "/v1/bookings", as, {
@@ -56,8 +62,8 @@ describe("HIS-02, HIS-03 reading History", () => {
 
   beforeAll(async () => {
     tenant = await createTenant();
-    await nameUser(tenant.frontDesk, "Dilani");
-    await nameUser(tenant.manager, "Ruwan");
+    await nameStaff(tenant.frontDesk, "Dilani");
+    await nameStaff(tenant.manager, "Ruwan");
     const as = asStaff(tenant);
     venueId = (await call("POST", "/v1/venues", as, gymInput({ openingHours: openAllWeek }))).body
       .data.id;
@@ -78,6 +84,21 @@ describe("HIS-02, HIS-03 reading History", () => {
       { action: "booking.cancelled", actorType: "staff", actorName: "Ruwan", reason: "Rain" },
       { action: "booking.created", actorType: "staff", actorName: "Dilani", reason: null },
     ]);
+  });
+
+  it("list_namesStaffByTheirNameHere_notTheirNameElsewhere", async () => {
+    await db()
+      .update(users)
+      .set({ name: "Somebody Else" })
+      .where(eq(users.id, tenant.frontDesk.userId));
+    const [created] = (await historyOf("booking", await walkIn())).body.data.content as Entry[];
+    expect(created).toMatchObject({ actorName: "Dilani", actorPhone: null });
+  });
+
+  it("list_ofStaffWithNoNameYet_givesTheirPhone", async () => {
+    const [created] = (await historyOf("booking", await walkIn(asStaff(tenant)))).body.data
+      .content as Entry[];
+    expect(created).toMatchObject({ actorName: null, actorPhone: tenant.owner.phone });
   });
 
   it("list_ofABooking_namesTheCustomerOrTheAssistant", async () => {
@@ -172,6 +193,7 @@ describe("HIS-02, HIS-03 reading History", () => {
   it("tenantList_includesTenantWideChanges", async () => {
     const added = await call("POST", "/v1/staff", asStaff(tenant), {
       phone: uniquePhone(),
+      name: "Nadeesha",
       role: "FRONT_DESK",
     });
     const reply = await call("GET", "/v1/history?subjectType=staff", asStaff(tenant));

@@ -1,6 +1,7 @@
-import { Button, Skeleton, Spinner } from "@heroui/react";
+import { Skeleton } from "@heroui/react";
 import { amountDueOnline } from "@turftap/contract";
 import type { Resource, Venue } from "@turftap/contract/client";
+import { PlainLoadingButton } from "@turftap/ui";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Hourglass } from "lucide-react";
 import { useEffect, useEffectEvent } from "react";
@@ -15,6 +16,7 @@ import { useQuote } from "./useQuote";
 import { useWaitingBooking } from "./useWaitingBooking";
 
 const MS_PER_MINUTE = 60_000;
+const BUTTON_ARRIVES_MS = 700;
 
 type Props = {
   resource: Resource;
@@ -45,31 +47,26 @@ export function ConfirmStep(props: Props) {
   }, [lost]);
 
   const confirm = () =>
-    book.mutate(
+    book.mutateAsync(
       { body: { resourceId: resource.id, startsAt, slots: count } },
       { onSuccess: (reply) => onBooked(reply.data.id) },
     );
 
   const price = quote.data?.price;
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-8">
-      <div className="grid gap-5">
-        <h1 className="animate-tt-rise text-2xl font-semibold tracking-tight [animation-delay:60ms]">
-          {m.confirm.title}
-        </h1>
-        <div className="animate-tt-card-in [animation-delay:100ms]">
-          <BookingTicket
-            resource={resource}
-            venueName={venue.name}
-            startsAt={startsAt}
-            endsAt={endsAt}
-            timeZone={venue.timeZone}
-            holder={customerName}
-          />
-        </div>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-10">
+      <div className="animate-tt-card-in [animation-delay:120ms]">
+        <BookingTicket
+          resource={resource}
+          venueName={venue.name}
+          startsAt={startsAt}
+          endsAt={endsAt}
+          timeZone={venue.timeZone}
+          holder={customerName}
+        />
       </div>
 
-      <section className="tt-panel grid animate-tt-card-in gap-6 p-5 [animation-delay:180ms] lg:sticky lg:top-20 lg:mt-13">
+      <section className="tt-action-card tt-grain grid animate-tt-card-in gap-7 p-6 [animation-delay:240ms] sm:p-7 lg:sticky lg:top-24">
         {price ? (
           <PriceLines
             price={price}
@@ -77,38 +74,32 @@ export function ConfirmStep(props: Props) {
             advancePercent={venue.advancePercent}
           />
         ) : (
-          <div role="status" aria-label={m.loading} className="grid gap-3">
-            <Skeleton className="h-7 w-full rounded-md" />
-            <Skeleton className="h-7 w-full rounded-full" />
-            <Skeleton className="h-12 w-full rounded-md" />
+          <div role="status" aria-label={m.loading} className="grid gap-4">
+            <Skeleton className="h-3 w-16 rounded-full bg-white/15" />
+            <Skeleton className="h-12 w-48 rounded-lg bg-white/15" />
+            <Skeleton className="h-8 w-full rounded-full bg-white/15" />
+            <Skeleton className="h-14 w-full rounded-lg bg-white/15" />
           </div>
         )}
 
-        <div className="border-t border-[var(--tt-line)] pt-5">
-          <Journey online={!venue.payAtVenue} at={0} timeLimit={limit} />
+        <div className="border-t border-white/15 pt-6">
+          <Journey online={!venue.payAtVenue} at={0} timeLimit={limit} onBand />
           {!venue.payAtVenue && <p className="sr-only">{m.confirm.timeLimit(limit)}</p>}
         </div>
 
         {isAlreadyWaiting(book.error) ? (
           <AlreadyWaiting bookingId={waiting.data?.id} />
         ) : (
-          <Button
-            fullWidth
-            size="lg"
-            className="group"
-            isPending={book.isPending}
-            isDisabled={!price || lost}
+          <PlainLoadingButton
             onPress={confirm}
+            isDisabled={!price || lost}
+            icon={ArrowRight}
+            iconAt="end"
+            className="tt-volt-button tt-volt-arrive w-full text-lg"
+            style={{ "--tt-arrive-delay": `${BUTTON_ARRIVES_MS}ms` } as React.CSSProperties}
           >
-            {book.isPending ? <Spinner color="current" size="sm" /> : m.confirm.submit}
-            {!book.isPending && (
-              <ArrowRight
-                size={18}
-                aria-hidden
-                className="transition-transform group-hover:translate-x-0.5"
-              />
-            )}
-          </Button>
+            {m.confirm.submit}
+          </PlainLoadingButton>
         )}
       </section>
     </div>
@@ -120,30 +111,26 @@ function AlreadyWaiting({ bookingId }: { bookingId?: number }) {
   return (
     <div
       role="alert"
-      className="tt-tone-watch grid animate-tt-nudge justify-items-start gap-3 rounded-xl bg-[color-mix(in_oklab,var(--tt-tone)_10%,var(--tt-panel))] p-4"
+      className="grid animate-tt-nudge justify-items-start gap-4 rounded-2xl bg-white/8 p-5 ring-1 ring-white/15"
     >
-      <span className="tt-status-badge !size-11 !rounded-xl">
-        <Hourglass size={20} aria-hidden />
+      <span className="grid size-12 -rotate-6 place-items-center rounded-2xl bg-[var(--tt-tone-watch)] text-cobalt-deep">
+        <Hourglass size={22} aria-hidden />
       </span>
       <div className="grid gap-1">
-        <h2 className="font-semibold tracking-tight">{m.waiting.title}</h2>
-        <p className="text-sm text-pretty text-muted">{m.waiting.body}</p>
+        <h2 className="tt-display text-3xl">{m.waiting.title}</h2>
+        <p className="text-sm text-pretty text-white/80">{m.waiting.body}</p>
       </div>
       {bookingId ? (
         <Link
           to="/bookings/$bookingId"
           params={{ bookingId }}
-          className="tt-t1 group inline-flex h-10 animate-tt-fade items-center gap-1.5 rounded-full bg-accent px-5 text-sm font-medium text-accent-foreground hover:bg-[var(--accent-hover)] active:scale-[0.97]"
+          className="tt-volt-button tt-volt-arrive w-full"
         >
           {m.waiting.open}
-          <ArrowRight
-            size={16}
-            aria-hidden
-            className="transition-transform group-hover:translate-x-0.5"
-          />
+          <ArrowRight size={18} aria-hidden />
         </Link>
       ) : (
-        <Skeleton className="h-10 w-44 rounded-full" />
+        <Skeleton className="h-13 w-full rounded-full bg-white/15" />
       )}
     </div>
   );

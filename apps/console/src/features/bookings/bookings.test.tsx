@@ -48,6 +48,7 @@ const court = {
   type: "FUTSAL_COURT",
   slotMinutes: 60,
   startIntervalMinutes: 30,
+  longestOnlineMinutes: 180,
   price: lkr(4_500),
   active: true,
   ...times,
@@ -66,6 +67,7 @@ const nimalsHistory = [
     reason: null,
     actorType: "staff",
     actorName: "Dilani",
+    actorPhone: null,
     createdAt: "2026-12-24T18:40:00.000Z",
   },
   {
@@ -78,6 +80,7 @@ const nimalsHistory = [
     reason: null,
     actorType: "customer",
     actorName: "Nimal Perera",
+    actorPhone: null,
     createdAt: "2026-12-24T18:25:00.000Z",
   },
 ];
@@ -119,6 +122,7 @@ const transfer: Payment = {
   createdBy: null,
   decidedAt: times.updatedAt,
   decidedBy: 5,
+  decidedByName: "Kamal",
   ...times,
 };
 

@@ -7,7 +7,7 @@ import {
   REFUND_ROLES,
 } from "@turftap/contract";
 import type { Booking, Payment, Resource } from "@turftap/contract/client";
-import { ApiError, formatMoney, lkr, rupeesOf } from "@turftap/ui";
+import { ApiError, formatMoney, LoadingButton, lkr, rupeesOf } from "@turftap/ui";
 import {
   Banknote,
   CalendarX,
@@ -21,13 +21,12 @@ import {
   type LucideIcon,
   ScanSearch,
 } from "lucide-react";
-import { type FormEvent, type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 import { BOOKING_ICONS, BOOKING_TONES } from "../../components/bookingLook";
 import { ChannelLabel } from "../../components/ChannelLabel";
 import { Collapse } from "../../components/Collapse";
 import type { Tone } from "../../components/look";
-import { LoadingButton } from "../../components/LoadingButton";
 import { MoneyLine } from "../../components/MoneyLine";
 import { PriceField } from "../../components/PriceField";
 import { RecordHistory } from "../../components/RecordHistory";
@@ -314,24 +313,20 @@ function CashForm({ booking, onDone }: FormProps) {
   const record = useRecordPayment(booking.id, onDone);
   const [rupees, setRupees] = useState(String(rupeesOf(booking.balance)));
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const submit = () => {
     const amount = { ...lkr(Number(rupees)), currency: booking.balance.currency };
-    record.mutate({ body: { bookingId: booking.id, kind: "CASH", amount, note: null } });
+    return record.mutateAsync({
+      body: { bookingId: booking.id, kind: "CASH", amount, note: null },
+    });
   };
 
   return (
-    <Form className="grid gap-4 pt-4" onSubmit={submit}>
+    <Form className="grid gap-4 pt-4">
       <div className="w-48">
         <PriceField label={m.amountLabel} value={rupees} onChange={setRupees} />
       </div>
       <Refused error={record.error} />
-      <LoadingButton
-        type="submit"
-        icon={Banknote}
-        isPending={record.isPending}
-        className="justify-self-start"
-      >
+      <LoadingButton type="submit" icon={Banknote} onPress={submit} className="justify-self-start">
         {m.recordCash}
       </LoadingButton>
     </Form>
@@ -344,14 +339,14 @@ function RefundForm({ booking, onDone }: FormProps) {
   const [rupees, setRupees] = useState(String(rupeesOf(booking.paid)));
   const [note, setNote] = useState("");
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const submit = () => {
     const amount = { ...lkr(Number(rupees)), currency: booking.paid.currency };
-    record.mutate({ body: { bookingId: booking.id, kind: "REFUND", amount, note: note.trim() } });
+    const body = { bookingId: booking.id, kind: "REFUND" as const, amount, note: note.trim() };
+    return record.mutateAsync({ body });
   };
 
   return (
-    <Form className="grid gap-4 pt-4" onSubmit={submit}>
+    <Form className="grid gap-4 pt-4">
       <div className="grid gap-3 sm:grid-cols-[12rem_1fr]">
         <PriceField label={m.amountLabel} value={rupees} onChange={setRupees} />
         <TextField name="note" isRequired value={note} onChange={setNote}>
@@ -361,12 +356,7 @@ function RefundForm({ booking, onDone }: FormProps) {
         </TextField>
       </div>
       <Refused error={record.error} />
-      <LoadingButton
-        type="submit"
-        icon={Undo2}
-        isPending={record.isPending}
-        className="justify-self-start"
-      >
+      <LoadingButton type="submit" icon={Undo2} onPress={submit} className="justify-self-start">
         {m.recordRefund}
       </LoadingButton>
     </Form>
@@ -381,7 +371,10 @@ function CancelForm({ booking, onDone }: FormProps) {
       submitLabel={m.cancel}
       mutation={cancel}
       onSubmit={(cancelReason) =>
-        cancel.mutate({ path: { id: booking.id }, body: { status: "CANCELLED", cancelReason } })
+        cancel.mutateAsync({
+          path: { id: booking.id },
+          body: { status: "CANCELLED", cancelReason },
+        })
       }
       onKeep={onDone}
     />
@@ -396,7 +389,7 @@ function CancelSeriesForm({ seriesId, booking, onDone }: FormProps & { seriesId:
       submitLabel={m.cancelSeries}
       mutation={cancel}
       onSubmit={(cancelReason) =>
-        cancel.mutate({ path: { id: seriesId }, body: { status: "CANCELLED", cancelReason } })
+        cancel.mutateAsync({ path: { id: seriesId }, body: { status: "CANCELLED", cancelReason } })
       }
       onKeep={onDone}
     />
@@ -405,21 +398,16 @@ function CancelSeriesForm({ seriesId, booking, onDone }: FormProps & { seriesId:
 
 type ReasonFormProps = {
   submitLabel: string;
-  mutation: { isPending: boolean; error: unknown };
-  onSubmit: (reason: string) => void;
+  mutation: { error: unknown };
+  onSubmit: (reason: string) => Promise<unknown>;
   onKeep: () => void;
 };
 
 function ReasonForm({ submitLabel, mutation, onSubmit, onKeep }: ReasonFormProps) {
   const [reason, setReason] = useState("");
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    onSubmit(reason.trim());
-  };
-
   return (
-    <Form className="grid gap-4 pt-4" onSubmit={submit}>
+    <Form className="grid gap-4 pt-4">
       <TextField
         name="reason"
         isRequired
@@ -433,7 +421,12 @@ function ReasonForm({ submitLabel, mutation, onSubmit, onKeep }: ReasonFormProps
       </TextField>
       <Refused error={mutation.error} />
       <div className="flex flex-wrap items-center gap-3">
-        <LoadingButton type="submit" variant="danger" icon={CircleX} isPending={mutation.isPending}>
+        <LoadingButton
+          type="submit"
+          variant="danger"
+          icon={CircleX}
+          onPress={() => onSubmit(reason.trim())}
+        >
           {submitLabel}
         </LoadingButton>
         <Button variant="tertiary" onPress={onKeep}>

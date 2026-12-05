@@ -1,25 +1,26 @@
 import { Button } from "@heroui/react";
-import { minuteOfDay } from "@turftap/contract";
+import { stretchesOf } from "@turftap/contract";
 import type { Venue } from "@turftap/contract/client";
-import { weekdayOf } from "@turftap/ui";
+import { LoadingButton } from "@turftap/ui";
 import { Clock, Pencil } from "lucide-react";
 import { useState } from "react";
 
 import { Collapse } from "../../components/Collapse";
 import { IconAction } from "../../components/IconAction";
-import { LoadingButton } from "../../components/LoadingButton";
 import { sweepIndex } from "../../components/look";
 import { Section } from "../../components/Section";
 import { SkeletonRows } from "../../components/SkeletonRows";
 import m from "../../i18n/en/venues";
-import { useVenueToday } from "../../lib/time/useVenueToday";
 import { HoursEditor } from "./HoursEditor";
 import { useChangeVenue } from "./useChangeVenue";
 import { useOpeningHours } from "./useOpeningHours";
 import { useVenue } from "./useVenue";
 import { useVenues } from "./useVenues";
+import { onDayBar, stretchTimes } from "./venueModel";
+import { useHoursToday } from "./useHoursToday";
 
-const MINUTES_PER_DAY = 1440;
+const MIDNIGHT = 24 * 60;
+const MIDNIGHT_ON_BAR = `${onDayBar({ start: MIDNIGHT, end: MIDNIGHT }).from * 100}%`;
 
 type Props = {
   venueId: number;
@@ -93,15 +94,14 @@ export function OpeningHoursCard({ venueId, canChange, editAsked }: Props) {
 }
 
 function Week({ venue }: { venue: Venue }) {
-  const todayDate = useVenueToday(venue.timeZone);
-  const today = todayDate && weekdayOf(todayDate);
+  const today = useHoursToday(venue.timeZone);
   if (venue.openingHours.length === 0)
     return <p className="px-4 py-5 font-medium tt-tone-watch tt-tone-text">{m.facts.notSet}</p>;
   return (
     <ul className="grid gap-0.5 p-2 tt-sweep">
       {m.weekdays.map((day, index) => {
         const weekday = index + 1;
-        const hours = venue.openingHours.find((each) => each.weekday === weekday);
+        const spans = stretchesOf(venue.openingHours, weekday);
         const isToday = weekday === today;
         return (
           <li
@@ -112,20 +112,30 @@ function Week({ venue }: { venue: Venue }) {
             <span>{day}</span>
             <span
               aria-hidden
-              className={`relative h-1.5 rounded-full bg-[var(--tt-field)] ${hours ? "" : "tt-striped tt-tone-off"}`}
+              className={`relative h-1.5 rounded-full bg-[var(--tt-field)] ${spans.length > 0 ? "" : "tt-striped tt-tone-off"}`}
             >
-              {hours && (
-                <span
-                  className={`absolute inset-y-0 rounded-full ${isToday ? "bg-accent" : "bg-[color-mix(in_oklab,var(--tt-hue-plain)_45%,transparent)]"}`}
-                  style={{
-                    insetInlineStart: `${(minuteOfDay(hours.opens) / MINUTES_PER_DAY) * 100}%`,
-                    insetInlineEnd: `${100 - (minuteOfDay(hours.closes) / MINUTES_PER_DAY) * 100}%`,
-                  }}
-                />
-              )}
+              <span
+                className="absolute -inset-y-1 w-px bg-[var(--tt-line-strong)]"
+                style={{ insetInlineStart: MIDNIGHT_ON_BAR }}
+              />
+              {spans.map((span) => {
+                const { from, to } = onDayBar(span);
+                return (
+                  <span
+                    key={span.start}
+                    className={`absolute inset-y-0 rounded-full ${isToday ? "bg-accent" : "bg-[color-mix(in_oklab,var(--tt-hue-plain)_45%,transparent)]"}`}
+                    style={{
+                      insetInlineStart: `${from * 100}%`,
+                      insetInlineEnd: `${100 - to * 100}%`,
+                    }}
+                  />
+                );
+              })}
             </span>
-            <span className={`tabular-nums ${hours ? "" : "text-muted"}`}>
-              {hours ? m.hoursSpan(hours.opens, hours.closes) : m.closedDay}
+            <span className={`text-end tabular-nums ${spans.length > 0 ? "" : "text-muted"}`}>
+              {spans.length > 0
+                ? m.stretches(stretchTimes(venue.openingHours, weekday))
+                : m.closedDay}
             </span>
           </li>
         );
@@ -143,7 +153,7 @@ function EditHours({ venue, onDone }: { venue: Venue; onDone: (saved: boolean) =
     .map(({ name, openingHours }) => ({ name, openingHours }));
 
   const save = () =>
-    changeVenue.mutate(
+    changeVenue.mutateAsync(
       { path: { id: venue.id }, body: { openingHours: hours.openingHours } },
       { onSuccess: () => onDone(true) },
     );
@@ -152,11 +162,7 @@ function EditHours({ venue, onDone }: { venue: Venue; onDone: (saved: boolean) =
     <div className="grid gap-5 p-4">
       <HoursEditor hours={hours} copies={copies} />
       <div className="flex flex-wrap items-center gap-2 border-t border-[var(--tt-line)] pt-4">
-        <LoadingButton
-          isPending={changeVenue.isPending}
-          isDisabled={hours.openingHours.length === 0}
-          onPress={save}
-        >
+        <LoadingButton isDisabled={hours.openingHours.length === 0} onPress={save}>
           {m.edit.save}
         </LoadingButton>
         <Button variant="secondary" onPress={() => onDone(false)}>

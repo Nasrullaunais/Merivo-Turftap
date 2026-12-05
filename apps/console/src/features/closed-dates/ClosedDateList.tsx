@@ -50,8 +50,7 @@ function ClosedRows({ closedDates, canReopen }: { closedDates: ClosedDate[]; can
                 icon={RotateCcw}
                 label={m.reopenFor(m.day(closed.date))}
                 hint={m.reopen}
-                isPending={reopen.isPending && reopen.variables?.path.id === closed.id}
-                onPress={() => reopen.mutate({ path: { id: closed.id } })}
+                onPress={() => reopen.mutateAsync({ path: { id: closed.id } })}
               />
             )
           }

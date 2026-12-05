@@ -160,19 +160,23 @@ export async function hasOtherAwaitingPayment(
   return (await db().$count(bookings, where)) > 0;
 }
 
-/** Bookings that hold time on the resource inside the window. */
+/** Bookings that hold time on these resources inside the window. */
 export function listHolding(
   tenantId: number,
-  resourceId: number,
+  resourceIds: number[],
   window: { startsAt: Date; endsAt: Date },
 ) {
   return db()
-    .select({ startsAt: bookings.startsAt, endsAt: bookings.endsAt })
+    .select({
+      resourceId: bookings.resourceId,
+      startsAt: bookings.startsAt,
+      endsAt: bookings.endsAt,
+    })
     .from(bookings)
     .where(
       and(
         eq(bookings.tenantId, tenantId),
-        eq(bookings.resourceId, resourceId),
+        inArray(bookings.resourceId, resourceIds),
         inArray(bookings.status, HOLDING_STATUSES),
         lt(bookings.startsAt, window.endsAt),
         gt(bookings.endsAt, window.startsAt),

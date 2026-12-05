@@ -1,38 +1,42 @@
-import { Skeleton } from "@heroui/react";
-import { Link } from "@tanstack/react-router";
-import type { Booking, Membership } from "@turftap/contract/client";
-import {
-  ArrowRight,
-  BadgeCheck,
-  CalendarClock,
-  History,
-  LoaderCircle,
-  type LucideIcon,
-  WifiOff,
-} from "lucide-react";
+import type { Booking } from "@turftap/contract/client";
+import { LoaderCircle } from "lucide-react";
 import { useState } from "react";
 
 import { arrivalDelay } from "../../components/look";
+import type { Offer } from "../../components/sportLook";
 import m from "../../i18n/en/myBookings";
+import { useMyCustomer } from "../../lib/customer/useMyCustomer";
 import { useNow } from "../../lib/time/useNow";
 import { BookingCard } from "./BookingCard";
+import { CardsLoading, Empty, Failed, NothingPast } from "./ListStates";
 import { MembershipCard } from "./MembershipCard";
+import { MineBand } from "./MineBand";
+import {
+  isFinishedMembership,
+  isLive,
+  leadOf,
+  membershipFocusOf,
+  nextStartOf,
+  playedOffers,
+} from "./mineLook";
 import { SHOWS, type Show } from "./shows";
-import { ShowSwitch } from "./ShowSwitch";
 import { useMyMemberships, usePastBookings, useUpcomingBookings } from "./useMyBookings";
 import { usePlaces } from "./usePlaces";
 
 /** Cut-off and started checks move on while the page stays open. */
 const CLOCK_TICK_MS = 30_000;
-const CARDS_START_MS = 140;
-
-const isLive = (booking: Booking) => booking.status !== "CANCELLED" && booking.status !== "EXPIRED";
+/** Cards arrive after the band's title and switch on first load; at once after a switch. */
+const CARDS_FIRST_MS = 380;
+/** The volt button lands last: after the cards on first load, soon after a switch. */
+const VOLT_FIRST_MS = 900;
+const VOLT_AFTER_SWITCH_MS = 260;
 
 /** POR-04: the customer's bookings and memberships, one list at a time. */
 export function MyBookings({ show }: { show: Show }) {
   const [openedAt] = useState(() => new Date().toISOString());
   const now = useNow(CLOCK_TICK_MS);
   const { venues, resources } = usePlaces();
+  const customer = useMyCustomer({ enabled: true });
   const upcoming = useUpcomingBookings(openedAt);
   const past = usePastBookings(openedAt, show === "past");
   const memberships = useMyMemberships();
@@ -46,197 +50,168 @@ export function MyBookings({ show }: { show: Show }) {
     memberships: memberships.data?.filter((x) => x.status === "ACTIVE").length,
   };
 
+  // The new list slides in from the side of the tab picked.
+  const [seen, setSeen] = useState({ shown, from: "next", switched: false });
+  if (seen.shown !== shown) {
+    const from = SHOWS.indexOf(shown) > SHOWS.indexOf(seen.shown) ? "next" : "previous";
+    setSeen({ shown, from, switched: true });
+  }
+  const startMs = seen.switched ? 0 : CARDS_FIRST_MS;
+
   const placesReady = venues.data && resources.data;
-  const card = (booking: Booking, index: number) => (
+  // Settled once, so relics that have flown in never swap while the page is open.
+  const [offers, setOffers] = useState<Offer[]>();
+  if (!offers && placesReady && upcoming.data && memberships.data) {
+    setOffers(playedOffers(upcoming.data, memberships.data, resources.data, venues.data));
+  }
+  const card = (booking: Booking, index: number, lead = false) => (
     <BookingCard
       key={booking.id}
       booking={booking}
       resource={resources.data?.get(booking.resourceId)}
       venue={venues.data?.get(booking.venueId)}
       now={now}
-      style={arrivalDelay(index, CARDS_START_MS)}
+      lead={lead}
+      style={arrivalDelay(index, startMs)}
     />
   );
 
   return (
-    <div className="mx-auto grid w-full max-w-2xl gap-5">
-      <h1 className="animate-tt-rise text-2xl font-semibold tracking-tight [animation-delay:60ms]">
-        {m.title}
-      </h1>
-      <ShowSwitch tabs={tabs} shown={shown} counts={counts} />
+    <>
+      <MineBand
+        name={customer.data?.name}
+        upcoming={placesReady ? upcoming.data : undefined}
+        venues={venues.data}
+        offers={offers}
+        now={now}
+        tabs={tabs}
+        shown={shown}
+        counts={counts}
+      />
+      {/* The tickets' ball flies in from past the edge; on a phone that would widen the page (M27). */}
+      <div className="tt-sheet min-h-[60vh] overflow-x-clip pt-8 pb-16 sm:pt-12">
+        <div
+          key={shown}
+          style={
+            {
+              "--tt-volt-at": `${seen.switched ? VOLT_AFTER_SWITCH_MS : VOLT_FIRST_MS}ms`,
+            } as React.CSSProperties
+          }
+          className={`mx-auto grid max-w-5xl items-start gap-5 px-4 md:grid-cols-2 ${
+            seen.switched
+              ? seen.from === "next"
+                ? "animate-tt-from-next"
+                : "animate-tt-from-previous"
+              : ""
+          }`}
+        >
+          {shown === "upcoming" &&
+            (upcoming.isError ? (
+              <Failed onRetry={() => void upcoming.refetch()} />
+            ) : !upcoming.data || !placesReady ? (
+              <Loading />
+            ) : (
+              <UpcomingList bookings={upcoming.data} card={card} />
+            ))}
 
-      <div key={shown} className="grid animate-tt-fade gap-3">
-        {shown === "upcoming" &&
-          (upcoming.isError ? (
-            <Failed onRetry={() => void upcoming.refetch()} />
-          ) : !upcoming.data || !placesReady ? (
-            <CardsLoading />
-          ) : upcoming.data.length === 0 ? (
-            <Empty icon={CalendarClock} {...m.empty.upcoming} />
-          ) : (
-            <UpcomingList bookings={upcoming.data} card={card} />
-          ))}
+          {shown === "past" &&
+            (past.isError ? (
+              <Failed onRetry={() => void past.refetch()} />
+            ) : !past.data || !placesReady ? (
+              <Loading />
+            ) : past.data.length === 0 ? (
+              <NothingPast />
+            ) : (
+              <>
+                {past.data.map((booking, index) => card(booking, index))}
+                {past.hasNextPage && (
+                  <button
+                    type="button"
+                    onClick={() => void past.fetchNextPage()}
+                    disabled={past.isFetchingNextPage}
+                    className="tt-mine-quiet mx-auto mt-2 md:col-span-2"
+                  >
+                    {past.isFetchingNextPage && (
+                      <LoaderCircle size={16} aria-hidden className="animate-spin" />
+                    )}
+                    {m.older}
+                  </button>
+                )}
+              </>
+            ))}
 
-        {shown === "past" &&
-          (past.isError ? (
-            <Failed onRetry={() => void past.refetch()} />
-          ) : !past.data || !placesReady ? (
-            <CardsLoading />
-          ) : past.data.length === 0 ? (
-            <Empty icon={History} {...m.empty.past} />
-          ) : (
-            <>
-              {past.data.map(card)}
-              {past.hasNextPage && (
-                <button
-                  type="button"
-                  onClick={() => void past.fetchNextPage()}
-                  disabled={past.isFetchingNextPage}
-                  className="tt-t1 mx-auto inline-flex h-10 items-center gap-2 rounded-full px-5 text-sm font-medium text-accent hover:bg-[var(--tt-hover)] active:scale-[0.97]"
-                >
-                  {past.isFetchingNextPage && (
-                    <LoaderCircle size={16} aria-hidden className="animate-spin" />
-                  )}
-                  {m.older}
-                </button>
-              )}
-            </>
-          ))}
-
-        {shown === "memberships" &&
-          (memberships.isError ? (
-            <Failed onRetry={() => void memberships.refetch()} />
-          ) : !memberships.data || !venues.data ? (
-            <CardsLoading />
-          ) : memberships.data.length === 0 ? (
-            <Empty icon={BadgeCheck} {...m.empty.memberships} />
-          ) : (
-            [...memberships.data]
-              .sort((a, b) => Number(isFinishedMembership(a)) - Number(isFinishedMembership(b)))
-              .map((membership, index) => (
-                <MembershipCard
-                  key={membership.id}
-                  membership={membership}
-                  venue={venues.data.get(membership.venueId)}
-                  renewedFrom={nextStartOf(membership, memberships.data)}
-                  now={now}
-                  style={arrivalDelay(index, CARDS_START_MS)}
-                />
-              ))
-          ))}
+          {shown === "memberships" &&
+            (memberships.isError ? (
+              <Failed onRetry={() => void memberships.refetch()} />
+            ) : !memberships.data || !venues.data ? (
+              <Loading passes />
+            ) : memberships.data.length === 0 ? (
+              <Empty
+                text={m.empty.memberships}
+                relics={["kettlebell", "stopwatch"]}
+                to={{ search: { offer: "gym" }, hash: "venues" }}
+              />
+            ) : (
+              [...memberships.data]
+                .sort((a, b) => Number(isFinishedMembership(a)) - Number(isFinishedMembership(b)))
+                .map((membership, index, all) => (
+                  <MembershipCard
+                    key={membership.id}
+                    membership={membership}
+                    venue={venues.data.get(membership.venueId)}
+                    renewedFrom={nextStartOf(membership, all)}
+                    focus={membership.id === membershipFocusOf(all, venues.data)}
+                    relic={index === 0}
+                    now={now}
+                    style={arrivalDelay(index, startMs)}
+                  />
+                ))
+            ))}
+        </div>
       </div>
+    </>
+  );
+}
+
+function Loading({ passes }: { passes?: boolean }) {
+  return (
+    <div className="md:col-span-2">
+      <CardsLoading passes={passes} />
     </div>
   );
 }
 
-const isFinishedMembership = ({ status }: { status: string }) =>
-  status === "EXPIRED" || status === "CANCELLED" || status === "ENDED";
-
-/** MEM-04: the start of the next membership of the same plan, once this one has been renewed. */
-const nextStartOf = (membership: Membership, all: Membership[]) =>
-  all
-    .filter(
-      (other) =>
-        other.planId === membership.planId &&
-        other.startsOn > membership.endsOn &&
-        !isFinishedMembership(other),
-    )
-    .map((other) => other.startsOn)
-    .sort()[0];
-
-/** Live bookings first; cancelled and expired ones wait quietly under their own heading. */
+/**
+ * The booking to look at now goes first, large and cobalt; the rest follow by time, and cancelled
+ * or expired ones wait quietly under their own heading.
+ */
 function UpcomingList({
   bookings,
   card,
 }: {
   bookings: Booking[];
-  card: (booking: Booking, index: number) => React.ReactNode;
+  card: (booking: Booking, index: number, lead?: boolean) => React.ReactNode;
 }) {
-  const live = bookings.filter(isLive);
+  const lead = leadOf(bookings);
+  const rest = bookings.filter((booking) => isLive(booking) && booking !== lead);
   const finished = bookings.filter((booking) => !isLive(booking));
   return (
     <>
-      {live.length === 0 && <Empty icon={CalendarClock} {...m.empty.upcoming} />}
-      {live.map(card)}
+      {lead ? (
+        card(lead, 0, true)
+      ) : (
+        <Empty text={m.empty.upcoming} relics={["football", "stopwatch"]} to={{ hash: "sports" }} />
+      )}
+      {rest.map((booking, index) => card(booking, index + 1))}
       {finished.length > 0 && (
         <h2
           style={{ viewTransitionName: "tt-finished-heading" }}
-          className="mt-4 text-sm font-medium text-muted"
+          className="tt-display mt-6 text-3xl text-cobalt/60 md:col-span-2"
         >
           {m.finished}
         </h2>
       )}
-      {finished.map((booking, index) => card(booking, live.length + index))}
+      {finished.map((booking, index) => card(booking, rest.length + 1 + index))}
     </>
-  );
-}
-
-function CardsLoading() {
-  return (
-    <div role="status" aria-label={m.loading} className="grid gap-3">
-      {[0, 1, 2].map((index) => (
-        <div key={index} className="tt-panel flex items-center gap-4 rounded-2xl p-4">
-          <Skeleton className="h-[4.25rem] w-14 rounded-xl" />
-          <div className="grid flex-1 gap-2">
-            <Skeleton className="h-4 w-40 rounded-md" />
-            <Skeleton className="h-3 w-28 rounded-md" />
-            <Skeleton className="h-3 w-48 rounded-md" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function Empty({
-  icon: Icon,
-  title,
-  body,
-  action,
-}: {
-  icon: LucideIcon;
-  title: string;
-  body: string;
-  action?: string;
-}) {
-  return (
-    <section className="tt-panel grid animate-tt-rise justify-items-center gap-2 rounded-2xl px-6 py-10 text-center">
-      <span className="tt-tile tt-hue-booking mb-1 size-14 animate-tt-pop rounded-2xl">
-        <Icon size={26} aria-hidden />
-      </span>
-      <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
-      <p className="max-w-xs text-sm text-pretty text-muted">{body}</p>
-      {action && (
-        <Link
-          to="/"
-          className="tt-t1 group mt-2 inline-flex h-10 items-center gap-1.5 rounded-full bg-accent px-5 text-sm font-medium text-accent-foreground hover:bg-[var(--accent-hover)] active:scale-[0.97]"
-        >
-          {action}
-          <ArrowRight
-            size={16}
-            aria-hidden
-            className="transition-transform group-hover:translate-x-0.5"
-          />
-        </Link>
-      )}
-    </section>
-  );
-}
-
-function Failed({ onRetry }: { onRetry: () => void }) {
-  return (
-    <section className="tt-tone-bad tt-panel grid animate-tt-rise justify-items-center gap-2 rounded-2xl px-6 py-10 text-center">
-      <span className="tt-status-badge mb-1 !size-14 !rounded-2xl">
-        <WifiOff size={26} strokeWidth={1.75} aria-hidden />
-      </span>
-      <h2 className="text-lg font-semibold tracking-tight">{m.failed}</h2>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="tt-t1 mt-1 inline-flex h-10 items-center rounded-full bg-accent px-5 text-sm font-medium text-accent-foreground hover:bg-[var(--accent-hover)] active:scale-[0.97]"
-      >
-        {m.retry}
-      </button>
-    </section>
   );
 }

@@ -185,6 +185,35 @@ describe("BKG-02 book online", () => {
     });
   });
 
+  describe("D-111 across midnight", () => {
+    const lateNight = ALL_WEEKDAYS.map((weekday) => ({ weekday, opens: "18:00", closes: "02:00" }));
+
+    it("create_acrossMidnight_endsOnTheNextDate", async () => {
+      const { resourceId } = await setUp({ openingHours: lateNight });
+      const booking = await book(resourceId, at(inDays(2), "23:30"), 2);
+      expect(booking).toMatchObject({
+        startsAt: at(inDays(2), "23:30"),
+        endsAt: at(inDays(3), "01:30"),
+        price: rupees(4_000),
+      });
+    });
+
+    it("create_refusesRunningPastALateClose", async () => {
+      const { resourceId } = await setUp({ openingHours: lateNight });
+      await expect(book(resourceId, at(inDays(3), "01:30"))).rejects.toMatchObject({
+        code: "tt_bkg_004",
+      });
+    });
+
+    it("create_refusesRunningIntoAClosedDate", async () => {
+      const { venueId, resourceId } = await setUp({ openingHours: lateNight });
+      await closedDatesService.create(owner(), { venueId, date: inDays(3), reason: null });
+      await expect(book(resourceId, at(inDays(2), "23:30"))).rejects.toMatchObject({
+        code: "tt_bkg_004",
+      });
+    });
+  });
+
   describe("times that can't be booked", () => {
     it.each([
       ["off the Start Interval", "10:10"],
@@ -275,6 +304,55 @@ describe("BKG-02 book online", () => {
       expect(await book(atVenue.resourceId, at(inDays(2), "08:00"), 1, customer)).toMatchObject({
         status: "CONFIRMED",
       });
+    });
+  });
+
+  describe("D-104 Longest online booking", () => {
+    it("create_byACustomer_refusesLongerThanTheLongestOnlineBooking", async () => {
+      const { resourceId } = await setUp();
+      await expect(book(resourceId, at(inDays(2), "08:00"), 4)).rejects.toMatchObject({
+        code: "tt_bkg_013",
+        message: expect.stringContaining("up to 3 hours"),
+      });
+      const longest = await book(resourceId, at(inDays(2), "08:00"), 3);
+      expect(longest.endsAt).toEqual(at(inDays(2), "11:00"));
+    });
+
+    it("create_byTheAssistant_refusesLongerThanTheLongestOnlineBooking", async () => {
+      const { resourceId } = await setUp();
+      const assistant = { ...(await newCustomer()), actor: "assistant" as const };
+      await expect(book(resourceId, at(inDays(2), "08:00"), 4, assistant)).rejects.toMatchObject({
+        code: "tt_bkg_013",
+      });
+    });
+
+    it("create_followsTheResourceSetting", async () => {
+      const { resourceId } = await setUp();
+      await resourcesService.update(owner(), resourceId, { longestOnlineMinutes: 60 });
+      await expect(book(resourceId, at(inDays(2), "08:00"), 2)).rejects.toMatchObject({
+        code: "tt_bkg_013",
+        message: expect.stringContaining("up to 1 hour."),
+      });
+      await resourcesService.update(owner(), resourceId, { longestOnlineMinutes: 300 });
+      const longer = await book(resourceId, at(inDays(2), "08:00"), 5);
+      expect(longer.endsAt).toEqual(at(inDays(2), "13:00"));
+    });
+
+    it("walkIn_byStaff_isNotLimited", async () => {
+      const { resourceId } = await setUp();
+      await resourcesService.update(owner(), resourceId, { longestOnlineMinutes: 60 });
+      const walkIn = {
+        customerName: "Kasun",
+        customerPhone: uniquePhone(),
+        payment: "CASH" as const,
+      };
+      const booking = await bookingsService.create(tenant.frontDesk.auth, {
+        resourceId,
+        startsAt: at(inDays(2), "08:00"),
+        slots: 6,
+        walkIn,
+      });
+      expect(booking.endsAt).toEqual(at(inDays(2), "14:00"));
     });
   });
 

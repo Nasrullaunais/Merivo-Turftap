@@ -1,81 +1,107 @@
-import type { Settings } from "../types";
-import { RefreshIcon, SlidersIcon } from "./Icons";
+import { useEffect, useRef, useState } from "react";
+
+import { Avatar } from "./Avatar";
+import { CallIcon, MoreIcon, VideoIcon } from "./Icons";
 
 interface Props {
-  settings: Settings;
-  /** The business's name, when the chat should look like the customer's chat with it. */
-  contactName?: string;
+  name: string;
   live: boolean;
-  panelOpen: boolean;
-  onTogglePanel: () => void;
-  onNewChat: () => void;
+  typing: boolean;
+  onOpenInfo: () => void;
+  onClearChat: () => void;
+  onUnsupported: (what: string) => void;
 }
 
-export function Header({
-  settings,
-  contactName,
-  live,
-  panelOpen,
-  onTogglePanel,
-  onNewChat,
-}: Props) {
+export function Header({ name, live, typing, onOpenInfo, onClearChat, onUnsupported }: Props) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent && e.key !== "Escape") return;
+      if (e instanceof PointerEvent && menuRef.current?.contains(e.target as Node)) return;
+      setMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [menuOpen]);
+
+  const pick = (action: () => void) => () => {
+    setMenuOpen(false);
+    action();
+  };
+
+  const status = typing ? "typing…" : live ? "online" : "tap here to set up this chat";
+
   return (
     <header className="head">
-      <div className="head__bar">
-        <div className="head__id">
-          <span className={"head__mark" + (contactName ? " head__mark--contact" : " mono")}>
-            {contactName ? contactName.charAt(0).toUpperCase() : "TT"}
+      <button type="button" className="head__who" onClick={onOpenInfo}>
+        <Avatar name={name} size={40} />
+        <span className="head__text">
+          <span className="head__name">{name}</span>
+          <span
+            key={status}
+            className={"head__status" + (typing ? " head__status--typing" : "")}
+            aria-live="polite"
+          >
+            {status}
           </span>
-          <div className="head__title">
-            <h1>{contactName ?? "TurfTap Assistant"}</h1>
-            <p>{contactName ? "Business account" : "WhatsApp chat emulator"}</p>
-          </div>
-        </div>
+        </span>
+      </button>
 
-        <div className="head__actions">
+      <div className="head__actions">
+        <button
+          type="button"
+          className="ibtn"
+          aria-label="Video call"
+          onClick={() => onUnsupported("Video calls")}
+        >
+          <VideoIcon />
+        </button>
+        <button
+          type="button"
+          className="ibtn"
+          aria-label="Voice call"
+          onClick={() => onUnsupported("Voice calls")}
+        >
+          <CallIcon />
+        </button>
+        <div className="menu" ref={menuRef}>
           <button
             type="button"
-            className="ibtn"
-            onClick={onNewChat}
-            title="Clear the screen (the Assistant still remembers)"
-            aria-label="New chat"
+            className={"ibtn" + (menuOpen ? " ibtn--on" : "")}
+            aria-label="More options"
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((open) => !open)}
           >
-            <RefreshIcon />
+            <MoreIcon />
           </button>
-          <button
-            type="button"
-            className={"ibtn" + (panelOpen ? " ibtn--on" : "")}
-            onClick={onTogglePanel}
-            title="Business number and your phone"
-            aria-label="Settings"
-            aria-expanded={panelOpen}
-          >
-            <SlidersIcon />
-          </button>
+          <div className={"menu__list" + (menuOpen ? " menu__list--open" : "")} role="menu">
+            <button
+              type="button"
+              role="menuitem"
+              tabIndex={menuOpen ? 0 : -1}
+              onClick={pick(onOpenInfo)}
+            >
+              Contact info
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              tabIndex={menuOpen ? 0 : -1}
+              onClick={pick(onClearChat)}
+            >
+              Clear chat
+            </button>
+          </div>
         </div>
       </div>
-
-      {!contactName && (
-        <dl className="readout mono">
-          <div className="readout__cell">
-            <dt>BUSINESS NUMBER</dt>
-            <dd className={settings.businessNumberId ? "" : "readout__empty"}>
-              {settings.businessNumberId || "unset"}
-            </dd>
-          </div>
-          <div className="readout__cell">
-            <dt>YOU</dt>
-            <dd className={settings.phone ? "" : "readout__empty"}>{settings.phone || "unset"}</dd>
-          </div>
-          <div className="readout__cell readout__cell--status">
-            <dt>LINK</dt>
-            <dd className={"link " + (live ? "link--up" : "link--down")}>
-              <span className="link__dot" />
-              {live ? "ready" : "set up"}
-            </dd>
-          </div>
-        </dl>
-      )}
     </header>
   );
 }

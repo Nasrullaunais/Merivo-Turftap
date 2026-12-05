@@ -3,7 +3,7 @@ import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 
 import { translateDbError } from "../db/translate";
-import { AppError, httpErrors } from "../errors";
+import { AppError, httpErrors, TooManyRequests } from "../errors";
 import { logger } from "../logger";
 import { currentRequestId } from "../request-context";
 import { errorReply } from "./envelope";
@@ -23,6 +23,9 @@ function toAppError(error: unknown): AppError {
 export const onError: ErrorHandler = (error, c) => {
   const appError = toAppError(error);
   if (appError.status >= SERVER_ERROR) logger.error({ err: error }, "request failed");
+  if (appError instanceof TooManyRequests) {
+    c.header("Retry-After", String(appError.retryAfterSeconds));
+  }
   const reply = errorReply(appError, currentRequestId() ?? "unknown");
   return c.json(reply, appError.status as ContentfulStatusCode);
 };

@@ -87,6 +87,7 @@ export type Resource = {
     type: ResourceType;
     slotMinutes: number;
     startIntervalMinutes: number;
+    longestOnlineMinutes: number;
     price: Money;
     active: boolean;
     createdAt: string;
@@ -99,6 +100,7 @@ export type CreateResource = {
     type: ResourceType;
     slotMinutes: 15 | 30 | 60;
     startIntervalMinutes?: 15 | 30 | 60;
+    longestOnlineMinutes?: number;
     price: PriceInput;
 };
 
@@ -107,13 +109,14 @@ export type UpdateResource = {
     type?: ResourceType;
     slotMinutes?: 15 | 30 | 60;
     startIntervalMinutes?: 15 | 30 | 60;
+    longestOnlineMinutes?: number;
     price?: PriceInput;
 };
 
 /**
- * A weekday that is not listed is closed.
+ * D-111: one time the venue is open. Times before 04:00 are after midnight, so 18:00 to 02:00 closes at 2 am the next day.
  */
-export type OpeningHours = {
+export type OpenStretch = {
     weekday: number;
     opens: string;
     closes: string;
@@ -140,7 +143,7 @@ export type Venue = {
     address: string;
     phone: string;
     timeZone: string;
-    openingHours: Array<OpeningHours>;
+    openingHours: Array<OpenStretch>;
     bankAccount: BankAccount | null;
     advancePercent: number;
     paymentTimeLimitMinutes: number;
@@ -159,7 +162,7 @@ export type CreateVenue = {
     description?: string | null;
     address: string;
     phone: string;
-    openingHours: Array<OpeningHours>;
+    openingHours: Array<OpenStretch>;
     bankAccount?: BankAccountInput | null;
     advancePercent?: number;
     paymentTimeLimitMinutes?: number;
@@ -175,7 +178,7 @@ export type UpdateVenue = {
     description?: string | null;
     address?: string;
     phone?: string;
-    openingHours?: Array<OpeningHours>;
+    openingHours?: Array<OpenStretch>;
     bankAccount?: BankAccountInput | null;
     advancePercent?: number;
     paymentTimeLimitMinutes?: number;
@@ -311,6 +314,7 @@ export type HistoryEntry = {
     reason: string | null;
     actorType: 'staff' | 'customer' | 'assistant' | 'system' | 'platform_admin' | 'provider';
     actorName: string | null;
+    actorPhone: string | null;
     createdAt: string;
 };
 
@@ -409,12 +413,14 @@ export type Staff = {
 
 export type CreateStaff = {
     phone: string;
+    name: string;
     role: StaffRole;
     allVenues?: boolean;
     venueIds?: Array<number>;
 };
 
 export type UpdateStaff = {
+    name?: string;
     role?: StaffRole;
     allVenues?: boolean;
     venueIds?: Array<number>;
@@ -533,6 +539,7 @@ export type Payment = {
     createdBy: number | null;
     decidedAt: string | null;
     decidedBy: number | null;
+    decidedByName: string | null;
     createdAt: string;
     updatedAt: string;
 };
@@ -560,6 +567,10 @@ export type CreatePayment = RecordPayment | SendTransferReceipt;
 export type UpdatePayment = {
     status: 'PENDING_CHECK' | 'ACCEPTED' | 'REJECTED';
     rejectReason?: string;
+    amount?: {
+        amount: number;
+        currency: 'LKR';
+    };
 };
 
 export type Photo = {

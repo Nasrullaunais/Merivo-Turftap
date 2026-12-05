@@ -1,6 +1,6 @@
 import type { Booking, Resource, Venue } from "@turftap/contract/client";
-import { formatMoney } from "@turftap/ui";
-import { Ban, LayoutGrid, MapPin, Moon, Plus } from "lucide-react";
+import { addDays, formatMoney, onVenueClock } from "@turftap/ui";
+import { ArrowDownToLine, ArrowUpToLine, Ban, LayoutGrid, MapPin, Moon, Plus } from "lucide-react";
 import type { CSSProperties } from "react";
 import { useId, useState } from "react";
 
@@ -140,6 +140,7 @@ function ResourceCard({ card, day, now, onBooking, onFree, landed }: CardProps) 
       <div className="mx-2 min-h-[5.5rem]">
         <div key={nowKey} className={nowKey === first.nowKey ? undefined : "animate-tt-move-up"}>
           <NowPart
+            date={day.shown?.date}
             card={card}
             now={now}
             timeZone={timeZone}
@@ -164,6 +165,7 @@ function ResourceCard({ card, day, now, onBooking, onFree, landed }: CardProps) 
                 </span>
               </span>{" "}
               <span className="truncate font-medium">{next.customerName}</span>{" "}
+              <MidnightNote booking={next} date={nextDay ?? day.shown?.date} timeZone={timeZone} />
               {next.status !== "CONFIRMED" && (
                 <StateDot tone={BOOKING_TONES[next.status]} label={bookings.states[next.status]} />
               )}
@@ -182,7 +184,39 @@ function ResourceCard({ card, day, now, onBooking, onFree, landed }: CardProps) 
   );
 }
 
+/** D-112: "From Fri 23:00" or "Continues to 01:00" when a booking crosses into or out of `date`. */
+function MidnightNote({
+  booking,
+  date,
+  timeZone,
+}: {
+  booking: Booking;
+  date: string | undefined;
+  timeZone: string;
+}) {
+  if (!date) return null;
+  const start = onVenueClock(booking.startsAt, timeZone);
+  const end = onVenueClock(booking.endsAt, timeZone);
+  const note = "flex items-center gap-1 text-xs font-medium text-muted tabular-nums";
+  if (start.date < date)
+    return (
+      <span className={note}>
+        <ArrowUpToLine aria-hidden size={12} />
+        {m.fromBefore(start.date, m.clock(booking.startsAt, timeZone))}
+      </span>
+    );
+  if (end.date > addDays(date, 1) || (end.date > date && end.minute > 0))
+    return (
+      <span className={note}>
+        <ArrowDownToLine aria-hidden size={12} />
+        {m.continuesTo(m.clock(booking.endsAt, timeZone))}
+      </span>
+    );
+  return null;
+}
+
 type NowProps = {
+  date: string | undefined;
   card: ResourceNow;
   now: Date;
   timeZone: string;
@@ -190,7 +224,7 @@ type NowProps = {
   onFree: (() => void) | undefined;
 };
 
-function NowPart({ card, now, timeZone, onBooking, onFree }: NowProps) {
+function NowPart({ date, card, now, timeZone, onBooking, onFree }: NowProps) {
   const state = card.now;
   switch (state.kind) {
     case "playing": {
@@ -211,6 +245,7 @@ function NowPart({ card, now, timeZone, onBooking, onFree }: NowProps) {
             </span>
           </span>{" "}
           <span className="truncate font-semibold">{booking.customerName}</span>{" "}
+          <MidnightNote booking={booking} date={date} timeZone={timeZone} />
           <span className="block h-2 overflow-hidden rounded-full bg-[var(--tt-panel)]">
             <span
               className="block h-full rounded-full bg-gradient-to-r from-[color-mix(in_oklab,var(--accent)_55%,white)] to-accent transition-[width] duration-1000 ease-(--tt-ease)"
@@ -326,7 +361,7 @@ function DayStrip({ parts, day, now }: { parts: DayPart[]; day: VenueDay; now: D
               />
             ) : (
               <span
-                key={`block-${part.key}`}
+                key={`${part.kind}-${part.key}`}
                 className={`absolute inset-y-0 rounded-[4px] tt-striped bg-[var(--tt-hover)] ${TONE_CLASS.off}`}
                 style={span(part)}
               />

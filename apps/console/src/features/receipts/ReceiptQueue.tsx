@@ -1,12 +1,22 @@
 import { Alert, Button, Skeleton } from "@heroui/react";
 import type { MyTenant, PaymentStatus } from "@turftap/contract";
 import type { Payment } from "@turftap/contract/client";
-import { ApiError, formatMoney, onVenueClock } from "@turftap/ui";
-import { ArrowRight, BadgeCheck, ChevronRight, CircleCheck, CircleX, History } from "lucide-react";
+import { ApiError, formatMoney, LoadingButton, onVenueClock } from "@turftap/ui";
+import {
+  ArrowRight,
+  BadgeCheck,
+  ChevronRight,
+  CircleCheck,
+  CircleX,
+  History,
+  RotateCw,
+  WifiOff,
+} from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { Avatar } from "../../components/Avatar";
 import { HUE_CLASS, TONE_CLASS, type Tone } from "../../components/look";
+import { ProblemCard } from "../../components/ProblemCard";
 import { TYPE_ICONS } from "../../components/resourceLook";
 import { Row, ROW_LINK, Rows } from "../../components/Rows";
 import { SkeletonRows } from "../../components/SkeletonRows";
@@ -14,10 +24,11 @@ import { SmoothHeight } from "../../components/SmoothHeight";
 import { StateDot, StatePill } from "../../components/StatePill";
 import { usePresence } from "../../components/usePresence";
 import bookings from "../../i18n/en/bookings";
+import problems from "../../i18n/en/problems";
 import m from "../../i18n/en/receipts";
 import { can } from "../../lib/tenant/activeTenant";
 import { QueueHeader } from "./QueueHeader";
-import { type Place, ReceiptCheck } from "./ReceiptCheck";
+import { type DecisionDetails, type Place, ReceiptCheck } from "./ReceiptCheck";
 import { type Lane, laneOf, VERDICT_LOOK, verdictOf } from "./receiptVerdict";
 import {
   useCheckReceipt,
@@ -53,16 +64,30 @@ export function ReceiptQueue({
   onClose,
   onOpenBooking,
 }: Props) {
-  const { data, isPending } = useWaitingReceipts();
+  const { data, isPending, isError, refetch } = useWaitingReceipts();
   const now = useNow();
   const [decisions, setDecisions] = useState<Decided[]>([]);
   const [lane, setLane] = useState<Lane>();
   const [hasOpened, setHasOpened] = useState(false);
+  const [onScreen, setOnScreen] = useState<Payment>();
+  const [pausedId, setPausedId] = useState<number>();
+  // Opening another receipt, or going back to the list, lets go of the one on screen.
+  const [openIdBefore, setOpenIdBefore] = useState(openId);
+  if (openId !== openIdBefore) {
+    setOpenIdBefore(openId);
+    setOnScreen(undefined);
+  }
   const decidedIds = new Set(decisions.map(({ payment }) => payment.id));
   const waiting = (data ?? []).filter((payment) => !decidedIds.has(payment.id));
   const shown = lane ? waiting.filter((payment) => laneOfPayment(payment) === lane) : waiting;
   const opened = waiting.find((payment) => payment.id === openId);
-  const current = opened ?? (sideBySide ? shown[0] : undefined);
+  // D-96: the open receipt left the list without a decision here, so someone else made one.
+  const decidedElsewhere =
+    onScreen && data && !data.some(({ id }) => id === onScreen.id) && !decidedIds.has(onScreen.id)
+      ? onScreen
+      : undefined;
+  const current = decidedElsewhere ?? opened ?? (sideBySide ? shown[0] : undefined);
+  if (!decidedElsewhere && current !== onScreen) setOnScreen(current);
   const showingOne = !sideBySide && current !== undefined;
   const { rootRef, rememberListScroll } = useListScroll(showingOne);
   const isEarlier = useIsEarlier(waiting, now);
@@ -73,23 +98,35 @@ export function ReceiptQueue({
     check.reset();
     rememberListScroll();
     setHasOpened(true);
+    setPausedId(undefined);
     onOpen(id);
   };
-  const decide = (payment: Payment, status: Decision, rejectReason?: string) => {
+  const decide = (payment: Payment, status: Decision, details?: DecisionDetails) => {
     // Carry on down the list from here, rather than jumping back to the oldest.
     const at = shown.indexOf(payment);
     const next = shown[at + 1] ?? shown[at - 1];
-    check.mutate(
-      { path: { id: payment.id }, body: { status, rejectReason } },
+    return check.mutateAsync(
+      { path: { id: payment.id }, body: { status, ...details } },
       {
         onSuccess: () => {
           setDecisions((done) => [...done, { payment, status }]);
           if (!sideBySide || !next || at === -1) return;
           closedFor.current = payment.id;
+          setPausedId(next.id);
           onOpen(next.id);
         },
       },
     );
+  };
+  /** Leaves a receipt someone else decided for the one after it, or the end of the queue. */
+  const moveOn = (gone: Payment) => {
+    const next = shown.find(({ createdAt }) => createdAt >= gone.createdAt) ?? shown.at(-1);
+    check.reset();
+    closedFor.current = gone.id;
+    setOnScreen(undefined);
+    setPausedId(undefined);
+    if (next) onOpen(next.id);
+    else onClose();
   };
   const changeLane = (next: Lane | undefined) => {
     setLane(next);
@@ -99,14 +136,31 @@ export function ReceiptQueue({
 
   // A receipt decided here or by someone else, or one that never waited, leaves the address too.
   useEffect(() => {
-    if (!data || openId === undefined || opened || closedFor.current === openId) return;
+    if (!data || openId === undefined || opened || decidedElsewhere) return;
+    if (closedFor.current === openId) return;
     closedFor.current = openId;
     onClose();
   });
 
   if (isPending) return <QueueSkeleton />;
+  // M17: never "All caught up" when the list itself didn't load.
+  if (isError && !data)
+    return (
+      <ProblemCard
+        tone="bad"
+        icon={WifiOff}
+        title={problems.partFailed(m.theReceipts)}
+        body={problems.partFailedBody}
+        action={
+          <LoadingButton icon={RotateCw} onPress={() => refetch()}>
+            {problems.tryAgain}
+          </LoadingButton>
+        }
+      />
+    );
 
-  const alert = check.error instanceof ApiError && (
+  // Refused because someone else decided it first: the receipt itself now says so.
+  const alert = !decidedElsewhere && check.error instanceof ApiError && (
     <Alert status="danger" role="alert" className="animate-tt-rise lg:col-span-2">
       <Alert.Indicator />
       <Alert.Content>
@@ -123,7 +177,7 @@ export function ReceiptQueue({
     />
   );
 
-  if (waiting.length === 0)
+  if (waiting.length === 0 && !decidedElsewhere)
     return (
       <div className="grid gap-4">
         {alert}
@@ -176,7 +230,11 @@ export function ReceiptQueue({
       >
         <SmoothHeight>
           {shown.length === 0 ? (
-            <NoneInLane onShowAll={() => changeLane(undefined)} />
+            lane ? (
+              <NoneInLane onShowAll={() => changeLane(undefined)} />
+            ) : (
+              <p className="animate-tt-rise px-4 py-5 text-muted">{m.empty}</p>
+            )
           ) : (
             <WaitingGroups
               waiting={shown}
@@ -199,9 +257,11 @@ export function ReceiptQueue({
             deciding={check.isPending ? decidingOf(check.variables.body.status) : undefined}
             onDecide={
               can(tenant, "payments:update")
-                ? (status, rejectReason) => decide(current, status, rejectReason)
+                ? (status, details) => decide(current, status, details)
                 : undefined
             }
+            pauseFirst={current.id === pausedId}
+            decidedElsewhere={decidedElsewhere && { onNext: () => moveOn(decidedElsewhere) }}
           />
         </div>
       )}

@@ -76,6 +76,7 @@ const api = (overrides: Record<string, unknown> = {}) =>
     "GET /v1/resources/2": court,
     "GET /v1/venues/1": venue,
     "GET /v1/photos": page([]),
+    "GET /v1/customers": page([customer]),
     ...overrides,
   });
 
@@ -136,14 +137,54 @@ describe("POR-04 my bookings", () => {
     expect(screen.getByRole("link", { name: /Past/ })).toHaveAttribute("aria-current", "page");
   });
 
-  it("nothingBooked_pointsToTheVenues", async () => {
+  it("nothingBooked_invitesToFindATimeOnTheHomePage", async () => {
     api({ "GET /v1/bookings": bookings([]) });
     renderPortal(ME);
 
     expect(await screen.findByRole("heading", { name: "Nothing booked yet" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /See venues/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Find a time" })).toHaveAttribute(
       "href",
-      expect.stringMatching(/^\/(\?|$)/),
+      expect.stringMatching(/^\/(\?[^#]*)?#sports$/),
+    );
+  });
+
+  it("band_greetsByName_andSaysWhenTheNextBookingIs", async () => {
+    api({ "GET /v1/bookings": bookings([confirmedLater]) });
+    renderPortal(ME);
+
+    expect(
+      await screen.findByText("Hi Kasun. Your next booking is on Mon 30 Nov at 6:00 PM."),
+    ).toBeInTheDocument();
+  });
+
+  it("band_pointsToTheBookingWaitingForPayment", async () => {
+    api();
+    renderPortal(ME);
+
+    expect(
+      await screen.findByText("Hi Kasun. A booking is waiting for your payment."),
+    ).toBeInTheDocument();
+  });
+
+  it("waitingForPayment_comesFirst_evenWhenItIsLater", async () => {
+    const unpaidLater: Booking = {
+      ...unpaid,
+      id: 44,
+      startsAt: "2026-12-01T12:30:00.000Z",
+      endsAt: "2026-12-01T13:30:00.000Z",
+    };
+    api({ "GET /v1/bookings": bookings([confirmedLater, unpaidLater]) });
+    renderPortal(ME);
+
+    await cardOf(44);
+    const [first, second] = screen.getAllByRole("article");
+    expect(within(first!).getAllByRole("link")[0]).toHaveAttribute(
+      "href",
+      expect.stringContaining("/bookings/44"),
+    );
+    expect(within(second!).getAllByRole("link")[0]).toHaveAttribute(
+      "href",
+      expect.stringContaining("/bookings/42"),
     );
   });
 
@@ -156,7 +197,7 @@ describe("POR-04 my bookings", () => {
       "aria-current",
       "page",
     );
-    expect(within(nav!).getByRole("link", { name: "Venues" })).not.toHaveAttribute("aria-current");
+    expect(within(nav!).getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
   });
 
   it("memberships_showTheirDaysLeft", async () => {

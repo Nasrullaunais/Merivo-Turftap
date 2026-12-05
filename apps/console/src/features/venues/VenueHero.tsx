@@ -2,7 +2,6 @@ import { Button, Skeleton } from "@heroui/react";
 import { Link } from "@tanstack/react-router";
 import { FULL_AMOUNT_PERCENT, phoneShown } from "@turftap/contract";
 import type { Venue } from "@turftap/contract/client";
-import { weekdayOf } from "@turftap/ui";
 import {
   ArrowRight,
   CalendarDays,
@@ -32,13 +31,13 @@ import closedText from "../../i18n/en/closedDates";
 import resourceText from "../../i18n/en/resources";
 import m from "../../i18n/en/venues";
 import { rememberDeskVenue } from "../../lib/gym/deskVenue";
-import { useVenueToday } from "../../lib/time/useVenueToday";
 import { MiniWeek } from "./MiniWeek";
 import { OpenPill } from "./OpenPill";
 import { ReadyRing } from "./ReadyRing";
 import { useVenueFacts } from "./useVenueFacts";
 import { useVenue } from "./useVenue";
 import { hoursGroups, type StepKey } from "./venueModel";
+import { useHoursToday } from "./useHoursToday";
 
 /** The parts of a venue page the hero's tiles lead to. */
 export type VenuePart = "resources" | "hours" | "payment" | "photos" | "closedDates" | "gym";
@@ -222,8 +221,7 @@ function Facts({
   facts: Facts;
   onGo: Props["onGo"];
 }) {
-  const todayDate = useVenueToday(venue?.timeZone);
-  const today = todayDate ? weekdayOf(todayDate) : undefined;
+  const today = useHoursToday(venue?.timeZone);
   if (!venue || !facts.readiness || !facts.working || !facts.closedDates)
     return (
       <div className="grid grid-cols-2 gap-2 border-t border-[var(--tt-line)] p-3 @xl:grid-cols-3 @6xl:grid-cols-6">
@@ -296,7 +294,7 @@ function Facts({
   ];
   // Hours read best as the little week; screen readers hear them as words.
   const hoursWords = groups
-    .map((group) => `${m.dayRange(group.from, group.to)} ${m.hoursSpan(group.opens, group.closes)}`)
+    .map((group) => `${m.dayRange(group.from, group.to)} ${m.stretches(group.stretches)}`)
     .join(", ");
 
   return (

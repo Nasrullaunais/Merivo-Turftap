@@ -60,17 +60,21 @@ export const Payment = z
     decidedAt: Timestamp.nullable(),
     /** The staff member who checked the receipt or recorded the cash or refund. */
     decidedBy: Id.nullable(),
+    /** That staff member's name, or their phone number while they have no name. */
+    decidedByName: z.string().nullable(),
     createdAt: Timestamp,
     updatedAt: Timestamp,
   })
   .meta({ id: "Payment" });
+
+const MoneyAboveZero = Money.extend({ amount: z.number().int().positive() });
 
 /** PAY-08, BKG-08: cash or a refund, which staff record by hand. The amount is always above zero. */
 export const RecordPayment = z
   .object({
     ...paidFor,
     kind: z.enum(["CASH", "REFUND"]),
-    amount: Money.extend({ amount: z.number().int().positive() }),
+    amount: MoneyAboveZero,
     note: z.string().trim().min(1).max(MAX_NOTE_LENGTH).nullable().default(null),
   })
   .meta({ id: "RecordPayment" });
@@ -94,6 +98,8 @@ export const UpdatePayment = z
   .object({
     status: z.enum(PAYMENT_STATUSES),
     rejectReason: z.string().trim().min(1).max(MAX_REJECT_REASON_LENGTH).optional(),
+    /** When accepting: the money that really arrived, up to the full price. Left out, the amount due. */
+    amount: MoneyAboveZero.optional(),
   })
   .meta({ id: "UpdatePayment" });
 

@@ -19,8 +19,12 @@
       "rules": { "react/only-export-components": "off" }
     },
     {
-      "files": ["apps/api/scripts/**", "n8n/setup.ts", "n8n/check-prompt.ts", "tools/demo/**"],
+      "files": ["apps/api/scripts/**", "n8n/check-prompt.ts", "tools/demo/**", "tools/video/**"],
       "rules": { "no-console": "off" }
+    },
+    {
+      "files": ["tools/video/src/**"],
+      "rules": { "react/only-export-components": "off" }
     }
   ]
 }

@@ -31,7 +31,12 @@ describe("PLA-01 create a tenant", () => {
   it("create_makesTheTenantWithThePhoneAsItsOwner", async () => {
     const ownerPhone = uniquePhone();
     const slug = newSlug();
-    const tenant = await tenantsService.create({ slug, name: " Kick Off Arena ", ownerPhone });
+    const tenant = await tenantsService.create({
+      slug,
+      name: " Kick Off Arena ",
+      ownerPhone,
+      ownerName: "Saman",
+    });
     const me = await call("GET", "/v1/me", { phone: ownerPhone });
     expect(me.body.data.tenants).toEqual([
       expect.objectContaining({
@@ -55,7 +60,12 @@ describe("PLA-01 create a tenant", () => {
   ]) {
     it(`create_refusesTheBadSlug "${slug}"`, async () => {
       await expect(
-        tenantsService.create({ slug, name: "Kick Off Arena", ownerPhone: uniquePhone() }),
+        tenantsService.create({
+          slug,
+          name: "Kick Off Arena",
+          ownerPhone: uniquePhone(),
+          ownerName: "Saman",
+        }),
       ).rejects.toMatchObject({
         status: 400,
         code: "tt_htt_400",
@@ -64,10 +74,15 @@ describe("PLA-01 create a tenant", () => {
     });
   }
 
-  for (const slug of ["console", "api", "www"]) {
+  for (const slug of ["console", "chat", "api", "www"]) {
     it(`create_refusesTheServersOwnAddress "${slug}"`, async () => {
       await expect(
-        tenantsService.create({ slug, name: "Kick Off Arena", ownerPhone: uniquePhone() }),
+        tenantsService.create({
+          slug,
+          name: "Kick Off Arena",
+          ownerPhone: uniquePhone(),
+          ownerName: "Saman",
+        }),
       ).rejects.toMatchObject({
         status: 400,
         fieldErrors: [{ field: "slug", message: "This web address is kept for TurfTap" }],
@@ -77,10 +92,20 @@ describe("PLA-01 create a tenant", () => {
 
   it("create_refusesASlugAnotherTenantHasAndSavesNothing", async () => {
     const slug = newSlug();
-    await tenantsService.create({ slug, name: "Kick Off Arena", ownerPhone: uniquePhone() });
+    await tenantsService.create({
+      slug,
+      name: "Kick Off Arena",
+      ownerPhone: uniquePhone(),
+      ownerName: "Saman",
+    });
     const secondOwner = uniquePhone();
     await expect(
-      tenantsService.create({ slug, name: "Other Arena", ownerPhone: secondOwner }),
+      tenantsService.create({
+        slug,
+        name: "Other Arena",
+        ownerPhone: secondOwner,
+        ownerName: "Saman",
+      }),
     ).rejects.toMatchObject({
       status: 409,
       code: "tt_plt_011",
@@ -90,9 +115,42 @@ describe("PLA-01 create a tenant", () => {
     expect(me.body.data.tenants).toEqual([]);
   });
 
+  it("create_namesTheFirstOwner", async () => {
+    const ownerPhone = uniquePhone();
+    const tenant = await tenantsService.create({
+      slug: newSlug(),
+      name: "Kick Off Arena",
+      ownerPhone,
+      ownerName: " Saman Perera ",
+    });
+    const staff = await call("GET", "/v1/staff", { phone: ownerPhone, tenantId: tenant.id });
+    expect(staff.body.data.content).toEqual([
+      expect.objectContaining({ phone: ownerPhone, name: "Saman Perera", role: "OWNER" }),
+    ]);
+  });
+
+  it("create_refusesAFirstOwnerWithNoName", async () => {
+    await expect(
+      tenantsService.create({
+        slug: newSlug(),
+        name: "Kick Off Arena",
+        ownerPhone: uniquePhone(),
+        ownerName: " ",
+      }),
+    ).rejects.toMatchObject({
+      status: 400,
+      fieldErrors: [expect.objectContaining({ field: "ownerName" })],
+    });
+  });
+
   it("create_refusesAnOwnerPhoneThatIsNotANumber", async () => {
     await expect(
-      tenantsService.create({ slug: newSlug(), name: "Kick Off Arena", ownerPhone: "12" }),
+      tenantsService.create({
+        slug: newSlug(),
+        name: "Kick Off Arena",
+        ownerPhone: "12",
+        ownerName: "Saman",
+      }),
     ).rejects.toMatchObject({
       status: 400,
       fieldErrors: [expect.objectContaining({ field: "ownerPhone" })],
@@ -114,8 +172,8 @@ describe("PLA-04 list tenants", () => {
   async function newCourt(tenant: TestTenant) {
     const openingHours = ALL_WEEKDAYS.map((weekday) => ({
       weekday,
-      opens: "00:00",
-      closes: "24:00",
+      opens: "04:00",
+      closes: "04:00",
     }));
     const venue = await venuesService.create(tenant.owner.auth, venueInput({ openingHours }));
     const court = await resourcesService.create(

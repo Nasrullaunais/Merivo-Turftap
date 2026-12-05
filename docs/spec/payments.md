@@ -22,6 +22,8 @@ As **Staff**, I want the AI to read each receipt and compare it with the booking
 As **Staff**, I want to accept a receipt, so that the booking or membership is confirmed.
 - Given I accept, when it's saved, then the booking or membership is confirmed and the customer gets a WhatsApp message.
 - Given two staff check the same receipt at once, when both save, then only the first counts and the other is told it changed meanwhile.
+- Given the AI read a different amount, or couldn't read one, when I accept, then I'm asked how much was received, starting with what the AI read. Anything above zero up to the full price (minus what's already paid) is accepted; more is refused, and the venue settles extra money outside TurfTap.
+- Given less than the amount due was received, when I accept, then the booking or membership is still confirmed, the rest is its Balance, and the WhatsApp message says what was received and what's left to pay at the venue.
 
 ## PAY-05 Reject a receipt
 As **Staff**, I want to reject a receipt with a reason, so that the customer can send a correct one.
@@ -38,6 +40,8 @@ As **Staff**, I want to be warned when a receipt was already used, so that one t
 ## PAY-07 Receipt check queue
 As **Staff**, I want one list of receipts waiting for a check, oldest first, so that nobody waits long.
 - The list shows the waiting count in the sidebar and updates without refreshing.
+- The open receipt only changes when I choose. Given someone else accepts or rejects the receipt I have open, then it stays on screen marked "Already accepted by …" or "Already rejected by …" (their name, or their phone number while they have none), and **Next receipt** replaces Accept and Reject.
+- Given I accept or reject, when the next receipt slides in, then its Accept and Reject only work after about a second, so a second press meant for the last one can't decide it.
 
 ## PAY-08 Pay the rest at the venue
 As **Front Desk**, I want to mark the remaining balance as paid in cash, so that the booking shows fully paid.

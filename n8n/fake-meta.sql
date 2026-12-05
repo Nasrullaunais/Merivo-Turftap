@@ -1,4 +1,4 @@
--- Local only: every message the Assistant sent to pretend Meta (n8n/workflows/fake-meta.json).
+-- Pretend Meta, locally and on the demo server: every message the Assistant sent (n8n/workflows/fake-meta.json).
 CREATE TABLE IF NOT EXISTS fake_meta_messages (
   id bigserial PRIMARY KEY,
   message_id text NOT NULL UNIQUE,
@@ -19,4 +19,13 @@ CREATE TABLE IF NOT EXISTS fake_meta_media (
   mime_type text NOT NULL,
   data text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Read receipts and "typing…": which customer messages the Assistant marked read, and whether it was typing.
+CREATE TABLE IF NOT EXISTS fake_meta_reads (
+  phone_number_id text NOT NULL,
+  message_id text NOT NULL,
+  typing boolean NOT NULL,
+  read_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (phone_number_id, message_id)
 );

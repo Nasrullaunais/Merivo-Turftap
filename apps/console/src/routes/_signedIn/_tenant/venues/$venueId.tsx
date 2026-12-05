@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { Id } from "@turftap/contract";
+import { getVenueOptions } from "@turftap/contract/client/react-query";
 import { LayoutGrid, MapPin } from "lucide-react";
 import { useState } from "react";
 
@@ -23,6 +23,7 @@ import closedDates from "../../../../i18n/en/closedDates";
 import resources from "../../../../i18n/en/resources";
 import m from "../../../../i18n/en/venues";
 import { PageLayout, TwoColumns } from "../../../../layout/PageLayout";
+import { idParam, loadRecord } from "../../../../lib/routing/addressRecord";
 import { can } from "../../../../lib/tenant/activeTenant";
 
 /** Today's Get set up and the venue cards open the add-resource form, or a part to set up. */
@@ -34,12 +35,20 @@ export const Route = createFileRoute("/_signedIn/_tenant/venues/$venueId")({
     ...((search.show === "payment" || search.show === "hours") && { show: search.show }),
   }),
   params: {
-    parse: ({ venueId }) => ({ venueId: Id.parse(Number(venueId)) }),
+    parse: ({ venueId }) => ({ venueId: idParam(venueId) }),
     stringify: ({ venueId }) => ({ venueId: String(venueId) }),
   },
   beforeLoad: ({ context }) => {
     if (!canOpen(context.tenant, "/venues/$venueId")) throw redirect({ to: "/" });
   },
+  // The page shows its own error, so the query client doesn't toast it as well.
+  loader: ({ context, params }) =>
+    loadRecord(
+      context.queryClient.ensureQueryData({
+        ...getVenueOptions({ path: { id: params.venueId } }),
+        meta: { silent: true },
+      }),
+    ),
   component: VenuePage,
 });
 

@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { Id } from "@turftap/contract";
+import { getResourceOptions } from "@turftap/contract/client/react-query";
 import { Ban } from "lucide-react";
 import { useState } from "react";
 
@@ -18,16 +18,25 @@ import {
 } from "../../../../features/resources/ResourceHero";
 import blockedTimes from "../../../../i18n/en/blockedTimes";
 import { PageLayout, TwoColumns } from "../../../../layout/PageLayout";
+import { idParam, loadRecord } from "../../../../lib/routing/addressRecord";
 import { can } from "../../../../lib/tenant/activeTenant";
 
 export const Route = createFileRoute("/_signedIn/_tenant/resources/$resourceId")({
   params: {
-    parse: ({ resourceId }) => ({ resourceId: Id.parse(Number(resourceId)) }),
+    parse: ({ resourceId }) => ({ resourceId: idParam(resourceId) }),
     stringify: ({ resourceId }) => ({ resourceId: String(resourceId) }),
   },
   beforeLoad: ({ context }) => {
     if (!canOpen(context.tenant, "/resources/$resourceId")) throw redirect({ to: "/" });
   },
+  // The page shows its own error, so the query client doesn't toast it as well.
+  loader: ({ context, params }) =>
+    loadRecord(
+      context.queryClient.ensureQueryData({
+        ...getResourceOptions({ path: { id: params.resourceId } }),
+        meta: { silent: true },
+      }),
+    ),
   component: ResourcePage,
 });
 
@@ -58,6 +67,7 @@ function ResourcePage() {
         resourceId={resourceId}
         onGo={(part) => setAsked({ part, at: Date.now() })}
         onBlock={canBlock ? () => block() : undefined}
+        canChange={can(tenant, "resources:update")}
       />
       <TwoColumns
         main={

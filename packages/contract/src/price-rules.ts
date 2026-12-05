@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { Id, LocalTime, Money, PriceInput, Timestamp } from "./common";
-import { Weekday } from "./venues";
+import { dayMinuteOf, Weekday } from "./venues";
 
 const DAYS_IN_WEEK = 7;
 
@@ -10,6 +10,7 @@ export const PriceRule = z
     id: Id,
     resourceId: Id,
     weekdays: z.array(Weekday),
+    /** Times before 04:00 are after midnight: 22:00 to 02:00 ends at 2 am the next day. */
     startTime: LocalTime,
     endTime: LocalTime,
     price: Money,
@@ -33,20 +34,26 @@ const priceRuleFields = {
   price: PriceInput,
 };
 
-const endsAfterStart = (rule: { startTime?: string; endTime?: string }) =>
-  rule.startTime === undefined || rule.endTime === undefined || rule.startTime < rule.endTime;
-const END_AFTER_START = { message: "Must end after it starts", path: ["endTime"] };
+/** ADR 0015: like an Open Stretch, a time before 04:00 is after midnight. */
+export const priceRuleEndsAfterStart = (rule: { startTime?: string; endTime?: string }) =>
+  rule.startTime === undefined ||
+  rule.endTime === undefined ||
+  dayMinuteOf(rule.startTime) < dayMinuteOf(rule.endTime, "end");
+const END_AFTER_START = {
+  message: "Must end after it starts, by 04:00 the next morning",
+  path: ["endTime"],
+};
 
 export const CreatePriceRule = z
   .object({ resourceId: Id, ...priceRuleFields })
-  .refine(endsAfterStart, END_AFTER_START)
+  .refine(priceRuleEndsAfterStart, END_AFTER_START)
   .meta({ id: "CreatePriceRule" });
 
 // A Price Rule never moves to another resource, so resourceId can't be changed.
 export const UpdatePriceRule = z
   .object(priceRuleFields)
   .partial()
-  .refine(endsAfterStart, END_AFTER_START)
+  .refine(priceRuleEndsAfterStart, END_AFTER_START)
   .meta({ id: "UpdatePriceRule" });
 
 export const PriceRuleFilters = z.object({
