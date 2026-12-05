@@ -46,7 +46,7 @@ const part = (f: number, from: number, to: number) =>
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
 /** The bounce line, carried on to the ball's centre, as points with their distance from the start. */
-function bouncePath() {
+export function bouncePath() {
   const { start, cornerIn, low, cornerOut, end } = BOUNCE;
   const corner = Array.from({ length: 41 }, (_, i) =>
     mixPoint(mixPoint(cornerIn, low, i / 40), mixPoint(low, cornerOut, i / 40), i / 40),
