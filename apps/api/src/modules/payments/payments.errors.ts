@@ -14,7 +14,12 @@ export const paymentErrors = {
   moreThanBalance: (what: PaidThing) =>
     new Conflict("tt_pay_004", `That is more than the balance left on this ${what}`),
   refundNeedsCancelled: (what: PaidThing) =>
-    new Conflict("tt_pay_005", `A refund can only be recorded on a cancelled ${what}`),
+    new Conflict(
+      "tt_pay_005",
+      what === "booking"
+        ? "A refund can only be recorded on a cancelled booking, or one paid more than its price"
+        : "A refund can only be recorded on a cancelled membership",
+    ),
   refundMoreThanPaid: (what: PaidThing) =>
     new Conflict("tt_pay_006", `That is more than what was paid for this ${what}`),
   refundNeedsManager: () =>
@@ -39,6 +44,8 @@ export const paymentErrors = {
     ]),
   moreThanPrice: (what: PaidThing) =>
     new Conflict("tt_pay_013", `That is more than what is left to pay on this ${what}'s price`),
+  refundMoreThanOverpaid: () =>
+    new Conflict("tt_pay_014", "That is more than was paid beyond this booking's price"),
 };
 
 constraintErrors({ payments_file_unique: paymentErrors.receiptAlreadySent });

@@ -1,6 +1,6 @@
 import { CENTS_PER_RUPEE, type Money } from "@turftap/contract";
 
-import { BadRequest, constraintErrors, Conflict, NotFound } from "../../lib/errors";
+import { BadRequest, constraintErrors, Conflict, Forbidden, NotFound } from "../../lib/errors";
 
 const MINUTES_PER_HOUR = 60;
 
@@ -61,6 +61,19 @@ export const bookingErrors = {
       `Online bookings of ${resource.name} can be up to ${lengthOf(resource.longestOnlineMinutes)}. For longer, please call ${venue.name} on ${venue.phone}`,
       [{ field: "slots", message: `At most ${lengthOf(resource.longestOnlineMinutes)}` }],
     ),
+  notMovable: () =>
+    new Conflict(
+      "tt_bkg_014",
+      "Only a confirmed or unpaid booking that hasn't started yet can be moved",
+    ),
+  moveToOtherKind: () =>
+    new BadRequest(
+      "tt_bkg_015",
+      "A booking moves only to a resource of the same kind at the same venue",
+      [{ field: "resourceId", message: "Must be the same kind, at the same venue" }],
+    ),
+  endedNeedsOwner: () =>
+    new Forbidden("tt_bkg_016", "This booking has ended, so only the Owner can cancel it"),
   seriesAllSkipped: () =>
     new BadRequest("tt_bkg_011", "Every week is skipped, so there is nothing to book", [
       { field: "skipDates", message: "Must leave at least one week" },

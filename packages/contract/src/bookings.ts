@@ -63,7 +63,10 @@ export const Booking = z
     amountDue: Money,
     /** The accepted payments added up, less refunds. */
     paid: Money,
-    /** What is still to pay: the price less what was paid. Zero once cancelled or expired. */
+    /**
+     * What is still to pay: the price less what was paid. Zero once cancelled or expired. Below
+     * zero after a move to a cheaper time (BKG-11): what was paid too much.
+     */
     balance: Money,
     /** When the booking expires if no Transfer Receipt arrives. Missing when nothing is due online. */
     expiresAt: Timestamp.nullable(),
@@ -101,11 +104,24 @@ export const CreateBooking = z
   })
   .meta({ id: "CreateBooking" });
 
-/** BKG-06, BKG-07: for now a booking only changes by cancelling. Staff must give a reason. */
+/**
+ * BKG-06, BKG-07: cancel with `status`; staff must give a reason. BKG-11: staff move a booking
+ * with `resourceId` and `startsAt` together, keeping its length.
+ */
 export const UpdateBooking = z
   .object({
-    status: z.enum(BOOKING_STATUSES),
+    status: z.enum(BOOKING_STATUSES).optional(),
     cancelReason: z.string().trim().min(1).max(MAX_CANCEL_REASON_LENGTH).optional(),
+    resourceId: Id.optional(),
+    startsAt: Timestamp.optional(),
+  })
+  .refine((body) => (body.resourceId === undefined) === (body.startsAt === undefined), {
+    message: "Send resourceId and startsAt together to move a booking",
+    path: ["startsAt"],
+  })
+  .refine((body) => (body.status === undefined) !== (body.resourceId === undefined), {
+    message: "Send either a new status or a new time, not both",
+    path: ["status"],
   })
   .meta({ id: "UpdateBooking" });
 
@@ -147,6 +163,8 @@ export const AvailabilityFilters = z.object({
   to: LocalTime.optional(),
   /** BKG-04: price and check this many of each resource's slots back to back from each start. */
   slots: z.coerce.number().pipe(z.number().int().min(1).max(MAX_SLOTS_PER_BOOKING)).optional(),
+  /** BKG-11, staff only: this booking's own time counts as free, to move it. */
+  movingBookingId: z.coerce.number().pipe(Id).optional(),
 });
 
 export const AVAILABILITY_SORT_FIELDS = ["startsAt"] as const;

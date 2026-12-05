@@ -1,6 +1,7 @@
 import {
   amountDueOnline,
   type Booking,
+  type BookingStatus,
   type BookingFilters,
   type CreateBooking,
   formatMoney,
@@ -143,15 +144,23 @@ function ownCustomerIdOf(auth: AuthContext): number {
   return auth.customerId;
 }
 
-/** The slots asked for, priced. Someone else's booking in the way means it was just taken. */
-async function quoteFor(auth: AuthContext, input: CreateBooking, now: Date) {
+/** A length in the resource's slots (a new booking) or in minutes (a move keeps its length). */
+type Asked = Pick<CreateBooking, "resourceId" | "startsAt" | "price"> &
+  ({ slots: number } | { minutes: number });
+
+/**
+ * The time asked for, priced. Someone else's booking in the way means it was just taken. A booking
+ * being moved doesn't stand in its own way (BKG-11).
+ */
+async function quoteFor(auth: AuthContext, input: Asked, now: Date, movingBookingId?: number) {
   const resource = await resourcesService.get(auth, input.resourceId, "update");
   const venue = await venuesService.get(auth, resource.venueId);
-  if (isCustomerSide(auth) && input.slots * resource.slotMinutes > resource.longestOnlineMinutes)
+  const minutes = "minutes" in input ? input.minutes : input.slots * resource.slotMinutes;
+  if (isCustomerSide(auth) && minutes > resource.longestOnlineMinutes)
     throw bookingErrors.longerThanOnline(resource, venue);
   const { date, minute } = wallClockAt(input.startsAt, venue.timeZone);
-  const day = await availabilityService.loadDay(auth, resource.id, date);
-  const end = minute + input.slots * resource.slotMinutes;
+  const day = await availabilityService.loadDay(auth, resource.id, date, movingBookingId);
+  const end = minute + minutes;
   const slot = availabilityService.quote(day, minute, end, now);
   if (slot.startsAt.getTime() !== input.startsAt.getTime()) throw bookingErrors.notBookable();
   if (slot.free) {
@@ -284,7 +293,7 @@ export async function queueReminder(auth: AuthContext, booking: { id: number; st
   const remindAt = new Date(booking.startsAt.getTime() - BOOKING_REMINDER_HOURS * MS_PER_HOUR);
   if (remindAt.getTime() <= Date.now()) return;
   await bookingReminderJob.queue(
-    { tenantId: auth.tenantId, bookingId: booking.id },
+    { tenantId: auth.tenantId, bookingId: booking.id, startsAt: booking.startsAt.toISOString() },
     { startAfter: remindAt },
   );
 }
@@ -352,24 +361,39 @@ export async function tellCustomer(
   });
 }
 
+/** BKG-06, BKG-07, BKG-11: a PATCH either cancels the booking or moves it. */
+export function update(auth: AuthContext, id: number, input: UpdateBooking) {
+  const { resourceId, startsAt } = input;
+  if (resourceId !== undefined && startsAt !== undefined)
+    return move(auth, id, { resourceId, startsAt });
+  return cancel(auth, id, input.status!, input.cancelReason ?? null);
+}
+
 /**
  * BKG-06, BKG-07: cancelling frees the slots. Customers and the Assistant may cancel a confirmed
- * booking only before its Cancellation Cut-off; staff cancel any booking, with a reason.
+ * booking only before its Cancellation Cut-off; staff cancel any booking, with a reason. Once it
+ * has ended, only the Owner may (D-116).
  */
-export async function update(auth: AuthContext, id: number, input: UpdateBooking) {
+async function cancel(
+  auth: AuthContext,
+  id: number,
+  status: BookingStatus,
+  cancelReason: string | null,
+) {
   const booking = await bookingsRepository.findById(auth.tenantId, id, scopeOf(auth));
   if (!booking) throw bookingErrors.notFound(id);
-  bookingTransitions.check(auth.actor, booking.status, input.status);
-  const cancelReason = input.cancelReason ?? null;
+  bookingTransitions.check(auth.actor, booking.status, status);
   if (auth.actor === "staff" && !cancelReason) throw bookingErrors.cancelReasonMissing();
+  const now = new Date();
   if (
     isCustomerSide(auth) &&
     booking.status === "CONFIRMED" &&
-    isPastCancellationCutOff(booking, new Date())
+    isPastCancellationCutOff(booking, now)
   ) {
     const venue = await venueOf(auth, booking.venueId);
     throw bookingErrors.pastCancellationCutOff(venue.name, venue.phone);
   }
+  if (booking.endsAt <= now && auth.role !== "OWNER") throw bookingErrors.endedNeedsOwner();
   return transaction(async () => {
     const before = await lockedOf(auth, id);
     if (before?.status !== booking.status) throw statusChangedMeanwhile();
@@ -377,7 +401,7 @@ export async function update(auth: AuthContext, id: number, input: UpdateBooking
       auth.tenantId,
       id,
       booking.status,
-      input.status,
+      status,
       { cancelReason },
     );
     if (!cancelled) throw statusChangedMeanwhile();
@@ -385,6 +409,47 @@ export async function update(auth: AuthContext, id: number, input: UpdateBooking
     if (auth.actor === "staff" && cancelReason)
       await tellCustomer(auth, cancelled, WHATSAPP_TEMPLATES.bookingCancelled, [cancelReason]);
     return replyOf(cancelled, await detailsOfOne(auth, cancelled));
+  });
+}
+
+const MOVABLE_STATUSES: readonly StoredBooking["status"][] = ["AWAITING_PAYMENT", "CONFIRMED"];
+
+/**
+ * BKG-11: staff move a booking that hasn't started to a free time of the same length, on a
+ * resource of the same kind at the same venue. The price is worked out again; no message is sent.
+ */
+async function move(auth: AuthContext, id: number, to: { resourceId: number; startsAt: Date }) {
+  if (auth.actor !== "staff") throw httpErrors.notAllowed();
+  const now = new Date();
+  return transaction(async () => {
+    const before = await lockedOf(auth, id);
+    if (!before) throw bookingErrors.notFound(id);
+    if (!MOVABLE_STATUSES.includes(before.status) || before.startsAt <= now)
+      throw bookingErrors.notMovable();
+    const [from, target] = await Promise.all([
+      resourcesService.get(auth, before.resourceId),
+      resourcesService.get(auth, to.resourceId),
+    ]);
+    if (target.venueId !== before.venueId || target.type !== from.type)
+      throw bookingErrors.moveToOtherKind();
+    const minutes = (before.endsAt.getTime() - before.startsAt.getTime()) / MS_PER_MINUTE;
+    const { venue, slot } = await quoteFor(auth, { ...to, minutes }, now, id);
+    const unchanged =
+      to.resourceId === before.resourceId && slot.startsAt.getTime() === before.startsAt.getTime();
+    if (unchanged) return get(auth, id);
+    const moved = await bookingsRepository.move(auth.tenantId, id, before.status, {
+      resourceId: to.resourceId,
+      startsAt: slot.startsAt,
+      endsAt: slot.endsAt,
+      priceAmount: slot.price.amount,
+      amountDue: waitsForPayment(before)
+        ? amountDueOnline(slot.price.amount, venue)
+        : before.amountDue.amount,
+    });
+    if (!moved) throw statusChangedMeanwhile();
+    await recordChange(auth, "booking.moved", before, moved);
+    if (moved.status === "CONFIRMED") await queueReminder(auth, moved);
+    return replyOf(moved, await detailsOfOne(auth, moved), venue);
   });
 }
 

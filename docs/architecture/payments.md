@@ -39,13 +39,14 @@ A booking or membership has a list of **payments**. Each payment has a `kind` an
 | `CASH` | Front Desk | `ACCEPTED` straight away |
 | `REFUND` | Manager, as a record only (negative amount) | `ACCEPTED` straight away |
 
-Each booking shows **paid** (its `ACCEPTED` payments added up, refunds included) and **balance** (the price less what was paid, or zero once the booking no longer holds its slots).
+Each booking shows **paid** (its `ACCEPTED` payments added up, refunds included) and **balance** (the price less what was paid, or zero once the booking no longer holds its slots). After a Move to a cheaper time the balance can be below zero: what was paid too much.
 
 - Rules that compare with what was paid (cash up to the balance, refunds up to what was paid) lock the booking first with `bookingsService.get(auth, id, "update")`, so two payments saved together can't both fit.
 - Each payment keeps its booking's `venueId`, so staff limited to some venues are filtered in the SQL, the same way as bookings.
 - A walk-in paid in cash (`BKG-04`) gets its `CASH` payment for the full price in the same transaction that saves the booking. Staff send `walkIn` in `POST /v1/bookings`; customers and the Assistant never do.
 - Each booking and membership records its **Channel** (`SUM-05`), set by the service from the caller with `channelOf(auth)`: a customer is `PORTAL`, the Assistant `ASSISTANT`, staff (and Platform Admins) `CONSOLE`. A Walk-in Booking is a booking whose Channel is `CONSOLE`; Repeat Series bookings are too. The list is `CHANNELS` in the contract: a new Channel is a value there, the migration `bun run db:generate` writes for it, and its icon and name in the console's `channelLook.ts`.
 - A Repeat Series (`BKG-09`) creates all its bookings `CONFIRMED` in one transaction, with nothing due now, like a walk-in paid later. Each booking has the series' `repeatSeriesId`. The series keeps a copy of the venue's series payment days and Advance, for asking for each payment later (T47). Cancelling the series cancels its bookings that haven't started; the customer gets one `series_cancelled` message.
+- A refund needs a cancelled booking (up to what was paid), or one still holding its time that was paid more than its price after a Move (up to the difference, `BKG-11`).
 - Refunds are for Owners and Managers only. Front Desk holds `payments:create` for cash, so the service refuses their refunds with 403 (`tt_pay_007`).
 
 **Sending a Transfer Receipt** (`PAY-02`) takes two calls: `POST /v1/files` with purpose `RECEIPT`, then `POST /v1/payments { kind: "TRANSFER", bookingId, fileId }` by the customer, the Assistant or staff.

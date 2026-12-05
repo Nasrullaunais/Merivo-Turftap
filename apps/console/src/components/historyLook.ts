@@ -23,6 +23,7 @@ import {
   type LucideIcon,
   MapPin,
   MessageCircle,
+  MoveRight,
   Pause,
   Pencil,
   Play,
@@ -76,7 +77,7 @@ type Verb = HistoryAction extends `${string}.${infer What}` ? What : never;
 const VERB_LOOK: Record<Verb, { icon: LucideIcon; tone?: Tone }> = {
   created: { icon: Plus },
   updated: { icon: Pencil },
-  moved: { icon: Pencil },
+  moved: { icon: MoveRight },
   deleted: { icon: Trash2, tone: "bad" },
   "receipt-sent": { icon: ReceiptText, tone: "busy" },
   "receipt-read": { icon: ScanSearch, tone: "busy" },

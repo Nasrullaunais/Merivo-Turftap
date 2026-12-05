@@ -157,6 +157,14 @@ const nimalsSeries: RepeatSeries = {
   ...times,
 };
 
+/** Slots on Fri 25 Dec: mornings are cheaper, evenings from 20:00 dearer (a Price Rule). */
+const MINUTE_MS = 60_000;
+const OPENS_MINUTE = 6 * 60;
+const CLOSES_MINUTE = 23 * 60;
+const COLOMBO_MIDNIGHT = Date.parse("2026-12-25T00:00:00+05:30");
+const hourlyPrice = (startMinute: number) =>
+  startMinute < 12 * 60 ? 1_500 : startMinute >= 20 * 60 ? 6_000 : 4_500;
+
 type Options = {
   refuse?: () => Response;
   inSeries?: boolean;
@@ -238,10 +246,48 @@ function mockBookingApi(
       return ok(page(booking.status === "CANCELLED" ? [] : [booking]));
     },
     "GET /v1/bookings/21": () => ok(booking),
+    "GET /v1/venues/3": () => ok(arena),
+    // As the API does: starts every 30 minutes; the booking being moved doesn't stand in its own way.
+    "GET /v1/availability": (request: Request) => {
+      const query = new URL(request.url).searchParams;
+      const length = Number(query.get("slots") ?? 1) * court.slotMinutes;
+      const ignoresNimal = query.get("movingBookingId") === String(booking.id);
+      const slots = [];
+      for (let start = OPENS_MINUTE; start + length <= CLOSES_MINUTE; start += 30) {
+        const startsAt = COLOMBO_MIDNIGHT + start * MINUTE_MS;
+        const endsAt = startsAt + length * MINUTE_MS;
+        const taken =
+          !ignoresNimal &&
+          Date.parse(booking.startsAt) < endsAt &&
+          Date.parse(booking.endsAt) > startsAt;
+        slots.push({
+          resourceId: court.id,
+          startsAt: new Date(startsAt).toISOString(),
+          endsAt: new Date(endsAt).toISOString(),
+          price: lkr((hourlyPrice(start) * length) / court.slotMinutes),
+          free: !taken && startsAt > Date.now(),
+        });
+      }
+      const free = slots.filter((slot) => query.get("free") !== "true" || slot.free);
+      return ok(page(query.get("date") === "2026-12-25" ? free : []));
+    },
     "PATCH /v1/bookings/21": async (request: Request) => {
-      const body = (await request.json()) as { cancelReason: string };
+      const body = (await request.json()) as {
+        cancelReason?: string;
+        resourceId?: number;
+        startsAt?: string;
+      };
       fake.patches.push(body);
-      booking = { ...booking, status: "CANCELLED", cancelReason: body.cancelReason };
+      if (body.startsAt) {
+        const start = (Date.parse(body.startsAt) - COLOMBO_MIDNIGHT) / MINUTE_MS;
+        const endsAt = new Date(Date.parse(body.startsAt) + court.slotMinutes * MINUTE_MS);
+        booking = {
+          ...booking,
+          startsAt: body.startsAt,
+          endsAt: endsAt.toISOString(),
+          price: lkr(hourlyPrice(start)),
+        };
+      } else booking = { ...booking, status: "CANCELLED", cancelReason: body.cancelReason ?? null };
       settle();
       return ok(booking);
     },
@@ -438,6 +484,116 @@ describe("BKG-07, PAY-08, BKG-08 booking details", () => {
 
     expect(amountOf(details, "Paid")).toHaveTextContent("LKR 2,250");
     expect(details.queryByRole("button", { name: "Record refund" })).toBeNull();
+  });
+});
+
+describe("BKG-11 move a booking", () => {
+  async function openMove(role: StaffRole) {
+    const fake = mockBookingApi(role);
+    const details = await openNimalsBooking();
+    fireEvent.click(details.getByRole("button", { name: "Move", expanded: false }));
+    await details.findByRole("heading", { name: "New time" });
+    return { fake, details };
+  }
+
+  it("move_offersTimesAroundItsOwn_withItsOwnTimeCountedFree_butNotWhereItIsNow", async () => {
+    const { details } = await openMove("FRONT_DESK");
+
+    expect(await details.findByRole("button", { name: "18:30 Court 2" })).toBeVisible();
+    expect(details.getByRole("button", { name: "21:30 Court 2" })).toBeVisible();
+    expect(details.queryByRole("button", { name: "10:00 Court 2" })).toBeNull();
+    fireEvent.click(details.getByRole("button", { name: "Earlier times", expanded: false }));
+    expect(await details.findByRole("button", { name: "10:00 Court 2" })).toBeInTheDocument();
+    expect(details.queryByRole("button", { name: "19:00 Court 2" })).toBeNull();
+    expect(details.queryByRole("button", { name: "08:00 Court 2" })).toBeNull();
+  });
+
+  it("move_toAPricierTime_saysTheDifferenceJoinsTheBalance_thenMoves", async () => {
+    const { fake, details } = await openMove("FRONT_DESK");
+
+    fireEvent.click(await details.findByRole("button", { name: "20:00 Court 2" }));
+    expect(await details.findByText("LKR 1,500 more. It joins the balance.")).toBeInTheDocument();
+    expect(details.getByText("The customer isn't sent a message about the move.")).toBeVisible();
+    fireEvent.click(details.getByRole("button", { name: "Move booking" }));
+
+    await waitFor(() => expect(details.getByText("Fri 25 Dec, 20:00–21:00")).toBeInTheDocument());
+    expect(fake.patches).toEqual([{ resourceId: 12, startsAt: "2026-12-25T14:30:00.000Z" }]);
+    expect(amountOf(details, "Balance")).toHaveTextContent("LKR 3,750");
+  });
+
+  it("move_toACheaperTime_offersTheManagerARefundOfWhatWasPaidTooMuch", async () => {
+    const { fake, details } = await openMove("MANAGER");
+
+    fireEvent.click(await details.findByRole("button", { name: "Earlier times", expanded: false }));
+    fireEvent.click(await details.findByRole("button", { name: "10:00 Court 2" }));
+    expect(await details.findByText("LKR 3,000 less.")).toBeInTheDocument();
+    expect(
+      details.getByText("LKR 750 will be paid too much. A refund can be recorded after the move."),
+    ).toBeInTheDocument();
+    fireEvent.click(details.getByRole("button", { name: "Move booking" }));
+
+    expect(await details.findByText("LKR 750 paid too much. Record a refund?")).toBeVisible();
+    expect(amountOf(details, "Paid too much")).toHaveTextContent("LKR 750");
+    fireEvent.click(details.getAllByRole("button", { name: "Record refund" })[0]!);
+    expect(details.getByRole("spinbutton", { name: "Amount (LKR)" })).toHaveValue(750);
+    fireEvent.change(details.getByRole("textbox", { name: "Note" }), {
+      target: { value: "Sent back to BOC account" },
+    });
+    fireEvent.click(details.getAllByRole("button", { name: "Record refund" }).at(-1)!);
+
+    await waitFor(() => expect(amountOf(details, "Balance")).toHaveTextContent("LKR 0"));
+    expect(fake.posts).toEqual([
+      { bookingId: 21, kind: "REFUND", amount: lkr(750), note: "Sent back to BOC account" },
+    ]);
+  });
+
+  it("move_toACheaperTime_frontDeskIsToldAManagerRefunds", async () => {
+    const { details } = await openMove("FRONT_DESK");
+
+    fireEvent.click(await details.findByRole("button", { name: "Earlier times", expanded: false }));
+    fireEvent.click(await details.findByRole("button", { name: "10:00 Court 2" }));
+    fireEvent.click(await details.findByRole("button", { name: "Move booking" }));
+
+    expect(
+      await details.findByText("LKR 750 paid too much. An Owner or Manager can record the refund."),
+    ).toBeVisible();
+    expect(details.queryByRole("button", { name: "Record refund" })).toBeNull();
+  });
+
+  it("move_anotherDay_withNothingFree_offersAnotherDay", async () => {
+    const { details } = await openMove("FRONT_DESK");
+
+    fireEvent.click(await details.findByRole("button", { name: "Another day" }));
+    fireEvent.click(await details.findByRole("button", { name: "Sat 26 Dec" }));
+    expect(await details.findByText("Nothing free on Sat 26 Dec for 1 hour")).toBeInTheDocument();
+  });
+});
+
+describe("BKG-07 a booking that has ended (D-116)", () => {
+  // 20:30 in Colombo: Nimal's 19:00–20:00 booking has ended.
+  const AFTER_IT_ENDED = "2026-12-25T15:00:00.000Z";
+
+  it("ended_frontDeskSeesWhyCancelIsGone_andCannotMoveIt", async () => {
+    vi.setSystemTime(new Date(AFTER_IT_ENDED));
+    mockBookingApi("FRONT_DESK");
+    const details = await openNimalsBooking();
+
+    expect(
+      details.getByText("This booking has ended, so only the Owner can cancel it."),
+    ).toBeVisible();
+    expect(details.queryByRole("button", { name: "Cancel booking" })).toBeNull();
+    expect(details.queryByRole("button", { name: "Move" })).toBeNull();
+  });
+
+  it("ended_theOwnerCanStillCancel", async () => {
+    vi.setSystemTime(new Date(AFTER_IT_ENDED));
+    mockBookingApi("OWNER");
+    const details = await openNimalsBooking();
+
+    await cancelWith(details, "Booked by mistake");
+    expect(
+      details.queryByText("This booking has ended, so only the Owner can cancel it."),
+    ).toBeNull();
   });
 });
 

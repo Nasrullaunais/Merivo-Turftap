@@ -228,8 +228,10 @@ export type CreateBooking = {
 };
 
 export type UpdateBooking = {
-    status: 'AWAITING_PAYMENT' | 'AWAITING_CHECK' | 'CONFIRMED' | 'EXPIRED' | 'CANCELLED';
+    status?: 'AWAITING_PAYMENT' | 'AWAITING_CHECK' | 'CONFIRMED' | 'EXPIRED' | 'CANCELLED';
     cancelReason?: string;
+    resourceId?: number;
+    startsAt?: string;
 };
 
 export type Slot = {
@@ -304,7 +306,7 @@ export type HistoryEntry = {
     subjectType: 'booking' | 'repeat-series' | 'payment' | 'membership' | 'check-in' | 'customer' | 'venue' | 'resource' | 'price-rule' | 'closed-date' | 'blocked-time' | 'photo' | 'membership-plan' | 'staff' | 'tenant' | 'whatsapp-number';
     subjectId: number;
     venueId: number | null;
-    action: 'booking.created' | 'booking.receipt-sent' | 'booking.confirmed' | 'booking.reopened' | 'booking.cancelled' | 'booking.expired' | 'repeat-series.created' | 'repeat-series.cancelled' | 'payment.receipt-sent' | 'payment.receipt-read' | 'payment.cash-recorded' | 'payment.refund-recorded' | 'payment.accepted' | 'payment.rejected' | 'membership.created' | 'membership.receipt-sent' | 'membership.activated' | 'membership.reopened' | 'membership.cancelled' | 'membership.expired' | 'membership.ended' | 'membership.ending-reminder-sent' | 'check-in.created' | 'check-in.undone' | 'customer.created' | 'customer.updated' | 'venue.created' | 'venue.updated' | 'venue.deleted' | 'resource.created' | 'resource.updated' | 'resource.deleted' | 'price-rule.created' | 'price-rule.updated' | 'price-rule.deleted' | 'closed-date.created' | 'closed-date.updated' | 'closed-date.deleted' | 'blocked-time.created' | 'blocked-time.updated' | 'blocked-time.deleted' | 'photo.created' | 'photo.moved' | 'photo.deleted' | 'membership-plan.created' | 'membership-plan.updated' | 'membership-plan.deleted' | 'staff.created' | 'staff.updated' | 'staff.deleted' | 'tenant.created' | 'tenant.turned-off' | 'tenant.turned-on' | 'whatsapp-number.linked' | 'whatsapp-number.unlinked';
+    action: 'booking.created' | 'booking.receipt-sent' | 'booking.confirmed' | 'booking.reopened' | 'booking.cancelled' | 'booking.expired' | 'booking.moved' | 'repeat-series.created' | 'repeat-series.cancelled' | 'payment.receipt-sent' | 'payment.receipt-read' | 'payment.cash-recorded' | 'payment.refund-recorded' | 'payment.accepted' | 'payment.rejected' | 'membership.created' | 'membership.receipt-sent' | 'membership.activated' | 'membership.reopened' | 'membership.cancelled' | 'membership.expired' | 'membership.ended' | 'membership.ending-reminder-sent' | 'check-in.created' | 'check-in.undone' | 'customer.created' | 'customer.updated' | 'venue.created' | 'venue.updated' | 'venue.deleted' | 'resource.created' | 'resource.updated' | 'resource.deleted' | 'price-rule.created' | 'price-rule.updated' | 'price-rule.deleted' | 'closed-date.created' | 'closed-date.updated' | 'closed-date.deleted' | 'blocked-time.created' | 'blocked-time.updated' | 'blocked-time.deleted' | 'photo.created' | 'photo.moved' | 'photo.deleted' | 'membership-plan.created' | 'membership-plan.updated' | 'membership-plan.deleted' | 'staff.created' | 'staff.updated' | 'staff.deleted' | 'tenant.created' | 'tenant.turned-off' | 'tenant.turned-on' | 'whatsapp-number.linked' | 'whatsapp-number.unlinked';
     changes: {
         [key: string]: [
             unknown,
@@ -2133,6 +2135,7 @@ export type ListAvailabilityData = {
         from?: string;
         to?: string;
         slots?: number;
+        movingBookingId?: number;
     };
     url: '/v1/availability';
 };
@@ -3036,7 +3039,7 @@ export type ListHistoryData = {
         subjectId?: number;
         venueId?: number;
         userId?: number;
-        action?: 'booking.created' | 'booking.receipt-sent' | 'booking.confirmed' | 'booking.reopened' | 'booking.cancelled' | 'booking.expired' | 'repeat-series.created' | 'repeat-series.cancelled' | 'payment.receipt-sent' | 'payment.receipt-read' | 'payment.cash-recorded' | 'payment.refund-recorded' | 'payment.accepted' | 'payment.rejected' | 'membership.created' | 'membership.receipt-sent' | 'membership.activated' | 'membership.reopened' | 'membership.cancelled' | 'membership.expired' | 'membership.ended' | 'membership.ending-reminder-sent' | 'check-in.created' | 'check-in.undone' | 'customer.created' | 'customer.updated' | 'venue.created' | 'venue.updated' | 'venue.deleted' | 'resource.created' | 'resource.updated' | 'resource.deleted' | 'price-rule.created' | 'price-rule.updated' | 'price-rule.deleted' | 'closed-date.created' | 'closed-date.updated' | 'closed-date.deleted' | 'blocked-time.created' | 'blocked-time.updated' | 'blocked-time.deleted' | 'photo.created' | 'photo.moved' | 'photo.deleted' | 'membership-plan.created' | 'membership-plan.updated' | 'membership-plan.deleted' | 'staff.created' | 'staff.updated' | 'staff.deleted' | 'tenant.created' | 'tenant.turned-off' | 'tenant.turned-on' | 'whatsapp-number.linked' | 'whatsapp-number.unlinked';
+        action?: 'booking.created' | 'booking.receipt-sent' | 'booking.confirmed' | 'booking.reopened' | 'booking.cancelled' | 'booking.expired' | 'booking.moved' | 'repeat-series.created' | 'repeat-series.cancelled' | 'payment.receipt-sent' | 'payment.receipt-read' | 'payment.cash-recorded' | 'payment.refund-recorded' | 'payment.accepted' | 'payment.rejected' | 'membership.created' | 'membership.receipt-sent' | 'membership.activated' | 'membership.reopened' | 'membership.cancelled' | 'membership.expired' | 'membership.ended' | 'membership.ending-reminder-sent' | 'check-in.created' | 'check-in.undone' | 'customer.created' | 'customer.updated' | 'venue.created' | 'venue.updated' | 'venue.deleted' | 'resource.created' | 'resource.updated' | 'resource.deleted' | 'price-rule.created' | 'price-rule.updated' | 'price-rule.deleted' | 'closed-date.created' | 'closed-date.updated' | 'closed-date.deleted' | 'blocked-time.created' | 'blocked-time.updated' | 'blocked-time.deleted' | 'photo.created' | 'photo.moved' | 'photo.deleted' | 'membership-plan.created' | 'membership-plan.updated' | 'membership-plan.deleted' | 'staff.created' | 'staff.updated' | 'staff.deleted' | 'tenant.created' | 'tenant.turned-off' | 'tenant.turned-on' | 'whatsapp-number.linked' | 'whatsapp-number.unlinked';
         from?: string;
         to?: string;
     };

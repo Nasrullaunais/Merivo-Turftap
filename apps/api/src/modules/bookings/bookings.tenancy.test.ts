@@ -71,6 +71,36 @@ describe("bookings tenant isolation", () => {
     expect(stillThere.body.data.status).toBe("AWAITING_PAYMENT");
   });
 
+  it("move_cannotMoveAnotherTenantsBooking_norOntoAnotherTenantsResource", async () => {
+    const at = (minute: number) => instantAt(date, minute, "Asia/Colombo").toISOString();
+    const moveOfB = await call("PATCH", `/v1/bookings/${bookingOfB.id}`, asStaff(tenantA), {
+      resourceId: resourceOfB,
+      startsAt: at(TEN_O_CLOCK + 4 * 60),
+    });
+    expect(moveOfB).toMatchObject({ status: 404, body: { code: "tt_bkg_001" } });
+    const stillThere = await call("GET", `/v1/bookings/${bookingOfB.id}`, asStaff(tenantB));
+    expect(stillThere.body.data.startsAt).toBe(at(TEN_O_CLOCK));
+
+    const venueOfA = (
+      await call("POST", "/v1/venues", asStaff(tenantA), venueInput({ openingHours: openAllWeek }))
+    ).body.data.id;
+    const resourceOfA = (
+      await call("POST", "/v1/resources", asStaff(tenantA), resourceInput(venueOfA))
+    ).body.data.id;
+    const bookingOfA = (
+      await call("POST", "/v1/bookings", asStaff(tenantA), {
+        resourceId: resourceOfA,
+        startsAt: at(TEN_O_CLOCK + 6 * 60),
+        walkIn: { customerName: "Kasun", customerPhone: uniquePhone(), payment: "PAY_LATER" },
+      })
+    ).body.data;
+    const ontoB = await call("PATCH", `/v1/bookings/${bookingOfA.id}`, asStaff(tenantA), {
+      resourceId: resourceOfB,
+      startsAt: at(TEN_O_CLOCK + 4 * 60),
+    });
+    expect(ontoB).toMatchObject({ status: 404, body: { code: "tt_ven_003" } });
+  });
+
   it("create_cannotBookAnotherTenantsResource", async () => {
     const reply = await call("POST", "/v1/bookings", asCustomer(tenantA, phone), {
       resourceId: resourceOfB,

@@ -54,10 +54,16 @@ export type Day = {
   limitedToHorizon: boolean;
 };
 
-export async function loadDay(auth: AuthContext, resourceId: number, date: string): Promise<Day> {
+/** With `movingBookingId`, that booking's own time counts as free (BKG-11). */
+export async function loadDay(
+  auth: AuthContext,
+  resourceId: number,
+  date: string,
+  movingBookingId?: number,
+): Promise<Day> {
   const resource = await resourcesService.get(auth, resourceId);
   const venue = await venuesService.get(auth, resource.venueId);
-  const [day] = await daysOf(auth, [{ resource, venue }], date);
+  const [day] = await daysOf(auth, [{ resource, venue }], date, movingBookingId);
   return day!;
 }
 
@@ -89,6 +95,7 @@ async function daysOf(
   auth: AuthContext,
   pairs: { resource: Resource; venue: Venue }[],
   date: string,
+  movingBookingId?: number,
 ): Promise<Day[]> {
   if (pairs.length === 0) return [];
   const resources = pairs.map((pair) => pair.resource);
@@ -111,6 +118,7 @@ async function daysOf(
     blockedTimesService.overlappingAny(auth, resources, everyReach),
     bookingsRepository.listHolding(auth.tenantId, resourceIds, everyReach),
   ]);
+  const othersBooked = bookings.filter((booking) => booking.id !== movingBookingId);
   const weekday = weekdayOf(date);
   return pairs.map(({ resource, venue }, index) => {
     const inReach = (taken: Window) => overlaps(taken, reaches[index]!);
@@ -128,7 +136,7 @@ async function daysOf(
         .filter((closed) => closed.venueId === venue.id)
         .map((closed) => wholeDayOf(closed.date, venue.timeZone)),
       blocked: byResource(blocks, resource.id).filter(inReach),
-      booked: byResource(bookings, resource.id).filter(inReach),
+      booked: byResource(othersBooked, resource.id).filter(inReach),
       limitedToHorizon: auth.actor !== "staff",
     };
   });
@@ -227,7 +235,9 @@ export async function list(
   { filters, page }: ListQuery<AvailabilityFilters, AvailabilitySort>,
 ): Promise<Page<Slot>> {
   const now = new Date();
-  const days = await daysOf(auth, await resourcesFor(auth, filters), filters.date);
+  const movingBookingId = auth.actor === "staff" ? filters.movingBookingId : undefined;
+  const pairs = await resourcesFor(auth, filters);
+  const days = await daysOf(auth, pairs, filters.date, movingBookingId);
   const slots = days
     .flatMap((day) => slotsOf(day, filters, now))
     .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.resourceId - b.resourceId);

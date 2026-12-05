@@ -42,3 +42,9 @@ export const TONE_COLOUR: Record<Tone, string> = {
   bad: "var(--tt-tone-bad)",
   off: "var(--tt-tone-off)",
 };
+
+/** A pressable choice in a step: a tile (a day, a time, a type) or a pill (a length). */
+export const CHOICE_PRESS =
+  "cursor-pointer outline-none select-none tt-t1 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-1 active:scale-[0.98]";
+export const CHOICE_TILE = `${CHOICE_PRESS} rounded-xl border border-[var(--tt-line)] bg-[var(--tt-panel)] hover:border-accent hover:bg-accent-soft aria-pressed:border-accent aria-pressed:bg-accent-soft`;
+export const CHOICE_PILL = `${CHOICE_PRESS} inline-flex h-10 items-center rounded-full border border-[var(--tt-line)] bg-[var(--tt-field)] px-4 text-sm font-medium hover:bg-[var(--tt-hover)] aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent-soft-foreground`;

@@ -64,4 +64,27 @@ export default {
   noteLabel: "Note",
   reasonLabel: "Reason",
   customerTold: "The customer gets the reason on WhatsApp.",
+  endedOwnerOnly: "This booking has ended, so only the Owner can cancel it.",
+
+  // BKG-11: moving a booking, one step at a time.
+  move: "Move",
+  moveAnswers: "Move so far",
+  change: "Change",
+  moveSteps: { day: "Which day", time: "New time", confirm: "Check and move" },
+  /** "Now Court 1, Fri 4 Dec, 18:00–20:00": where the booking is before the move. */
+  movingFrom: "Now",
+  priceUp: (more: string) => `${more} more. It joins the balance.`,
+  priceDown: (less: string) => `${less} less.`,
+  priceSame: "Same price.",
+  willBeOverpaid: (amount: string) =>
+    `${amount} will be paid too much. A refund can be recorded after the move.`,
+  noMessage: "The customer isn't sent a message about the move.",
+  moveSubmit: "Move booking",
+  loadingMove: "Loading free times",
+  /** The Balance below zero, after a move to a cheaper time. */
+  overpaid: "Paid too much",
+  /** "LKR 2,000 paid too much. Record a refund?" */
+  refundOffer: (amount: string) => `${amount} paid too much. Record a refund?`,
+  refundByManager: (amount: string) =>
+    `${amount} paid too much. An Owner or Manager can record the refund.`,
 };

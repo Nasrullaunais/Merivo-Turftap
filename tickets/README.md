@@ -101,7 +101,7 @@ Status: `todo`, `doing`, `done`, `blocked` (waiting on a decision or an outside 
 | [T68](T68-go-live-safety.md) | Go-live safety: limits, faster free slots, headers | BKG-01 | | done |
 | [T69](T69-tenant-checked-links.md) | The database refuses links between tenants | | | done |
 | [T70](T70-opening-hours-stretches.md) | Opening hours as open stretches, late into the night | VEN-01, BKG-01 | T68 | done |
-| [T71](T71-move-a-booking.md) | Staff move a booking; ended bookings stay put | BKG-07, BKG-11 | T70 | todo |
+| [T71](T71-move-a-booking.md) | Staff move a booking; ended bookings stay put | BKG-07, BKG-11 | T70 | done |
 
 ## Open decisions
 

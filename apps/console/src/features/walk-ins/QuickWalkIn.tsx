@@ -10,9 +10,11 @@ import { SkeletonRows } from "../../components/SkeletonRows";
 import { SmoothHeight } from "../../components/SmoothHeight";
 import resourceText from "../../i18n/en/resources";
 import m from "../../i18n/en/walkIns";
-import { DayStep, LengthStep, PayStep, TimeStep, TypeStep, WhoStep } from "./QuickWalkInSteps";
+import { DayStep, TimeStep } from "../../components/TimeSteps";
+import type { FreeTime } from "../../lib/booking-times/freeTimes";
+import { LengthStep, PayStep, TypeStep, WhoStep } from "./QuickWalkInSteps";
 import { useBookableResources, useFirstFree } from "./useWalkIn";
-import { DEFAULT_PAYMENT, type FreeTime, lengthsFor, typesOf } from "./walkInChoices";
+import { DEFAULT_PAYMENT, lengthsFor, typesOf } from "./walkInChoices";
 
 type Step = "type" | "length" | "day" | "time" | "who" | "pay";
 const STEPS: Step[] = ["type", "length", "day", "time", "who", "pay"];

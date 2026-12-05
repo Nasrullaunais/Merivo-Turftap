@@ -1,6 +1,6 @@
 # T71 Staff move a booking; ended bookings stay put
 
-Status: todo · Stories: `BKG-07`, new `BKG-11` · Depends on: T70 · Decisions: **D-116**, **D-117**
+Status: done · Stories: `BKG-07`, new `BKG-11` · Depends on: T70 · Decisions: **D-116**, **D-117**
 
 ## Goal
 "Can you move us to 8 pm?" takes one step, not cancel, refund, rebook and pay again. And a booking that already happened can't be cancelled by mistake.
