@@ -8,6 +8,7 @@ import { brandSplashPlugin } from "../../packages/ui/src/brand/splash";
 import shell from "./src/i18n/en/shell";
 
 const API_TARGET = process.env.TURFTAP_API_URL ?? "http://localhost:3000";
+const JOURNEY_TEST_TIME_LIMIT_MS = 15_000;
 
 export default defineConfig({
   plugins: [
@@ -23,6 +24,8 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    // CI runs every package's tests at once on two cores, and a file's first test also loads its page.
+    testTimeout: JOURNEY_TEST_TIME_LIMIT_MS,
     setupFiles: "./src/test/setup.ts",
     css: false,
     // `bun run test` runs both apps and the API at once; all cores each made slow tests time out.
