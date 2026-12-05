@@ -21,3 +21,6 @@ n8n/export.tmp.json
 tools/demo/receipts/
 tools/demo/logs/
 tools/demo/.work/
+
+# Teaser video recordings and renders
+tools/video/out/
